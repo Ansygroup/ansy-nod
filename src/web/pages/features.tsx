@@ -79,6 +79,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'متتبع المصروفات',
   },
   {
+    name: 'Hadith of the day',
+    command: 'node scripts/hadith.mjs',
+    description: 'A curated authentic hadith a day with its source. Built-in and offline.',
+    arabic: 'حديث اليوم',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
