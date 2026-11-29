@@ -279,6 +279,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'فحص الروابط المكسورة',
   },
   {
+    name: 'Slide deck',
+    command: 'node scripts/slides-build.mjs --file deck.md --out deck.html --rtl',
+    description: 'Markdown deck to a static HTML slideshow with keyboard nav; idea from MIT Slidev.',
+    arabic: 'عروض تقديمية من ماركداون',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
