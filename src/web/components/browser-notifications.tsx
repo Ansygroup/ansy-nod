@@ -140,7 +140,7 @@ export function BrowserNotificationSettings({ ownerId }: { ownerId: string }) {
   const choice = useNotificationChoice(ownerId);
   if (desktopSettingsAvailable()) return null;
   return (
-    <section className="account-region" aria-label="Notifications">
+    <section className="account-region">
       <div className="account-preference-row">
         <span>Notifications</span>
         <Switch

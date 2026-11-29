@@ -37,7 +37,7 @@
   color: var(--foreground);
 }
 .schedule-inactive > summary:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 .schedule-inactive[open] > summary > svg {
@@ -294,7 +294,7 @@
   background: var(--accent-soft);
 }
 .schedule-run-line:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
 .schedule-run-line > time {
@@ -428,7 +428,7 @@
   cursor: pointer;
 }
 .task-preview-head:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
 .task-preview-head-live {

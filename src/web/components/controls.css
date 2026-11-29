@@ -75,7 +75,7 @@
   opacity: 0.45;
 }
 .button:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
@@ -109,6 +109,10 @@
   .switch > span {
     transition: none;
   }
+}
+
+:root[data-focus-input='keyboard'] :is(.input:focus-visible, .composer:focus-within) {
+  border-color: var(--ring);
 }
 
 :root[data-focus-input='pointer']
