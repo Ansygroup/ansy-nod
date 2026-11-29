@@ -22,7 +22,7 @@ const html = files.filter((f) => extname(f) === ".html").map((f) => readFileSync
 const css = files.filter((f) => extname(f) === ".css").map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
 
 const h1s = (html.match(/<h1[\s>]/gi) || []).length;
-const pxValues = (css.match(/:\s*(\d+(?:\.\d+)?)px/g) || []).map((v) => parseFloat(v.match(/\d+(?:\.\d+)?/)[0]));
+const pxValues = (css.match(/:\s*(\d+(?:\.\d+)?)px/g) || []).map((v) => Number(v.match(/\d+(?:\.\d+)?/)[0]));
 const spacingOk = pxValues.filter((v) => v >= 8).every((v) => v % 8 === 0 || v % 4 === 0);
 const fontSizes = (css.match(/font-size:\s*(\d+(?:\.\d+)?)px/g) || []).length;
 
