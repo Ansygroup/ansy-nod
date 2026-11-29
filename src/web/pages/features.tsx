@@ -213,6 +213,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'طاقم وكلاء للمهام',
   },
   {
+    name: 'Self-critique',
+    command: 'node scripts/reflect.mjs check --file draft.txt',
+    description: 'Draft → mechanical critique → revise loop for better writing; idea from MIT Reflexion.',
+    arabic: 'نقد ذاتي للمسودات',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
