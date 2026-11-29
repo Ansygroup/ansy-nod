@@ -1,5 +1,79 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Sparkles } from '../components/icons';
+
+
+type LiveData = { label: string; lines: string[] } | null;
+
+function useLive(fetcher: () => Promise<string[]>, label: string): LiveData {
+  const [data, setData] = useState<LiveData>(null);
+  useEffect(() => {
+    let alive = true;
+    fetcher()
+      .then((lines) => {
+        if (alive) setData({ label, lines });
+      })
+      .catch(() => {
+        if (alive) setData(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return data;
+}
+
+async function fetchPrayerTimes(): Promise<string[]> {
+  const res = await fetch('https://api.aladhan.com/v1/timingsByCity?city=Cairo&country=Egypt&method=5');
+  const json = (await res.json()) as { data?: { timings?: Record<string, string> } };
+  const t = json.data?.timings ?? {};
+  return ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map((name) => `${name}: ${t[name] ?? '?'}`);
+}
+
+async function fetchWeather(): Promise<string[]> {
+  const res = await fetch('https://wttr.in/Cairo?format=j1');
+  const json = (await res.json()) as {
+    current_condition?: { temp_C?: string; weatherDesc?: { value: string }[]; humidity?: string }[];
+  };
+  const c = json.current_condition?.[0] ?? {};
+  return [`Cairo: ${c.temp_C ?? '?'}°C, ${c.weatherDesc?.[0]?.value ?? ''}, humidity ${c.humidity ?? '?'}%`];
+}
+
+async function fetchHn(): Promise<string[]> {
+  const res = await fetch('https://hacker-news.firebaseio.com/v0/topstories.json');
+  const ids = ((await res.json()) as number[]).slice(0, 3);
+  const titles = await Promise.all(
+    ids.map(async (id) => {
+      const r = await fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`);
+      const item = (await r.json()) as { title?: string };
+      return item.title ?? '';
+    }),
+  );
+  return titles.filter(Boolean);
+}
+
+const cardStyle = {
+  border: '1px solid var(--border)',
+  borderRadius: 12,
+  padding: 18,
+  background: 'var(--surface)',
+} as const;
+
+function LivePreview({ title, data }: { title: string; data: LiveData }) {
+  return (
+    <div style={cardStyle}>
+      <strong>{title}</strong>
+      {data ? (
+        <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 14 }}>
+          {data.lines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : (
+        <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '8px 0 0' }}>loading…</p>
+      )}
+    </div>
+  );
+}
 
 const features: { name: string; command: string; description: string; arabic?: string }[] = [
   {
@@ -79,6 +153,72 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'متتبع المصروفات',
   },
   {
+    name: 'Hadith of the day',
+    command: 'node scripts/hadith.mjs',
+    description: 'A curated authentic hadith a day with its source. Built-in and offline.',
+    arabic: 'حديث اليوم',
+  },
+  {
+    name: 'Quick translate',
+    command: 'node scripts/translate.mjs "مرحبا"',
+    description: 'Arabic <-> English translation with auto-detected direction, via the free MyMemory API.',
+    arabic: 'ترجمة سريعة عربي وإنجليزي',
+  },
+  {
+    name: 'HN top',
+    command: 'node scripts/hn-top.mjs --n 10',
+    description: 'Top Hacker News stories with scores and links, via the official free HN API.',
+    arabic: 'أهم أخبار التقنية',
+  },
+  {
+    name: 'Summarize URL',
+    command: 'node scripts/summarize-url.mjs "https://..."',
+    description: 'Extractive TLDR of any article link: title plus key sentences, no key needed.',
+    arabic: 'تلخيص الروابط والمقالات',
+  },
+  {
+    name: 'Reminders',
+    command: 'node scripts/remind.mjs add "call mom" --in 30m',
+    description: 'Time-based reminders with due/upcoming list, stored locally as JSON.',
+    arabic: 'تذكيرات بالوقت',
+  },
+  {
+    name: 'Word of the day',
+    command: 'node scripts/word-of-day.mjs',
+    description: 'An English word a day with Arabic meaning and example, curated and offline.',
+    arabic: 'كلمة اليوم بالإنجليزية',
+  },
+  {
+    name: 'Next prayer',
+    command: 'node scripts/next-prayer.mjs',
+    description: 'The next prayer with a live countdown, in Arabic; wraps to Fajr after Isha.',
+    arabic: 'الصلاة الجاية وعدّاد',
+  },
+  {
+    name: 'Price watch',
+    command: 'node scripts/price-watch.mjs check "سماعة" --price 850',
+    description: 'Track product prices: record checks, see the trend and lowest price, get told when the target is hit.',
+    arabic: 'متابعة الأسعار',
+  },
+  {
+    name: 'SEO check',
+    command: 'node scripts/seo-check.mjs https://example.com/post',
+    description: 'Check a page’s title, description, canonical, Open Graph and Twitter tags; idea from MIT metascraper.',
+    arabic: 'فحص سيو ووسوم المشاركة',
+  },
+  {
+    name: 'Agent crew',
+    command: 'node scripts/crew-run.mjs plan "موضوع بحث"',
+    description: 'Run a small agent crew (researcher, writer, reviewer) with chained steps; idea from MIT crewAI.',
+    arabic: 'طاقم وكلاء للمهام',
+  },
+  {
+    name: 'Self-critique',
+    command: 'node scripts/reflect.mjs check --file draft.txt',
+    description: 'Draft → mechanical critique → revise loop for better writing; idea from MIT Reflexion.',
+    arabic: 'نقد ذاتي للمسودات',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
@@ -86,6 +226,9 @@ const features: { name: string; command: string; description: string; arabic?: s
 ];
 
 export function Features() {
+  const prayer = useLive(fetchPrayerTimes, 'prayer');
+  const weather = useLive(fetchWeather, 'weather');
+  const hn = useLive(fetchHn, 'hn');
   useEffect(() => {
     const previousTitle = document.title;
     document.title = 'Features · Nod';
@@ -99,6 +242,20 @@ export function Features() {
       <p style={{ color: 'var(--text-secondary)', marginTop: 0 }}>
         Features added on top of upstream n8n-io/nod. All free and local-friendly.
       </p>
+      <h2 style={{ fontSize: 16, margin: '20px 0 4px' }}>Live right now</h2>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+          gap: 16,
+          marginTop: 12,
+          marginBottom: 8,
+        }}
+      >
+        <LivePreview title="Prayer times (Cairo)" data={prayer} />
+        <LivePreview title="Weather" data={weather} />
+        <LivePreview title="Top Hacker News" data={hn} />
+      </div>
       <div
         style={{
           display: 'grid',
