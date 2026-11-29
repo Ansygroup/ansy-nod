@@ -195,6 +195,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'الصلاة الجاية وعدّاد',
   },
   {
+    name: 'Price watch',
+    command: 'node scripts/price-watch.mjs check "سماعة" --price 850',
+    description: 'Track product prices: record checks, see the trend and lowest price, get told when the target is hit.',
+    arabic: 'متابعة الأسعار',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
