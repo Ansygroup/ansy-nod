@@ -249,6 +249,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'تقطيع النصوص للبحث',
   },
   {
+    name: 'Doc search',
+    command: 'node scripts/doc-search.mjs --dir docs/ "قهوة"',
+    description: 'Ranked keyword search over local documents with TF-IDF; idea from MIT lunr.js.',
+    arabic: 'بحث المستندات المحلي',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
