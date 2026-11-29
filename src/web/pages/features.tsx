@@ -85,6 +85,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'حديث اليوم',
   },
   {
+    name: 'Quick translate',
+    command: 'node scripts/translate.mjs "مرحبا"',
+    description: 'Arabic <-> English translation with auto-detected direction, via the free MyMemory API.',
+    arabic: 'ترجمة سريعة عربي وإنجليزي',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
