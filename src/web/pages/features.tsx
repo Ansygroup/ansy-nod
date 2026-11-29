@@ -189,6 +189,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'كلمة اليوم بالإنجليزية',
   },
   {
+    name: 'Next prayer',
+    command: 'node scripts/next-prayer.mjs',
+    description: 'The next prayer with a live countdown, in Arabic; wraps to Fajr after Isha.',
+    arabic: 'الصلاة الجاية وعدّاد',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
