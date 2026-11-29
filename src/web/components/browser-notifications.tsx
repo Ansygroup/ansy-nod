@@ -10,7 +10,6 @@ import { desktopSettingsAvailable } from '../lib/desktop';
 import { sessionStore } from '../lib/session';
 import { Button, Notice, Switch } from './ui';
 import { analyticsForCurrentSession } from '../lib/analytics';
-import { t } from '../lib/i18n';
 
 function useNotificationChoice(ownerId: string) {
   const [, refresh] = useState(0);
@@ -114,10 +113,10 @@ export function BrowserNotificationPrompt({ ownerId }: { ownerId: string }) {
   )
     return null;
   return (
-    <aside className="notification-choice" aria-label={t('Notifications')}>
+    <aside className="notification-choice" aria-label="Notifications">
       <div className="notification-choice-copy">
-        <strong>{t('Get notified by Nod')}</strong>
-        <p>{t('Let Nod tell you when a reply is ready while you’re away. Keep this tab open.')}</p>
+        <strong>Get notified by Nod</strong>
+        <p>Let Nod tell you when a reply is ready while you’re away. Keep this tab open.</p>
       </div>
       <div className="notification-choice-actions">
         <Button
@@ -126,10 +125,10 @@ export function BrowserNotificationPrompt({ ownerId }: { ownerId: string }) {
           disabled={choice.busy || choice.permission === 'denied'}
           onClick={() => void choice.change(true)}
         >
-          {choice.busy ? t('Enabling…') : t('Enable notifications')}
+          {choice.busy ? 'Enabling…' : 'Enable notifications'}
         </Button>
         <Button size="sm" variant="ghost" disabled={choice.busy} onClick={choice.dismiss}>
-          {t('Not now')}
+          Not now
         </Button>
       </div>
       {choice.error && <Notice>{choice.error}</Notice>}
@@ -141,28 +140,26 @@ export function BrowserNotificationSettings({ ownerId }: { ownerId: string }) {
   const choice = useNotificationChoice(ownerId);
   if (desktopSettingsAvailable()) return null;
   return (
-    <section className="account-region" aria-label={t('Notifications')}>
+    <section className="account-region" aria-label="Notifications">
       <div className="account-preference-row">
-        <span>{t('Notifications')}</span>
+        <span>Notifications</span>
         <Switch
           checked={choice.enabled}
           disabled={choice.busy || !choice.available || choice.permission === 'denied'}
-          aria-label={t('Notifications')}
+          aria-label="Notifications"
           onCheckedChange={(enabled) => void choice.change(enabled)}
         />
       </div>
       <p className="field-hint">
         {!choice.available
-          ? t('Notifications need a supported browser and a secure connection.')
+          ? 'Notifications need a supported browser and a secure connection.'
           : choice.permission === 'denied'
-            ? t(
-                'Blocked by your browser. Allow notifications for this site in your browser settings.',
-              )
+            ? 'Blocked by your browser. Allow notifications for this site in your browser settings.'
             : choice.permission === 'default'
-              ? t('Allow notifications for new replies.')
+              ? 'Allow notifications for new replies.'
               : choice.enabled
-                ? t('New replies appear while you’re away. Keep this tab open.')
-                : t('Get notified about new replies. Keep this tab open.')}
+                ? 'New replies appear while you’re away. Keep this tab open.'
+                : 'Get notified about new replies. Keep this tab open.'}
       </p>
       {choice.enabled && (
         <div className="account-settings-actions">
@@ -172,7 +169,7 @@ export function BrowserNotificationSettings({ ownerId }: { ownerId: string }) {
             disabled={choice.busy}
             onClick={() => void choice.change(true)}
           >
-            {t('Send test notification')}
+            Send test notification
           </Button>
         </div>
       )}

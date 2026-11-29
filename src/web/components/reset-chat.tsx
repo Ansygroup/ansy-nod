@@ -11,7 +11,6 @@ import {
 } from './ui';
 import { Tooltip } from './tooltip';
 import { errorMessage } from '../lib/api';
-import { tx, t } from '../lib/i18n';
 
 export function ResetChat({ onReset }: { onReset(): Promise<unknown> }) {
   const [open, setOpen] = useState(false);
@@ -31,37 +30,29 @@ export function ResetChat({ onReset }: { onReset(): Promise<unknown> }) {
   }
   return (
     <Dialog open={open} onOpenChange={(value) => !busy && setOpen(value)}>
-      <Tooltip content={t('Reset chat')}>
+      <Tooltip content="Reset chat">
         <DialogTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t('Reset chat')}
-            onClick={() => setError('')}
-          >
+          <Button variant="ghost" size="icon" aria-label="Reset chat" onClick={() => setError('')}>
             <RotateCcw size={16} />
           </Button>
         </DialogTrigger>
       </Tooltip>
       <DialogContent className="delete-plan-dialog">
-        <DialogTitle>{t('Reset chat?')}</DialogTitle>
+        <DialogTitle>Reset chat?</DialogTitle>
         <DialogDescription>
-          {tx(
-            'Starts an empty chat and forgets every memory note and learned skill.{0}',
-            <span>
-              {t(
-                'Running work stops. Past tasks, files, connected accounts, schedules and settings stay. Dev mode only.',
-              )}
-            </span>,
-          )}
+          Starts an empty chat and forgets every memory note and learned skill.
+          <span>
+            Running work stops. Past tasks, files, connected accounts, schedules and settings stay.
+            Dev mode only.
+          </span>
         </DialogDescription>
         {error && <Notice kind="error">{error}</Notice>}
         <div className="delete-plan-actions">
           <Button variant="ghost" disabled={busy} onClick={() => setOpen(false)}>
-            {t('Cancel')}
+            Cancel
           </Button>
           <Button variant="destructive" disabled={busy} onClick={() => void reset()}>
-            {busy ? t('Resetting…') : t('Reset chat')}
+            {busy ? 'Resetting…' : 'Reset chat'}
           </Button>
         </div>
       </DialogContent>

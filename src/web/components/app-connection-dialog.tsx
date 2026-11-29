@@ -3,7 +3,6 @@ import { ExternalLink } from './icons';
 import { NodGlyph } from './motion';
 import { ServiceLogo } from './service-logo';
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from './ui';
-import { t, tf } from '../lib/i18n';
 
 export type AppSignIn = {
   service: string;
@@ -47,33 +46,31 @@ export function AppConnectionDialog({
   }, [connected, onClose]);
   const heading =
     outcome === 'unavailable'
-      ? t('Use a new sign-in link')
+      ? 'Use a new sign-in link'
       : outcome === 'cancelled'
-        ? t('Sign-in cancelled')
+        ? 'Sign-in cancelled'
         : outcome === 'failed'
-          ? t('Sign-in didn’t finish')
-          : tf('Connect {0}', signIn?.name);
+          ? 'Sign-in didn’t finish'
+          : `Connect ${signIn?.name}`;
   const description =
     error ||
     (outcome === 'unavailable'
       ? onRetry
-        ? t('This sign-in is no longer active. Try again to open a new window.')
-        : t('This link is no longer available. Ask Nod for a new sign-in link.')
+        ? 'This sign-in is no longer active. Try again to open a new window.'
+        : 'This link is no longer available. Ask Nod for a new sign-in link.'
       : outcome === 'cancelled'
-        ? t('You can try again when you’re ready to connect this account.')
+        ? 'You can try again when you’re ready to connect this account.'
         : outcome === 'failed'
           ? onRetry
-            ? t('Sign-in couldn’t be confirmed. Try again with a new window.')
-            : t('Ask Nod for a new sign-in link to try again.')
+            ? 'Sign-in couldn’t be confirmed. Try again with a new window.'
+            : 'Ask Nod for a new sign-in link to try again.'
           : signIn?.reopened && !onRetry
-            ? t(
-                'Sign-in is already open in your browser. If you closed it, ask Nod for a new sign-in link.',
-              )
+            ? 'Sign-in is already open in your browser. If you closed it, ask Nod for a new sign-in link.'
             : signIn?.broker
-              ? t('Finish connecting in the sign-in window.')
+              ? 'Finish connecting in the sign-in window.'
               : opening || !signIn?.url
-                ? t('Your browser will open when sign-in is ready.')
-                : t('Review what Nod can access in your browser.'));
+                ? 'Your browser will open when sign-in is ready.'
+                : 'Review what Nod can access in your browser.');
   return (
     <Dialog
       open={Boolean(
@@ -120,27 +117,27 @@ export function AppConnectionDialog({
             {!outcome && (
               <p className="app-connect-waiting" role="status">
                 {opening || !signIn.url
-                  ? t('Preparing sign-in…')
+                  ? 'Preparing sign-in…'
                   : signIn.opened || signIn.pairingConfirmed
-                    ? t('Waiting for sign-in')
-                    : t('Ready to open sign-in')}
+                    ? 'Waiting for sign-in'
+                    : 'Ready to open sign-in'}
               </p>
             )}
             <div className="app-connect-actions">
               <Button variant="ghost" onClick={onClose}>
-                {recovery ? t('Not now') : t('Close')}
+                {recovery ? 'Not now' : 'Close'}
               </Button>
               {recovery && onRetry ? (
-                <Button onClick={onRetry}>{t('Try again')}</Button>
+                <Button onClick={onRetry}>Try again</Button>
               ) : canOpen ? (
                 <Button asChild>
                   <a href={signIn.url} target="_blank" rel="noreferrer" onClick={onOpened}>
-                    {t('Open sign-in window')} <ExternalLink size={16} aria-hidden="true" />
+                    Open sign-in window <ExternalLink size={16} aria-hidden="true" />
                   </a>
                 </Button>
               ) : !outcome && onRetry && !opening ? (
                 <Button variant="outline" onClick={onRetry}>
-                  {t('Start again')}
+                  Start again
                 </Button>
               ) : null}
             </div>

@@ -3,15 +3,14 @@ import { Bug } from '../../components/icons';
 import { onboardingSteps, type OnboardingStep } from '../../../shared/onboarding';
 import { NodGlyph } from '../../components/motion';
 import { Button } from '../../components/ui';
-import { t, tf } from '../../lib/i18n';
 
 const stepNames: Record<OnboardingStep, string> = {
-  welcome: t('Welcome to Nod'),
-  about: t('About you'),
-  email: t('Connect your email'),
-  brain: t('Connect an AI provider'),
-  privacy: t('Help improve Nod'),
-  join: t('Stay up to date'),
+  welcome: 'Welcome to Nod',
+  about: 'About you',
+  email: 'Connect your email',
+  brain: 'Connect an AI provider',
+  privacy: 'Help improve Nod',
+  join: 'Stay up to date',
 };
 
 export function OnboardingFrame({
@@ -38,12 +37,12 @@ export function OnboardingFrame({
         <header className="ob-header">
           <div className="ob-brand">
             <NodGlyph mode="still" />
-            <span>{t('Nod')}</span>
+            <span>Nod</span>
           </div>
           <div
             className="ob-dots"
             role="img"
-            aria-label={tf('Step {0} of {1}', index + 1, progressSteps.length)}
+            aria-label={`Step ${index + 1} of ${progressSteps.length}`}
           >
             {progressSteps.map((dot, at) => (
               <span
@@ -60,10 +59,10 @@ export function OnboardingFrame({
                 size="sm"
                 className="ob-feedback"
                 onClick={onFeedback}
-                aria-label={t('Report bug')}
+                aria-label="Report bug"
               >
                 <Bug size={16} aria-hidden="true" />
-                <span className="ob-header-label">{t('Report bug')}</span>
+                <span className="ob-header-label">Report bug</span>
               </Button>
             )}
           </div>

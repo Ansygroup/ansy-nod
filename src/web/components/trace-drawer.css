@@ -4,7 +4,7 @@
   z-index: 60;
   width: auto;
   max-width: none;
-  border-inline-start: 0;
+  border-left: 0;
   background: var(--background);
 }
 
@@ -116,7 +116,7 @@
 }
 
 .trace-call.is-nested {
-  padding-inline-start: 16px;
+  padding-left: 16px;
 }
 
 .trace-call > button {
@@ -129,7 +129,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  text-align: start;
+  text-align: left;
   cursor: pointer;
 }
 
@@ -233,14 +233,14 @@
 }
 
 .trace-message > summary .trace-label:last-child {
-  margin-inline-start: auto;
+  margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
 
 .trace-message.is-system,
 .trace-message.is-toolResult {
-  padding-inline-start: 12px;
-  border-inline-start: 2px solid var(--border);
+  padding-left: 12px;
+  border-left: 2px solid var(--border);
 }
 
 .trace-text {
@@ -265,8 +265,8 @@
 
 .trace-json .trace-json {
   margin: 2px 0 4px 5px;
-  padding-inline-start: 12px;
-  border-inline-start: 1px solid var(--border);
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
 }
 
 .trace-json-row {

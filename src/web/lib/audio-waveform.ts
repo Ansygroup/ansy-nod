@@ -1,6 +1,5 @@
 import { apiBytes, requestAccountVersion } from './api';
 import { ownedArtifactUrl } from './attachment-url';
-import { t } from './i18n';
 
 const oggCrc = Uint32Array.from({ length: 256 }, (_, index) => {
   let crc = index << 24;

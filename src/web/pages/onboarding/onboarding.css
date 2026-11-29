@@ -142,7 +142,7 @@
 }
 .ob-choices > p {
   flex: 1 1 100%;
-  text-align: end;
+  text-align: right;
 }
 .ob-choices-error {
   color: var(--error);
@@ -191,7 +191,7 @@
 .ob-message > .ob-typing {
   position: absolute;
   top: 0;
-  inset-inline-start: 0;
+  left: 0;
   pointer-events: none;
 }
 .ob-grow {
@@ -297,10 +297,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-inline-start: auto;
+  margin-left: auto;
 }
 .ob-footer-summary {
-  margin-inline-end: 12px;
+  margin-right: 12px;
   color: var(--muted-foreground);
   font-size: var(--text-control);
 }
@@ -323,7 +323,7 @@
   }
 }
 .ob .ob-data-sharing {
-  margin-inline-end: auto;
+  margin-right: auto;
   font-size: var(--text-control);
 }
 @media (max-width: 640px) {
@@ -353,7 +353,7 @@
     padding-inline: 10px;
   }
   .ob-footer-summary {
-    margin-inline-end: 0;
+    margin-right: 0;
     max-width: 100px;
   }
   .ob-footer .ob-next {
@@ -361,8 +361,8 @@
   }
   .ob .ob-data-sharing {
     flex-basis: 100%;
-    margin-inline-end: 0;
-    text-align: start;
+    margin-right: 0;
+    text-align: left;
   }
 }
 @media (prefers-reduced-motion: reduce) {

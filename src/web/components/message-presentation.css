@@ -53,7 +53,7 @@
 .presentation-expand.button {
   position: absolute;
   top: 8px;
-  inset-inline-end: 8px;
+  right: 8px;
   z-index: 2;
   width: 32px;
   height: 32px;
@@ -71,7 +71,7 @@
 }
 .presentation-flights .flight-actions > .presentation-expand {
   top: 2px;
-  inset-inline-end: 12px;
+  right: 12px;
 }
 .presentation-flights .flight-airline-symbol > .presentation-expand,
 .presentation-booking .booking-symbol > .presentation-expand {
@@ -82,7 +82,7 @@
 }
 .presentation-booking .booking-photo-frame > .presentation-expand {
   top: auto;
-  inset-inline-end: 6px;
+  right: 6px;
   bottom: 6px;
 }
 .presentation-booking .booking-actions > .presentation-expand {

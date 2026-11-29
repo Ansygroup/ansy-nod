@@ -3,7 +3,6 @@ import * as Popover from '@radix-ui/react-popover';
 import { Check, ChevronDown } from './icons';
 import { Button, SearchField } from './ui';
 import { Tooltip } from './tooltip';
-import { t } from '../lib/i18n';
 
 function searchText(value: string) {
   return value
@@ -352,11 +351,11 @@ export function SearchPicker(props: SearchPickerProps) {
                   search.current?.focus({ preventScroll: true });
                 }}
               >
-                {t('Clear all')}
+                Clear all
               </Button>
               <Popover.Close asChild>
                 <Button type="button" variant="secondary" size="sm">
-                  {t('Done')}
+                  Done
                 </Button>
               </Popover.Close>
             </div>

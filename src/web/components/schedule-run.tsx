@@ -6,26 +6,25 @@ import { formatDateTime, formatTime, useDateFormat } from '../lib/date-format';
 import { schedulesPath, uncertainScheduleMutation } from '../lib/schedule-reconciliation';
 import { Check, CircleAlert, Play, Repeat, Server } from './icons';
 import { Button } from './ui';
-import { tx, t, tf, tn } from '../lib/i18n';
 
 const lateAfterMs = 10 * 60_000;
 
 function runs(count: number) {
-  return count >= 100 ? t('100 or more runs') : tn(count, '{0} run', '{0} runs');
+  return `${count >= 100 ? '100 or more' : count} ${count === 1 ? 'run' : 'runs'}`;
 }
 
 function lateness(run: ScheduleRunPresentation) {
   const minutes = Math.round((Date.parse(run.startedAt) - Date.parse(run.dueAt)) / 60_000);
   const hours = Math.floor(minutes / 60);
-  return hours ? tf('{0} h {1} min', hours, minutes % 60) : tf('{0} min', minutes);
+  return hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
 }
 
 function skippedText(run: ScheduleRunPresentation) {
   const stopped = run.skipped.filter((skip) => skip.reason === 'stopped').length;
   const paused = run.skipped.length - stopped;
   return [
-    stopped ? tf('{0} skipped while Nod was off or this computer was asleep.', runs(stopped)) : '',
-    paused ? tf('{0} skipped while the model was paused after failed requests.', runs(paused)) : '',
+    stopped ? `${runs(stopped)} skipped while Nod was off or this computer was asleep.` : '',
+    paused ? `${runs(paused)} skipped while the model was paused after failed requests.` : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -55,10 +54,7 @@ function RunNow({ run }: { run: ScheduleRunPresentation }) {
       if (!uncertain) pending.current = null;
       setError(
         uncertain
-          ? tf(
-              'Could not confirm that the run started. {0} Select Run now again to check or start the same run.',
-              errorMessage(cause),
-            )
+          ? `Could not confirm that the run started. ${errorMessage(cause)} Select Run now again to check or start the same run.`
           : errorMessage(cause),
       );
       setState('idle');
@@ -69,7 +65,7 @@ function RunNow({ run }: { run: ScheduleRunPresentation }) {
       {state === 'started' ? (
         <span className="schedule-run-started" role="status">
           <Check size={14} aria-hidden="true" />
-          {t('Started')}
+          Started
         </span>
       ) : (
         <Button
@@ -80,7 +76,7 @@ function RunNow({ run }: { run: ScheduleRunPresentation }) {
           onClick={() => void start()}
         >
           <Play size={14} aria-hidden="true" />
-          {state === 'busy' ? t('Starting…') : t('Run now')}
+          {state === 'busy' ? 'Starting…' : 'Run now'}
         </Button>
       )}
       {error && (
@@ -100,7 +96,7 @@ export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
   const final = {
     at: late ? run.startedAt : run.dueAt,
     state: failed ? 'failed' : 'ran',
-    label: late ? (failed ? t('Tried') : t('Ran')) : t('Due'),
+    label: late ? (failed ? 'Tried' : 'Ran') : 'Due',
   };
   const day = (value: string) =>
     new Intl.DateTimeFormat('en-CA', { timeZone: run.timeZone }).format(new Date(value));
@@ -110,7 +106,7 @@ export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
       : formatDateTime(value, format, { timeZone: run.timeZone, weekday: true });
   const earlier = [
     ...run.skipped.map((skip) => ({ at: skip.at, state: 'missed', label: '' })),
-    ...(late ? [{ at: run.dueAt, state: 'due', label: t('Due') }] : []),
+    ...(late ? [{ at: run.dueAt, state: 'due', label: 'Due' }] : []),
   ].sort((first, second) => Date.parse(first.at) - Date.parse(second.at));
   const latest = earlier.findLastIndex((mark) => mark.state !== 'due');
   const kept = (index: number) =>
@@ -128,7 +124,7 @@ export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
     <section
       className="schedule-run-track"
       data-outcome={run.outcome}
-      aria-label={failed ? tf("{0} didn't run", run.title) : tf('{0} ran', run.title)}
+      aria-label={failed ? `${run.title} didn't run` : `${run.title} ran`}
     >
       <header className="schedule-run-track-header">
         <Repeat size={14} aria-hidden="true" />
@@ -144,14 +140,14 @@ export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
               {mark.at && time(mark.at)}
               <span className="sr-only">
                 {mark.state === 'failed'
-                  ? t(', did not run')
+                  ? ', did not run'
                   : mark.state === 'ran'
-                    ? t(', ran')
+                    ? ', ran'
                     : mark.state === 'gap'
-                      ? t(' more skipped runs')
+                      ? ' more skipped runs'
                       : mark.state === 'due'
                         ? ''
-                        : t(', skipped')}
+                        : ', skipped'}
               </span>
             </span>
           </li>
@@ -159,7 +155,7 @@ export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
         {failed && run.nextRunAt && (
           <li data-state="next">
             <span className="schedule-run-mark" aria-hidden="true" />
-            <span className="schedule-run-time">{tx('Next {0}', time(run.nextRunAt))}</span>
+            <span className="schedule-run-time">Next {time(run.nextRunAt)}</span>
           </li>
         )}
       </ol>
@@ -168,7 +164,7 @@ export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
           <p className="schedule-run-sentence">
             <CircleAlert size={16} aria-hidden="true" />
             <span>
-              {late && tf('Tried at {0}, when Nod was running again. ', time(run.startedAt))}
+              {late && `Tried at ${time(run.startedAt)}, when Nod was running again. `}
               {run.reason}
               {run.reason && !/[.!?]$/.test(run.reason) ? '.' : ''}
               {run.code && <code className="schedule-run-code">{run.code}</code>}
@@ -187,19 +183,19 @@ export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
                 rel="noreferrer"
               >
                 <Server size={14} aria-hidden="true" />
-                {t('Keep schedules running while this computer sleeps')}
+                Keep schedules running while this computer sleeps
               </a>
             )}
             {run.link === 'models' && (
               <a className="schedule-run-hint" href="/settings/models">
-                {tx('Check the model in {0}', t(appPages['/settings/models']))}
+                Check the model in {appPages['/settings/models']}
               </a>
             )}
           </div>
         </div>
       ) : (
         <p className="schedule-run-sentence schedule-run-sentence-quiet">
-          {late && tf('Started {0}, {1} late. ', time(run.startedAt), lateness(run))}
+          {late && `Started ${time(run.startedAt)}, ${lateness(run)} late. `}
           {skipped}
         </p>
       )}

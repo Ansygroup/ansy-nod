@@ -20,7 +20,6 @@ import {
   type PreviewPdfDocument,
   type PreviewPdfLoading,
 } from './attachment-pdf';
-import { tn } from '../lib/i18n';
 
 type LoadPdf = typeof loadPreviewPdf;
 const AttachmentData = lazy(() => import('./attachment-data'));
@@ -188,7 +187,7 @@ function DocumentCard({
   const dataThumbnail = thumbnailKinds.has(kind ?? '');
   const meta = [
     fileType(item.name),
-    pages ? tn(pages, '{0} page', '{0} pages') : '',
+    pages ? `${pages} ${pages === 1 ? 'page' : 'pages'}` : '',
     fileSize(item.size),
   ]
     .filter(Boolean)

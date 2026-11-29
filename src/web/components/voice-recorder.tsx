@@ -11,7 +11,6 @@ import {
   useActionMenuNavigation,
   useActionMenuViewport,
 } from './action-menu';
-import { t, tf } from '../lib/i18n';
 
 export function MicrophonePicker({
   recorder,
@@ -48,10 +47,10 @@ export function MicrophonePicker({
   const microphoneAccess = recorder.microphoneAccess;
   const choices = microphoneAccess
     ? [
-        { id: '', label: t('System default') },
+        { id: '', label: 'System default' },
         ...recorder.microphones.map((device, index) => ({
           id: device.deviceId,
-          label: device.label || tf('Microphone {0}', index + 1),
+          label: device.label || `Microphone ${index + 1}`,
         })),
       ]
     : [];
@@ -134,7 +133,7 @@ export function MicrophonePicker({
           className={setupOpen ? 'microphone-setup' : 'microphone-picker menu action-menu-surface'}
           data-analytics-private
           role={setupOpen ? 'dialog' : 'menu'}
-          aria-label={setupOpen ? t('Audio messages') : t('Microphone')}
+          aria-label={setupOpen ? 'Audio messages' : 'Microphone'}
           align="end"
           side="top"
           sideOffset={8}
@@ -197,7 +196,7 @@ export function MicrophonePicker({
             setup
           ) : (
             <>
-              <p className="microphone-picker-heading">{t('Microphone')}</p>
+              <p className="microphone-picker-heading">Microphone</p>
               {choices.map((choice) => (
                 <ActionMenuItem
                   key={choice.id}
@@ -216,7 +215,7 @@ export function MicrophonePicker({
               ))}
               {!microphoneAccess && (
                 <ActionMenuItem
-                  aria-label={t('Allow microphone access')}
+                  aria-label="Allow microphone access"
                   aria-disabled={recorder.discovering}
                   onClick={() => {
                     awaitSelected.current = true;
@@ -228,9 +227,7 @@ export function MicrophonePicker({
                   ) : (
                     <Mic size={14} />
                   )}
-                  {recorder.discovering
-                    ? t('Waiting for permission…')
-                    : t('Allow microphone access')}
+                  {recorder.discovering ? 'Waiting for permission…' : 'Allow microphone access'}
                 </ActionMenuItem>
               )}
               {recorder.microphoneFailure && <p role="alert">{recorder.microphoneFailure}</p>}
@@ -307,7 +304,7 @@ function RecordingPreview({
     setWaiting(false);
   }
   return (
-    <div className="recording-preview" role="group" aria-label={t('Preview recording')}>
+    <div className="recording-preview" role="group" aria-label="Preview recording">
       <audio
         ref={audio}
         src={recording.url}
@@ -339,7 +336,7 @@ function RecordingPreview({
         ref={playButton}
         type="button"
         className="audio-player-play"
-        aria-label={playing ? t('Pause recording') : t('Play recording')}
+        aria-label={playing ? 'Pause recording' : 'Play recording'}
         disabled={sending}
         onClick={() => {
           const element = audio.current;
@@ -372,11 +369,7 @@ function RecordingPreview({
       >
         <span
           className="recording-preview-time"
-          aria-label={tf(
-            '{0} of {1}',
-            recordingTime(current * 1000),
-            recordingTime(Math.ceil(duration) * 1000),
-          )}
+          aria-label={`${recordingTime(current * 1000)} of ${recordingTime(Math.ceil(duration) * 1000)}`}
         >
           {recordingTime((current > 0 || playing ? current : Math.ceil(duration)) * 1000)}
         </span>
@@ -390,12 +383,8 @@ function RecordingPreview({
           step={0.05}
           value={Math.min(current, duration)}
           disabled={sending || !duration || failed}
-          aria-label={t('Seek recording')}
-          aria-valuetext={tf(
-            '{0} of {1}',
-            recordingTime(current * 1000),
-            recordingTime(Math.ceil(duration) * 1000),
-          )}
+          aria-label="Seek recording"
+          aria-valuetext={`${recordingTime(current * 1000)} of ${recordingTime(Math.ceil(duration) * 1000)}`}
           onChange={(event) => {
             if (!audio.current) return;
             audio.current.currentTime = Number(event.target.value);
@@ -403,7 +392,7 @@ function RecordingPreview({
           }}
         />
       </div>
-      {failed && <p role="alert">{t('Preview unavailable. You can still send this recording.')}</p>}
+      {failed && <p role="alert">Preview unavailable. You can still send this recording.</p>}
     </div>
   );
 }
@@ -443,7 +432,7 @@ export function VoiceRecorder({
   return (
     <section
       className="voice-recorder voice-recorder-inline"
-      aria-label={t('Audio message')}
+      aria-label="Audio message"
       data-analytics-private
     >
       <div className="voice-recorder-bar">
@@ -457,13 +446,13 @@ export function VoiceRecorder({
         ) : phase === 'recording' ? (
           <div className="voice-recorder-input">
             <span className="voice-recorder-dot" aria-hidden="true" />
-            <span className="voice-recorder-time" role="timer" aria-label={t('Recording duration')}>
+            <span className="voice-recorder-time" role="timer" aria-label="Recording duration">
               {recordingTime(elapsed)}
             </span>
             <div
               className="voice-recorder-level"
               role="meter"
-              aria-label={t('Microphone input level')}
+              aria-label="Microphone input level"
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(level * 100)}
@@ -476,15 +465,12 @@ export function VoiceRecorder({
             <LoaderCircle size={16} className="spin" />
             <span>
               {phase === 'requesting'
-                ? t('Waiting for microphone…')
+                ? 'Waiting for microphone…'
                 : preparing
-                  ? tf(
-                      'Preparing audio messages{0}',
-                      progress === undefined ? '…' : ` · ${progress}%`,
-                    )
+                  ? `Preparing audio messages${progress === undefined ? '…' : ` · ${progress}%`}`
                   : sending
-                    ? t('Sending…')
-                    : t('Preparing audio…')}
+                    ? 'Sending…'
+                    : 'Preparing audio…'}
             </span>
           </div>
         )}
@@ -496,17 +482,17 @@ export function VoiceRecorder({
             size="icon"
             aria-label={
               preparing
-                ? t('Cancel sending')
+                ? 'Cancel sending'
                 : phase === 'requesting'
-                  ? t('Cancel recording')
-                  : t('Discard recording')
+                  ? 'Cancel recording'
+                  : 'Discard recording'
             }
             title={
               preparing
-                ? t('Cancel sending')
+                ? 'Cancel sending'
                 : phase === 'requesting'
-                  ? t('Cancel recording')
-                  : t('Discard recording')
+                  ? 'Cancel recording'
+                  : 'Discard recording'
             }
             onClick={preparing ? onCancel : onDiscard}
             disabled={sending && !preparing}
@@ -525,7 +511,7 @@ export function VoiceSetup({ error, onRetry }: { error: string; onRetry(): void 
     <div className="voice-setup">
       <p role="alert">{error}</p>
       <Button type="button" size="sm" onClick={onRetry}>
-        {t('Try again')}
+        Try again
       </Button>
     </div>
   );

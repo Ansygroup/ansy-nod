@@ -19,7 +19,7 @@
 }
 .telegram-chat-name {
   flex: 1;
-  text-align: start;
+  text-align: left;
 }
 .telegram-chat-open {
   padding: 5px 14px;

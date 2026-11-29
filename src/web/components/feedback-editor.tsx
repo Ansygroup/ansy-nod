@@ -6,7 +6,6 @@ import { feedbackLimits } from '../../shared/feedback';
 import { createComposerExtensions } from '../lib/composer-editor';
 import { composerMarkdown, parseComposerMarkdown } from '../lib/composer-markdown';
 import { EditorFormatting } from './editor-formatting';
-import { t } from '../lib/i18n';
 
 export interface FeedbackEditorHandle {
   focus(options?: FocusOptions): void;
@@ -67,7 +66,7 @@ export const FeedbackEditor = forwardRef<FeedbackEditorHandle, FeedbackEditorPro
       editorProps: {
         attributes: {
           role: 'textbox',
-          'aria-label': t('Your feedback'),
+          'aria-label': 'Your feedback',
           'aria-multiline': 'true',
           'aria-required': 'true',
           class: 'composer-editor feedback-editor message-text',
@@ -120,9 +119,8 @@ export const FeedbackEditor = forwardRef<FeedbackEditorHandle, FeedbackEditorPro
         <EditorFormatting editor={editor} active={!disabled} />
         {limitReached && (
           <p className="feedback-length-error" role="alert">
-            {t(
-              'Feedback can contain up to 12,000 characters, including formatting. Shorten it before adding more.',
-            )}
+            Feedback can contain up to 12,000 characters, including formatting. Shorten it before
+            adding more.
           </p>
         )}
       </>

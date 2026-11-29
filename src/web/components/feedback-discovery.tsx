@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { Bug, X } from './icons';
 import { BrandMark } from './brand';
 import { Button } from './ui';
-import { t } from '../lib/i18n';
 
 export function FeedbackLauncher({
   onFeedback,
@@ -87,7 +86,7 @@ export function FeedbackLauncher({
         onClick={onFeedback}
       >
         <Bug size={16} aria-hidden="true" />
-        {t('Report bug')}
+        Report bug
       </Button>
       {onDismissDiscovery &&
         createPortal(
@@ -106,17 +105,16 @@ export function FeedbackLauncher({
           >
             <div className="feedback-discovery-heading">
               <BrandMark small />
-              <h2 id={title}>{t('Help shape Nod')}</h2>
+              <h2 id={title}>Help shape Nod</h2>
             </div>
             <p id={description}>
-              {t(
-                'Tell us what’s working, what went wrong, or what you’d like to see. We read every message.',
-              )}
+              Tell us what’s working, what went wrong, or what you’d like to see. We read every
+              message.
             </p>
             <button
               type="button"
               className="feedback-discovery-dismiss"
-              aria-label={t('Dismiss feedback hint')}
+              aria-label="Dismiss feedback hint"
               onClick={() => {
                 onDismissDiscovery();
                 launcher.current?.focus({ preventScroll: true });

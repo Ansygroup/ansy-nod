@@ -8,7 +8,6 @@ import { analyticsForCurrentSession } from '../lib/analytics';
 import { isPrimaryModifier } from '../lib/navigation';
 import { BrandMark } from './brand';
 import { Button, Loading } from './ui';
-import { t } from '../lib/i18n';
 
 const namedKeys = new Set([
   'Enter',
@@ -145,7 +144,7 @@ export function BrowserHandoff({
             if (copiedText) {
               void deferred.writing.catch(() => {
                 if (!signal.aborted)
-                  setError(t('The selected text could not be copied to your clipboard.'));
+                  setError('The selected text could not be copied to your clipboard.');
               });
               deferred.resolve(new Blob([copiedText], { type: 'text/plain' }));
             } else deferred.reject(new Error('No selected text.'));
@@ -153,10 +152,10 @@ export function BrowserHandoff({
             try {
               void navigator.clipboard.writeText(copiedText).catch(() => {
                 if (!signal.aborted)
-                  setError(t('The selected text could not be copied to your clipboard.'));
+                  setError('The selected text could not be copied to your clipboard.');
               });
             } catch {
-              setError(t('The selected text could not be copied to your clipboard.'));
+              setError('The selected text could not be copied to your clipboard.');
             }
         } catch (reason) {
           if (signal.aborted) return;
@@ -509,16 +508,16 @@ export function BrowserHandoff({
       <div className="browser-handoff-feedback">
         <p role="status">
           {returned
-            ? t('Control returned to Nod. It will check the page and continue.')
-            : t('This browser handoff has ended. Continue in chat.')}
+            ? 'Control returned to Nod. It will check the page and continue.'
+            : 'This browser handoff has ended. Continue in chat.'}
         </p>
         {returned &&
           savable &&
           (saved ? (
-            <p role="status">{t('Saved to Vault')}</p>
+            <p role="status">Saved to Vault</p>
           ) : (
             <Button variant="ghost" size="sm" disabled={saving} onClick={() => void saveLogin()}>
-              {t('Save login to Vault')}
+              Save login to Vault
             </Button>
           ))}
         {saveError && <p role="alert">{saveError}</p>}
@@ -526,22 +525,22 @@ export function BrowserHandoff({
     );
   const busy = returning || loading !== null;
   const status = returning
-    ? t('Returning control…')
+    ? 'Returning control…'
     : unavailable
-      ? t('Disconnected')
+      ? 'Disconnected'
       : live
-        ? t('You have control')
+        ? 'You have control'
         : failures
           ? 'Reconnecting…'
-          : t('Opening browser…');
+          : 'Opening browser…';
   const sizeToggle = (
     <Button
       variant="ghost"
       size="icon"
       onClick={() => void resize(!expanded)}
       disabled={busy}
-      aria-label={expanded ? t('Shrink browser') : t('Enlarge browser')}
-      title={expanded ? t('Shrink browser') : t('Enlarge browser')}
+      aria-label={expanded ? 'Shrink browser' : 'Enlarge browser'}
+      title={expanded ? 'Shrink browser' : 'Enlarge browser'}
     >
       {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
     </Button>
@@ -552,7 +551,7 @@ export function BrowserHandoff({
       className={`browser-handoff${expanded ? ' browser-handoff-expanded' : ''}`}
       role={expanded ? 'dialog' : undefined}
       aria-modal={expanded || undefined}
-      aria-label={expanded ? t("Nod's browser") : undefined}
+      aria-label={expanded ? "Nod's browser" : undefined}
       style={
         expanded && naturalSize.width
           ? { width: `min(${naturalSize.width + 2}px, calc(100vw - 48px))` }
@@ -563,7 +562,7 @@ export function BrowserHandoff({
         <BrandMark small />
         <span className="browser-handoff-title">
           {origin?.startsWith('https:') && <LockKeyhole size={14} aria-hidden="true" />}
-          <span>{origin ? new URL(origin).host : t('Browser')}</span>
+          <span>{origin ? new URL(origin).host : 'Browser'}</span>
         </span>
         <span className="browser-handoff-state" role="status" aria-live="polite">
           {status}
@@ -576,7 +575,7 @@ export function BrowserHandoff({
         tabIndex={0}
         role="application"
         aria-disabled={!live || busy}
-        aria-label={t("Nod's browser. Click and type to use it.")}
+        aria-label="Nod's browser. Click and type to use it."
         onKeyDown={key}
         onPaste={paste}
       >
@@ -584,7 +583,7 @@ export function BrowserHandoff({
           <img
             key={attempt}
             src={frame || undefined}
-            alt={t("Nod's browser")}
+            alt="Nod's browser"
             draggable={false}
             hidden={!shown}
             onLoad={(event) => {
@@ -611,11 +610,10 @@ export function BrowserHandoff({
         )}
         {unavailable ? (
           <div className="browser-handoff-recovery">
-            <strong>{t('The browser view could not connect.')}</strong>
+            <strong>The browser view could not connect.</strong>
             <p>
-              {t(
-                'Your task is waiting. Try to reconnect the view. The page can close after 30 minutes. Your last input will not run again.',
-              )}
+              Your task is waiting. Try to reconnect the view. The page can close after 30 minutes.
+              Your last input will not run again.
             </p>
             <Button
               variant="outline"
@@ -626,11 +624,11 @@ export function BrowserHandoff({
                 setAttempt((value) => value + 1);
               }}
             >
-              {t('Reconnect view')}
+              Reconnect view
             </Button>
           </div>
         ) : !shown ? (
-          <Loading label={t("Opening Nod's browser…")} />
+          <Loading label="Opening Nod's browser…" />
         ) : null}
       </div>
       {error && (
@@ -645,8 +643,8 @@ export function BrowserHandoff({
             size="icon"
             onClick={() => void navigate('back')}
             disabled={!live || busy}
-            aria-label={t('Back')}
-            title={t('Back')}
+            aria-label="Back"
+            title="Back"
           >
             <ArrowLeft size={16} />
           </Button>
@@ -655,24 +653,24 @@ export function BrowserHandoff({
             size="icon"
             onClick={() => void navigate('reload')}
             disabled={!live || busy}
-            aria-label={loading === 'reload' ? t('Reloading') : t('Reload')}
-            title={t('Reload')}
+            aria-label={loading === 'reload' ? 'Reloading' : 'Reload'}
+            title="Reload"
           >
             <RotateCw size={16} className={loading ? 'spin' : undefined} />
           </Button>
         </div>
         <span>
           {paused
-            ? t('Reply in chat to continue this task.')
-            : t('Nod is paused while you use this page.')}
+            ? 'Reply in chat to continue this task.'
+            : 'Nod is paused while you use this page.'}
         </span>
         <div className="browser-handoff-actions">
           <Button
             onClick={() => void done()}
             disabled={busy || paused}
-            title={paused ? t('Paused at the spending limit.') : undefined}
+            title={paused ? 'Paused at the spending limit.' : undefined}
           >
-            {returning ? t('Returning…') : t('Return to Nod')}
+            {returning ? 'Returning…' : 'Return to Nod'}
           </Button>
         </div>
       </div>
@@ -682,7 +680,7 @@ export function BrowserHandoff({
   return (
     <>
       <div className="browser-handoff browser-handoff-placeholder">
-        <span>{t("Nod's browser is open in a larger view.")}</span>
+        <span>Nod's browser is open in a larger view.</span>
         {sizeToggle}
       </div>
       {createPortal(

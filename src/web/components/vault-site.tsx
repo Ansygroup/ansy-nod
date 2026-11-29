@@ -3,7 +3,6 @@ import type { VaultActivity } from '../../shared/contracts';
 import { api, errorMessage } from '../lib/api';
 import { VaultActivityPages } from './vault-activity';
 import { Notice } from './ui';
-import { t } from '../lib/i18n';
 
 export function VaultSiteAccess({ origin }: { origin: string }) {
   const [activity, setActivity] = useState<VaultActivity | null>(null);
@@ -27,13 +26,13 @@ export function VaultSiteAccess({ origin }: { origin: string }) {
   return (
     <>
       {error && <Notice>{error}</Notice>}
-      <section className="vault-site-activity" aria-label={t('Activity')}>
+      <section className="vault-site-activity" aria-label="Activity">
         {!activity ? null : activity.entries.length ? (
           <div className="statement">
             <VaultActivityPages activity={activity} origin={origin} />
           </div>
         ) : (
-          <p className="statement-empty">{t('Nod hasn’t used this yet.')}</p>
+          <p className="statement-empty">Nod hasn’t used this yet.</p>
         )}
       </section>
     </>

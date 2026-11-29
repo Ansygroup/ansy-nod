@@ -1,6 +1,5 @@
-import { t } from './i18n';
 export function suggestLoginName(origin: string, existingNames: readonly string[] = []) {
-  let base = t('Website login');
+  let base = 'Website login';
   try {
     const url = new URL(origin);
     if (['http:', 'https:'].includes(url.protocol) && !url.username && !url.password) {
@@ -22,6 +21,6 @@ export function originLabel(origin: string) {
   try {
     return new URL(origin).host;
   } catch {
-    return t('Website');
+    return 'Website';
   }
 }

@@ -33,7 +33,7 @@
   border: 0;
   background: none;
   color: inherit;
-  text-align: start;
+  text-align: left;
 }
 
 .composer-file-open:disabled {
@@ -58,7 +58,7 @@
 
 .composer-file-status {
   flex: none;
-  margin-inline-start: 2px;
+  margin-left: 2px;
   color: var(--muted-foreground);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -74,7 +74,7 @@
   gap: 4px;
   min-width: 26px;
   min-height: 26px;
-  margin-inline-end: 3px;
+  margin-right: 3px;
   padding: 4px;
   border: 0;
   border-radius: var(--control-radius);
@@ -118,9 +118,9 @@
 
 .composer-file-progress {
   position: absolute;
-  inset-inline-end: 0;
+  right: 0;
   bottom: 0;
-  inset-inline-start: 0;
+  left: 0;
   height: 2px;
   overflow: hidden;
   background: var(--surface-inset);

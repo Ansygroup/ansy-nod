@@ -4,7 +4,6 @@ import { App } from './app';
 import { AppRoot } from './components/app-boundary';
 import { initializeTheme } from './lib/theme';
 import { initializeFocusVisibility } from './lib/focus';
-import { applyLanguage } from './lib/i18n';
 import { claimAccess, sessionStore } from './lib/session';
 import { recordFeedbackError } from './lib/feedback-errors';
 import './components/dialog.css';
@@ -64,10 +63,8 @@ import './components/sidebar-unread.css';
 import './components/sidebar-toggle.css';
 import './components/action-menu.css';
 import './components/tooltip.css';
-import './rtl.css';
 
 initializeTheme();
-applyLanguage();
 initializeFocusVisibility();
 window.addEventListener('error', (event) =>
   recordFeedbackError('error', event.error ?? event.message),

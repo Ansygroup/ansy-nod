@@ -9,7 +9,6 @@ import {
   subscribeDesktopStatus,
   type DesktopStatus,
 } from '../lib/desktop';
-import { t } from '../lib/i18n';
 
 export function ComputerNotice() {
   const [status, setStatus] = useState<DesktopStatus>();
@@ -36,12 +35,12 @@ export function ComputerNotice() {
   if (status?.phase !== 'ready' || runtime?.phase !== 'error' || dismissed === message) return null;
 
   const [label, action] = runtime.needsWsl
-    ? [t('Install WSL'), installDesktopWsl]
+    ? ['Install WSL', installDesktopWsl]
     : runtime.needsStorage
-      ? [t('Choose folder'), chooseDesktopComputerFolder]
+      ? ['Choose folder', chooseDesktopComputerFolder]
       : runtime.needsRuntimeArchive
-        ? [t('Choose Runtime pack'), importDesktopRuntime]
-        : [t('Try again'), retryDesktopComputer];
+        ? ['Choose Runtime pack', importDesktopRuntime]
+        : ['Try again', retryDesktopComputer];
 
   const act = (action: () => Promise<unknown>) => {
     setBusy(true);
@@ -52,15 +51,15 @@ export function ComputerNotice() {
   };
 
   return (
-    <aside className="desktop-update-toast" role="status" aria-label={t('Private computer')}>
+    <aside className="desktop-update-toast" role="status" aria-label="Private computer">
       <div className="desktop-update-toast-content">
-        <strong>{t('Nod’s browser and workspace aren’t available')}</strong>
+        <strong>Nod’s browser and workspace aren’t available</strong>
         <p role="alert">{message}</p>
-        <p>{t('Chat, your apps and schedules keep working.')}</p>
+        <p>Chat, your apps and schedules keep working.</p>
         {failed && <p role="alert">{failed}</p>}
         <div className="desktop-update-toast-actions">
           <Button type="button" size="sm" disabled={busy} onClick={() => act(action)}>
-            {busy ? t('Please wait…') : label}
+            {busy ? 'Please wait…' : label}
           </Button>
           <Button
             type="button"
@@ -69,7 +68,7 @@ export function ComputerNotice() {
             disabled={busy}
             onClick={() => setDismissed(message)}
           >
-            {t('Not now')}
+            Not now
           </Button>
         </div>
       </div>

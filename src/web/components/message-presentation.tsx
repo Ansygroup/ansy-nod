@@ -22,7 +22,6 @@ import { useAnalyticsView } from '../hooks/use-analytics-view';
 import { captureAnalytics } from '../lib/analytics';
 import { Places } from './presentation-places';
 import { Button } from './ui';
-import { tx, t, tf } from '../lib/i18n';
 
 type Visual<T extends Presentation['type']> = Extract<Presentation, { type: T }>;
 
@@ -47,7 +46,7 @@ export function MessagePresentation({
   if (!parsed.success)
     return (
       <p className="presentation-unavailable" role="status">
-        {t('This visual is unavailable. The answer is still available above.')}
+        This visual is unavailable. The answer is still available above.
       </p>
     );
   const visual = parsed.data;
@@ -58,8 +57,8 @@ export function MessagePresentation({
         variant="ghost"
         size="icon"
         className="presentation-expand"
-        aria-label={tf('Open {0}', visual.title)}
-        title={t('Open visual')}
+        aria-label={`Open ${visual.title}`}
+        title="Open visual"
         onClick={(event) => {
           drawer.open(`presentation:${messageId}`, {
             element: event.currentTarget,
@@ -111,11 +110,11 @@ export function MessagePresentation({
       {visual.type !== 'flights' && (visual.asOf || visual.sources.length > 0) && (
         <details className="presentation-sources">
           <summary>
-            {visual.sources.length ? t('Sources') : t('Data details')}
+            {visual.sources.length ? 'Sources' : 'Data details'}
             <ChevronDown size={14} aria-hidden="true" />
           </summary>
           <div>
-            {visual.asOf && <p>{tx('As of {0}', visual.asOf)}</p>}
+            {visual.asOf && <p>As of {visual.asOf}</p>}
             {visual.sources.length > 0 && (
               <ul>
                 {visual.sources.map((source, index) => (
@@ -145,13 +144,15 @@ function PresentedImage({ visual }: { visual: Visual<'image'> }) {
   const [failed, setFailed] = useState(false);
   return failed ? (
     <p className="presentation-empty">
-      {tx('{0}{1}The image could not be loaded.', visual.alt, <br />)}
+      {visual.alt}
+      <br />
+      The image could not be loaded.
     </p>
   ) : (
     <button
       type="button"
       className="presentation-image-button"
-      aria-label={tf('Open image: {0}', visual.alt)}
+      aria-label={`Open image: ${visual.alt}`}
       onClick={(event) => {
         drawer.open(visual.artifactId, {
           element: event.currentTarget,
@@ -245,7 +246,7 @@ function Diagram({ visual }: { visual: Visual<'diagram'> }) {
   const connections = visual.edges.filter((edge) => edge.from === selected || edge.to === selected);
   return (
     <>
-      <div className="diagram-scroll" ref={viewport} role="group" aria-label={t('Diagram')}>
+      <div className="diagram-scroll" ref={viewport} role="group" aria-label="Diagram">
         <div className="diagram-fit" style={{ width: width * scale, height: height * scale }}>
           <div className="diagram-canvas" style={{ width, height, transform: `scale(${scale})` }}>
             <svg width={width} height={height} aria-hidden="true">

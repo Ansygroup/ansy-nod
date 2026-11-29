@@ -1,5 +1,4 @@
 import { attachmentKind } from '../../shared/attachment-kind';
-import { t, tf } from './i18n';
 
 export { attachmentKind } from '../../shared/attachment-kind';
 
@@ -26,13 +25,13 @@ export function previewableImage(mimeType: string, name = '') {
 
 export function fileSize(bytes: number) {
   return bytes < 1024 * 1024
-    ? tf('{0} KB', Math.max(1, Math.round(bytes / 1024)))
-    : tf('{0} MB', (bytes / 1024 / 1024).toFixed(1));
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 export function fileType(name: string) {
   if (/\.n8n\.json$/i.test(name)) return 'n8n workflow';
-  return /\.([a-z0-9]{1,10})$/i.exec(name)?.[1].toUpperCase() ?? t('File');
+  return /\.([a-z0-9]{1,10})$/i.exec(name)?.[1].toUpperCase() ?? 'File';
 }
 
 export const textPreviewBytes = 4_000_000;

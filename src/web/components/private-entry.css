@@ -21,7 +21,7 @@
   height: 100%;
   overflow: auto;
   overscroll-behavior: contain;
-  border-inline-start: 1px solid var(--border);
+  border-left: 1px solid var(--border);
   background: var(--surface);
   scrollbar-gutter: stable;
 }
@@ -75,7 +75,7 @@
   inset: 0;
   z-index: 23;
   width: 100%;
-  border-inline-start: 0;
+  border-left: 0;
 }
 .private-entry-workspace.is-narrow .credential-embedded {
   width: min(440px, 100%);
@@ -94,8 +94,8 @@
 :root[data-desktop='true']
   .app-shell:has(.chat-route:not([hidden]) .private-entry-panel)
   .desktop-toolbar {
-  inset-inline-end: calc(var(--private-entry-space, 0px) + var(--artifact-drawer-space, 0px));
-  padding-inline-end: 16px;
+  right: calc(var(--private-entry-space, 0px) + var(--artifact-drawer-space, 0px));
+  padding-right: 16px;
 }
 :root[data-desktop='true']
   .app-shell:has(.private-entry-workspace.is-narrow .private-entry-panel)

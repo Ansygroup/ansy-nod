@@ -13,7 +13,7 @@
   min-height: 58px;
   padding: 8px 12px;
   border-radius: var(--control-radius);
-  text-align: start;
+  text-align: left;
   white-space: normal;
 }
 .vault-item-icon {
@@ -75,7 +75,7 @@
   background: var(--surface);
   color: var(--foreground);
   font: inherit;
-  text-align: start;
+  text-align: left;
   cursor: pointer;
   transition:
     border-color 140ms,
@@ -144,7 +144,7 @@
 .vault-bar-actions {
   display: flex;
   gap: 4px;
-  margin-inline-start: auto;
+  margin-left: auto;
 }
 .vault-hero {
   display: grid;
@@ -248,7 +248,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  text-align: start;
+  text-align: left;
   cursor: text;
 }
 .vault-password-visible {
@@ -268,7 +268,7 @@
   height: 32px;
 }
 .vault-inset .vault-detail-actions {
-  margin-inline-end: -8px;
+  margin-right: -8px;
 }
 .vault-secret-empty {
   flex: 1;
@@ -308,7 +308,7 @@
   padding: 24px;
 }
 .vault-confirm > h2 {
-  padding-inline-end: 24px;
+  padding-right: 24px;
   font-size: var(--text-body);
 }
 .vault-confirm > p {
@@ -334,7 +334,7 @@
 }
 .vault-page.is-split .vault-detail-column {
   padding: 0 0 32px 32px;
-  border-inline-start: 1px solid var(--border);
+  border-left: 1px solid var(--border);
 }
 .vault-page.is-split .vault-surface {
   max-width: 560px;
@@ -345,11 +345,11 @@
 .vault-page.is-split .vault-bar {
   position: absolute;
   top: 6px;
-  inset-inline-end: 0;
+  right: 0;
   min-height: 0;
 }
 .vault-page.is-split .vault-hero {
-  padding-inline-end: 160px;
+  padding-right: 160px;
 }
 .vault-page.is-detail .vault-detail-column {
   max-width: 560px;
@@ -429,7 +429,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  text-align: start;
+  text-align: left;
 }
 button.vault-use {
   cursor: pointer;

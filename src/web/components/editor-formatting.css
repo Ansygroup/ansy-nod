@@ -72,7 +72,7 @@
   height: 34px;
   padding: 0 10px;
   border-radius: var(--menu-item-radius);
-  text-align: start;
+  text-align: left;
   font-size: 13px;
 }
 .editor-style-menu button[aria-checked='true'] {
@@ -80,7 +80,7 @@
   color: var(--accent);
 }
 .editor-style-menu button > svg:last-child {
-  margin-inline-start: auto;
+  margin-left: auto;
 }
 .editor-style-menu[data-keyboard-focus='false'] button:focus-visible {
   outline: none;

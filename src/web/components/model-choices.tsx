@@ -18,13 +18,12 @@ import { money } from '../lib/money';
 import { pageDataCache } from '../lib/page-data-cache';
 import { schedulesPath } from '../lib/schedule-reconciliation';
 import { ModelPicker, type ModelTarget } from './models';
-import { tx, t, tf } from '../lib/i18n';
 
 const workUsagePath = '/api/usage/work';
 const kindNames: Record<WorkKind, string> = {
-  chat: t('chat'),
-  schedule: t('schedules'),
-  background: t('Nod’s own work'),
+  chat: 'chat',
+  schedule: 'schedules',
+  background: 'Nod’s own work',
 };
 
 function modelOf(data: ModelsResponse, choice: ModelSelection | null | undefined) {
@@ -33,7 +32,7 @@ function modelOf(data: ModelsResponse, choice: ModelSelection | null | undefined
     ?.models.find((item) => item.id === choice?.modelId);
 }
 
-const unavailableLabel = t('an unavailable model');
+const unavailableLabel = 'an unavailable model';
 
 function kept(data: ModelsResponse, choice: ModelSelection | null | undefined) {
   return choice && data.connections.some((item) => item.id === choice.connectionId) ? choice : null;
@@ -62,13 +61,12 @@ function laneTarget(
 ): ModelTarget {
   const value = data.routes?.[lane] ?? null;
   return {
-    title:
-      lane === 'schedule' ? t('Model for schedules') : t('Model for work Nod starts on its own'),
+    title: lane === 'schedule' ? 'Model for schedules' : 'Model for work Nod starts on its own',
     value: value === 'light' ? value : kept(data, value),
     defaults: [
-      { value: null, label: t('The same model'), model: data.selection },
+      { value: null, label: 'The same model', model: data.selection },
       ...(data.light
-        ? [{ value: 'light' as const, label: t('The light model'), model: data.light }]
+        ? [{ value: 'light' as const, label: 'The light model', model: data.light }]
         : []),
     ],
     usage,
@@ -82,9 +80,9 @@ function laneTarget(
 function backupTarget(data: ModelsResponse, index: number): ModelTarget {
   const list = data.backups ?? [];
   return {
-    title: index < list.length ? tf('Backup model {0}', index + 1) : t('Add a backup model'),
+    title: index < list.length ? `Backup model ${index + 1}` : 'Add a backup model',
     value: list[index] ?? null,
-    defaults: index < list.length ? [{ value: null, label: t('No backup'), model: null }] : [],
+    defaults: index < list.length ? [{ value: null, label: 'No backup', model: null }] : [],
     save: (choice) => {
       const next = [...list];
       if (choice && choice !== 'light') next[index] = choice;
@@ -102,12 +100,12 @@ function scheduleTarget(
   usage: WorkUsage | undefined,
 ): ModelTarget {
   return {
-    title: tf('Model for {0}', schedule.title),
+    title: `Model for ${schedule.title}`,
     value: kept(data, schedule.model),
     defaults: [
       {
         value: null,
-        label: t('Same as schedules'),
+        label: 'Same as schedules',
         model: routeModel(data, 'schedule')?.selection ?? null,
       },
     ],
@@ -131,14 +129,12 @@ function taskTarget(
   usage: WorkUsage | undefined,
 ): ModelTarget {
   return {
-    title: tf('Model for {0}', task.title),
+    title: `Model for ${task.title}`,
     value: kept(data, task.model),
     defaults: [
       {
         value: null,
-        label: task.scheduleModel
-          ? t('Same as its schedule')
-          : tf('Same as {0}', kindNames[task.work]),
+        label: task.scheduleModel ? 'Same as its schedule' : `Same as ${kindNames[task.work]}`,
         model: routeModel(data, task.work, { schedule: task.scheduleModel })?.selection ?? null,
       },
     ],
@@ -197,10 +193,10 @@ export function ModelSentences() {
           target={laneTarget(data, kind, usage.data?.lanes[kind])}
           label={
             light
-              ? t('the light model')
+              ? 'the light model'
               : own
                 ? (modelOf(data, own)?.name ?? unavailableLabel)
-                : t('the same model')
+                : 'the same model'
           }
         />
         {light ? `, ${light.name}` : ''}
@@ -234,72 +230,66 @@ export function ModelSentences() {
       })),
     ]);
   return (
-    <section className="model-current-section" aria-label={t('Your models')}>
+    <section className="model-current-section" aria-label="Your models">
       <div className="statement-summary model-sentences">
         <p>
-          {tx(
-            'When you talk to Nod, it uses {0}.',
-            <ModelPicker
-              appearance="statement"
-              manageConnections={false}
-              usage={work?.lanes.chat}
-              label={chat?.name ?? t('no model yet')}
-            />,
-          )}
+          When you talk to Nod, it uses{' '}
+          <ModelPicker
+            appearance="statement"
+            manageConnections={false}
+            usage={work?.lanes.chat}
+            label={chat?.name ?? 'no model yet'}
+          />
+          .
         </p>
         {chat && (
           <p>
-            {tx(
-              'If it’s busy or unavailable, Nod tries {0}.',
-              backups.length
-                ? backups.map((choice, index) => (
-                    <Fragment key={index}>
-                      {index ? t(', then ') : ''}
-                      <ModelPicker
-                        appearance="statement"
-                        manageConnections={false}
-                        target={backupTarget(data, index)}
-                        label={`${modelOf(data, choice)?.name ?? unavailableLabel}${
-                          choice.connectionId === data.selection?.connectionId &&
-                          choice.modelId === data.selection?.modelId
-                            ? t(' (already your chat model)')
-                            : ''
-                        }`}
-                      />
-                    </Fragment>
-                  ))
-                : 'no other model',
-            )}
+            If it’s busy or unavailable, Nod tries{' '}
+            {backups.length
+              ? backups.map((choice, index) => (
+                  <Fragment key={index}>
+                    {index ? ', then ' : ''}
+                    <ModelPicker
+                      appearance="statement"
+                      manageConnections={false}
+                      target={backupTarget(data, index)}
+                      label={`${modelOf(data, choice)?.name ?? unavailableLabel}${
+                        choice.connectionId === data.selection?.connectionId &&
+                        choice.modelId === data.selection?.modelId
+                          ? ' (already your chat model)'
+                          : ''
+                      }`}
+                    />
+                  </Fragment>
+                ))
+              : 'no other model'}
+            .
           </p>
         )}
-        <p>{tx('Schedules use {0}.', lane('schedule'))}</p>
-        <p>{tx('Work Nod starts on its own uses {0}.', lane('background'))}</p>
+        <p>Schedules use {lane('schedule')}.</p>
+        <p>Work Nod starts on its own uses {lane('background')}.</p>
         {ownSchedules.map((schedule) => (
           <p key={schedule.id}>
-            {tx(
-              '{0} uses {1}.',
-              schedule.title,
-              <ModelPicker
-                appearance="statement"
-                manageConnections={false}
-                target={scheduleTarget(data, schedule, work?.schedules[schedule.id])}
-                label={modelOf(data, schedule.model)?.name ?? unavailableLabel}
-              />,
-            )}
+            {schedule.title} uses{' '}
+            <ModelPicker
+              appearance="statement"
+              manageConnections={false}
+              target={scheduleTarget(data, schedule, work?.schedules[schedule.id])}
+              label={modelOf(data, schedule.model)?.name ?? unavailableLabel}
+            />
+            .
           </p>
         ))}
         {ownTasks.map((task) => (
           <p key={task.id}>
-            {tx(
-              '{0} uses {1}.',
-              task.title,
-              <ModelPicker
-                appearance="statement"
-                manageConnections={false}
-                target={taskTarget(data, task, work?.tasks[task.id])}
-                label={modelOf(data, task.model)?.name ?? unavailableLabel}
-              />,
-            )}
+            {task.title} uses{' '}
+            <ModelPicker
+              appearance="statement"
+              manageConnections={false}
+              target={taskTarget(data, task, work?.tasks[task.id])}
+              label={modelOf(data, task.model)?.name ?? unavailableLabel}
+            />
+            .
           </p>
         ))}
       </div>
@@ -309,28 +299,22 @@ export function ModelSentences() {
             appearance="statement"
             manageConnections={false}
             target={backupTarget(data, backups.length)}
-            label={t('Add a backup model')}
+            label="Add a backup model"
           />
         </p>
       )}
       {chat?.audio && (
         <p className="model-sentences-note">
-          {chat.textModelName
-            ? tf('Text support: {0}', chat.textModelName)
-            : t('Text model unavailable')}
+          {chat.textModelName ? `Text support: ${chat.textModelName}` : 'Text model unavailable'}
         </p>
       )}
       {price && price.recorded > 0 && (
         <p className="model-sentences-note" role="status">
           {price.unpriced.length
-            ? tf('Work on {0} has no price in Nod.', price.unpriced.join(' and '))
+            ? `Work on ${price.unpriced.join(' and ')} has no price in Nod.`
             : Math.abs(price.projected - price.recorded) >= 0.01
-              ? tf(
-                  'With these choices, the last 30 days would have cost about {0} instead of {1}.',
-                  money(price.projected),
-                  money(price.recorded),
-                )
-              : tf('Last 30 days: {0}.', money(price.recorded))}
+              ? `With these choices, the last 30 days would have cost about ${money(price.projected)} instead of ${money(price.recorded)}.`
+              : `Last 30 days: ${money(price.recorded)}.`}
         </p>
       )}
     </section>
@@ -348,22 +332,22 @@ export function WorkModel({ task }: { task: Task }) {
   const chosen = modelOf(data, current.selection);
   const follows =
     current.follows === 'task'
-      ? t('its own choice')
+      ? 'its own choice'
       : current.follows === 'schedule'
-        ? t('same as its schedule')
+        ? 'same as its schedule'
         : current.follows === 'light'
-          ? tf('same as {0}, the light model', kindNames[kind])
-          : tf('same as {0}', kindNames[kind]);
+          ? `same as ${kindNames[kind]}, the light model`
+          : `same as ${kindNames[kind]}`;
   return (
     <div className="work-model">
-      <span className="work-model-label">{t('Model')}</span>
+      <span className="work-model-label">Model</span>
       <span className="work-model-value">
-        <strong>{chosen?.name ?? t('Model unavailable')}</strong> · {follows}
+        <strong>{chosen?.name ?? 'Model unavailable'}</strong> · {follows}
       </span>
       <ModelPicker
         manageConnections={false}
         target={taskTarget(data, { ...task, work: kind }, usage.data?.tasks[task.id])}
-        label={t('Change')}
+        label="Change"
         appearance="quiet"
       />
     </div>
@@ -381,21 +365,23 @@ export function ScheduleCost({ schedule }: { schedule: Schedule }) {
   if (schedule.kind !== 'recurring' && recent <= 0) return null;
   return (
     <div className="work-model">
-      <span className="work-model-label">{t('Expected cost')}</span>
+      <span className="work-model-label">Expected cost</span>
       <span className="work-model-value">
         {schedule.monthlyUsd !== null ? (
           <>
-            <strong>{tx('≈{0} a month', money(schedule.monthlyUsd))}</strong>
+            <strong>≈{money(schedule.monthlyUsd)} a month</strong>
             {name && ` on ${name}`}
-            {recent > 0 && tf(' · {0} in the last 30 days', money(recent))}
+            {recent > 0 && ` · ${money(recent)} in the last 30 days`}
           </>
         ) : schedule.kind === 'recurring' ? (
           <>
-            <strong>{t('No estimate yet')}</strong>
-            {recent > 0 && tf(' · {0} in the last 30 days', money(recent))}
+            <strong>No estimate yet</strong>
+            {recent > 0 && ` · ${money(recent)} in the last 30 days`}
           </>
         ) : (
-          <>{tx('{0} in the last 30 days', <strong>{money(recent)}</strong>)}</>
+          <>
+            <strong>{money(recent)}</strong> in the last 30 days
+          </>
         )}
       </span>
     </div>
@@ -413,7 +399,7 @@ export function ScheduleModel({ schedule }: { schedule: Schedule }) {
     <ModelPicker
       manageConnections={false}
       target={scheduleTarget(data, schedule, usage.data?.schedules[schedule.id])}
-      label={current && !modelOf(data, current.selection) ? t('Model unavailable') : undefined}
+      label={current && !modelOf(data, current.selection) ? 'Model unavailable' : undefined}
     />
   );
 }

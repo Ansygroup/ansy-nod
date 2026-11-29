@@ -3,7 +3,6 @@ import { ArrowUp, Mic, Paperclip } from './icons';
 import { BrandMark } from './brand';
 import { Skeleton } from './ui';
 import { readUiPreference } from '../lib/ui-preferences';
-import { t } from '../lib/i18n';
 
 function useElapsed(afterMs: number) {
   const [passed, setPassed] = useState(false);
@@ -66,7 +65,7 @@ export function ChatSkeleton({
           ) : (
             <div className="welcome ghost-welcome">
               <BrandMark />
-              <h2>{t('What’s on your mind?')}</h2>
+              <h2>What’s on your mind?</h2>
             </div>
           )}
         </div>
@@ -75,15 +74,15 @@ export function ChatSkeleton({
         <div className="chat-bottom-fade" aria-hidden="true" />
         <p className="skeleton-note" role="status">
           {long ? (
-            <span key="long">{t('Still working on it.')}</span>
+            <span key="long">Still working on it.</span>
           ) : slow ? (
-            <span key="slow">{t('Getting things ready…')}</span>
+            <span key="slow">Getting things ready…</span>
           ) : (
-            <span className="sr-only">{t('Opening Nod…')}</span>
+            <span className="sr-only">Opening Nod…</span>
           )}
         </p>
         <div className="composer ghost-composer" aria-hidden="true">
-          <p>{t('Message Nod…')}</p>
+          <p>Message Nod…</p>
           <div className="composer-tools">
             <div className="composer-left" />
             <div className="composer-right">

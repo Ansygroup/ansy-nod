@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { requestAccountVersion } from '../lib/api';
 import { preserveRecordingSource } from '../lib/recording';
-import { t } from '../lib/i18n';
 
 type RecordingPhase = 'idle' | 'requesting' | 'recording' | 'finishing' | 'preview';
 
@@ -95,14 +94,12 @@ async function waveRecording(file: File, context: AudioContext) {
 function microphoneError(error: unknown) {
   if (error instanceof DOMException) {
     if (error.name === 'NotAllowedError' || error.name === 'SecurityError')
-      return t('Allow microphone access in your browser or system settings, then try again.');
-    if (error.name === 'NotFoundError') return t('Connect a microphone, then try again.');
+      return 'Allow microphone access in your browser or system settings, then try again.';
+    if (error.name === 'NotFoundError') return 'Connect a microphone, then try again.';
     if (error.name === 'NotReadableError')
-      return t(
-        'Your microphone is unavailable. Check that another app is not using it, then try again.',
-      );
+      return 'Your microphone is unavailable. Check that another app is not using it, then try again.';
   }
-  return t('The recording could not start. Check your microphone and try again.');
+  return 'The recording could not start. Check your microphone and try again.';
 }
 
 export function useVoiceRecorder(scope?: string, targetFormat?: 'wav', enabled = true) {
@@ -178,7 +175,7 @@ export function useVoiceRecorder(scope?: string, targetFormat?: 'wav', enabled =
       setMicrophoneFailure('');
     } catch {
       if (operation === discoveryGeneration.current && enumeration === enumerationVersion.current)
-        setMicrophoneFailure(t('Microphones could not be listed. Try again.'));
+        setMicrophoneFailure('Microphones could not be listed. Try again.');
     }
   }
 
@@ -271,7 +268,7 @@ export function useVoiceRecorder(scope?: string, targetFormat?: 'wav', enabled =
     } catch {
       if (operation === generation.current) {
         setError(
-          t('Your recording could not be prepared. Send to try again, or record a new message.'),
+          'Your recording could not be prepared. Send to try again, or record a new message.',
         );
         changePhase('preview');
       }
@@ -293,7 +290,7 @@ export function useVoiceRecorder(scope?: string, targetFormat?: 'wav', enabled =
       capture.recorder.stop();
       closeInput(capture);
     } catch {
-      fail(t('The recording could not be saved. Try recording it again.'));
+      fail('The recording could not be saved. Try recording it again.');
     }
   }
 
@@ -324,7 +321,7 @@ export function useVoiceRecorder(scope?: string, targetFormat?: 'wav', enabled =
     if (!currentEnabled.current) return;
     if (phaseRef.current !== 'idle' && phaseRef.current !== 'preview') return;
     if (!supported) {
-      setError(t('This browser cannot record audio. Try another browser.'));
+      setError('This browser cannot record audio. Try another browser.');
       return;
     }
     const operation = ++generation.current;
@@ -386,14 +383,14 @@ export function useVoiceRecorder(scope?: string, targetFormat?: 'wav', enabled =
         if (active.current !== capture || !event.data.size) return;
         capture.bytes += event.data.size;
         if (capture.bytes > byteLimit) {
-          fail(t('The recording is too large. Try a shorter message.'));
+          fail('The recording is too large. Try a shorter message.');
           return;
         }
         capture.chunks.push(event.data);
       };
       recorder.onerror = () => {
         if (active.current === capture)
-          fail(t('Recording stopped unexpectedly. Try recording it again.'));
+          fail('Recording stopped unexpectedly. Try recording it again.');
       };
       recorder.onstop = async () => {
         if (active.current !== capture || operation !== generation.current) return;
@@ -404,7 +401,7 @@ export function useVoiceRecorder(scope?: string, targetFormat?: 'wav', enabled =
         closeInput(capture);
         active.current = null;
         if (!capture.bytes) {
-          fail(t('No audio was recorded. Check your microphone and try again.'));
+          fail('No audio was recorded. Check your microphone and try again.');
           return;
         }
         const type = recorder.mimeType || capture.chunks[0]?.type || mimeType || 'audio/webm';
@@ -457,7 +454,7 @@ export function useVoiceRecorder(scope?: string, targetFormat?: 'wav', enabled =
         const duration = performance.now() - capture.started;
         setElapsed(Math.min(duration, durationLimit));
         if (duration >= durationLimit) {
-          capture.notice = t('Recording stopped at 5 minutes. Listen before sending.');
+          capture.notice = 'Recording stopped at 5 minutes. Listen before sending.';
           stop();
           return;
         }

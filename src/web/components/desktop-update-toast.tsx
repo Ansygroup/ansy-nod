@@ -10,7 +10,6 @@ import {
   subscribeDesktopUpdateStatus,
   type DesktopUpdateStatus,
 } from '../lib/desktop';
-import { tx, t, tf } from '../lib/i18n';
 
 export function DesktopUpdateToast() {
   const [status, setStatus] = useState<DesktopUpdateStatus>();
@@ -37,15 +36,15 @@ export function DesktopUpdateToast() {
   if (!status || (!failure && (!version || version === status.dismissedVersion))) return null;
   const title = failure
     ? {
-        checking: t('Nod could not check for updates'),
-        preparing: t('Nod could not prepare the update'),
-        downloading: t('Nod could not download the update'),
-        restart: t('Nod could not restart to update'),
+        checking: 'Nod could not check for updates',
+        preparing: 'Nod could not prepare the update',
+        downloading: 'Nod could not download the update',
+        restart: 'Nod could not restart to update',
       }[failure.phase]
-    : tf('Nod {0} is ready', version);
+    : `Nod ${version} is ready`;
 
   return (
-    <aside className="desktop-update-toast" role="status" aria-label={t('Nod update')}>
+    <aside className="desktop-update-toast" role="status" aria-label="Nod update">
       <span className="desktop-update-toast-icon" aria-hidden="true">
         <ArrowUp size={14} />
       </span>
@@ -54,20 +53,18 @@ export function DesktopUpdateToast() {
         {failure ? (
           <>
             <p role="alert">{failure.message}</p>
-            <p>{t('You can keep using Nod.')}</p>
+            <p>You can keep using Nod.</p>
           </>
         ) : (
           <p>
-            {tx(
-              'Nod will update when you quit. You can also restart now. {0}',
-              <a
-                href={`https://github.com/n8n-io/nod/releases/tag/nod-v${encodeURIComponent(version)}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {t('Release notes')}
-              </a>,
-            )}
+            Nod will update when you quit. You can also restart now.{' '}
+            <a
+              href={`https://github.com/n8n-io/nod/releases/tag/nod-v${encodeURIComponent(version)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Release notes
+            </a>
           </p>
         )}
         {failed?.key === statusKey && <p role="alert">{failed.message}</p>}
@@ -85,12 +82,12 @@ export function DesktopUpdateToast() {
             }}
           >
             {restarting
-              ? t('Please wait…')
+              ? 'Please wait…'
               : failure
                 ? failure.phase === 'restart'
-                  ? t('Retry restart')
-                  : t('Try again')
-                : t('Restart to update')}
+                  ? 'Retry restart'
+                  : 'Try again'
+                : 'Restart to update'}
           </Button>
           {failure && (
             <Button asChild variant="outline" size="sm">
@@ -105,7 +102,7 @@ export function DesktopUpdateToast() {
                   );
                 }}
               >
-                {t('Download Nod')}
+                Download Nod
               </a>
             </Button>
           )}
@@ -121,7 +118,7 @@ export function DesktopUpdateToast() {
               );
             }}
           >
-            {failure ? t('Dismiss') : t('Later')}
+            {failure ? 'Dismiss' : 'Later'}
           </Button>
         </div>
       </div>

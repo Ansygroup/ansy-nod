@@ -9,7 +9,6 @@ import { SKIP, visit } from 'unist-util-visit';
 import { rehypeLocalLinks, remarkLinkDestinations } from './markdown';
 import { isConnectionBridge } from './connection-url';
 import { appPagePath } from '../../shared/app-links';
-import { t } from './i18n';
 
 export type SetupKind = 'vault' | 'app';
 type SafeLink =
@@ -36,7 +35,7 @@ export function setupLink(
   const app = {
     href: link.href,
     setup: 'app',
-    label: appLabel.test(label) ? label : t('Connect app'),
+    label: appLabel.test(label) ? label : 'Connect app',
   } as const;
   if (link.kind === 'external') {
     const url = new URL(link.href);
@@ -47,7 +46,7 @@ export function setupLink(
   return {
     href: link.href,
     setup: link.setup,
-    label: label && !label.includes(link.href) ? label : t('Open Vault'),
+    label: label && !label.includes(link.href) ? label : 'Open Vault',
   };
 }
 

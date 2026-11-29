@@ -34,7 +34,7 @@
   position: absolute;
   z-index: 2;
   top: 8px;
-  inset-inline-end: 8px;
+  right: 8px;
   max-width: calc(100% - 16px);
   margin: 0;
 }
@@ -123,7 +123,7 @@
   border: 0;
   background: transparent;
   color: inherit;
-  text-align: start;
+  text-align: left;
   cursor: pointer;
 }
 
@@ -157,7 +157,7 @@
   min-height: 104px;
   padding: 10px 8px 0;
   overflow: hidden;
-  border-inline-end: 1px solid var(--border);
+  border-right: 1px solid var(--border);
   background: var(--surface-inset);
 }
 
@@ -477,7 +477,7 @@
 }
 
 .audio-player-time {
-  margin-inline-end: auto;
+  margin-right: auto;
   white-space: nowrap;
 }
 

@@ -5,7 +5,6 @@ import { post, errorMessage, apiResponse } from '../lib/api';
 import { formatTime } from '../lib/date-format';
 import type { CurrentBrowser } from '../../shared/contracts';
 import { browserErrorMessage } from '../../shared/browser-errors';
-import { tx, t, tf } from '../lib/i18n';
 
 export function BrowserScreen({
   data,
@@ -22,7 +21,7 @@ export function BrowserScreen({
   const [screen, setScreen] = useState('');
   const [screenThread, setScreenThread] = useState<string>();
   const currentScreen = screenThread === browserId ? screen : '';
-  const [screenState, setScreenState] = useState(t('Waiting for a browser session.'));
+  const [screenState, setScreenState] = useState('Waiting for a browser session.');
   const [updated, setUpdated] = useState<Date | null>(null);
   const [enlarged, setEnlarged] = useState(false);
   const [captureAttempt, setCaptureAttempt] = useState(0);
@@ -42,7 +41,7 @@ export function BrowserScreen({
     if (imageUrl.current) URL.revokeObjectURL(imageUrl.current);
     imageUrl.current = '';
     setScreenState(
-      browserId ? t('Opening the browser view…') : t('The browser appears when Nod uses it.'),
+      browserId ? 'Opening the browser view…' : 'The browser appears when Nod uses it.',
     );
     async function frame() {
       if (
@@ -81,8 +80,8 @@ export function BrowserScreen({
               : response.status === 423
                 ? ''
                 : response.status === 404
-                  ? t('No browser view is available yet.')
-                  : t('The browser view is temporarily unavailable.'),
+                  ? 'No browser view is available yet.'
+                  : 'The browser view is temporarily unavailable.',
           );
         } else {
           const bytes = await response.blob();
@@ -102,7 +101,7 @@ export function BrowserScreen({
           setUpdated(null);
           if (imageUrl.current) URL.revokeObjectURL(imageUrl.current);
           imageUrl.current = '';
-          setScreenState(t('Reconnecting to the browser…'));
+          setScreenState('Reconnecting to the browser…');
         }
       } finally {
         if (!stopped) timer = setTimeout(() => void frame(), 1000);
@@ -122,13 +121,13 @@ export function BrowserScreen({
       {error && <Notice>{error}</Notice>}
       <section className="live-screen">
         <div className="browser-control">
-          <div className="browser-control-heading" role="group" aria-label={t('Browser view')}>
+          <div className="browser-control-heading" role="group" aria-label="Browser view">
             {screen && (
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label={t('Enlarge browser screen')}
-                title={t('Enlarge browser screen')}
+                aria-label="Enlarge browser screen"
+                title="Enlarge browser screen"
                 onClick={() => setEnlarged(true)}
               >
                 <Maximize2 size={16} />
@@ -140,7 +139,7 @@ export function BrowserScreen({
                 size="sm"
                 onClick={() => setCaptureAttempt((value) => value + 1)}
               >
-                {t('Retry view')}
+                Retry view
               </Button>
             )}
             {browserId &&
@@ -150,7 +149,7 @@ export function BrowserScreen({
                   variant="ghost"
                   size="sm"
                   disabled={stoppingBrowser === browserId}
-                  aria-label={t('Stop Nod')}
+                  aria-label="Stop Nod"
                   onClick={() => {
                     const id = browserId;
                     setStoppingBrowser(id);
@@ -163,17 +162,17 @@ export function BrowserScreen({
                       .finally(() => setStoppingBrowser(undefined));
                   }}
                 >
-                  {t('Stop')}
+                  Stop
                 </Button>
               )}
           </div>
           {currentScreen ? (
             <button
               className="screen-preview"
-              aria-label={t('Enlarge browser screen')}
+              aria-label="Enlarge browser screen"
               onClick={() => setEnlarged(true)}
             >
-              <img src={currentScreen} alt={t('Browser screen')} draggable={false} />
+              <img src={currentScreen} alt="Browser screen" draggable={false} />
             </button>
           ) : (
             <div className="screen-empty">
@@ -184,17 +183,17 @@ export function BrowserScreen({
         </div>
         {updated && (
           <div className="screen-caption">
-            {tx('Updated {0}', formatTime(updated, undefined, { seconds: true }))}
+            Updated {formatTime(updated, undefined, { seconds: true })}
           </div>
         )}
       </section>
 
       <Dialog open={enlarged && Boolean(currentScreen)} onOpenChange={setEnlarged}>
         <DialogContent className="screen-dialog">
-          <DialogTitle>{t('Browser screen')}</DialogTitle>
-          <img src={currentScreen} alt={t('Enlarged browser screen')} />
+          <DialogTitle>Browser screen</DialogTitle>
+          <img src={currentScreen} alt="Enlarged browser screen" />
           <p className="field-hint">
-            {updated && tf('Captured {0}', formatTime(updated, undefined, { seconds: true }))}
+            {updated && `Captured ${formatTime(updated, undefined, { seconds: true })}`}
           </p>
         </DialogContent>
       </Dialog>

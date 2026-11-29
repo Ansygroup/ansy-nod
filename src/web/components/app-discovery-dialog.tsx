@@ -18,7 +18,6 @@ import {
   Loading,
   Notice,
 } from './ui';
-import { tx, t, tf } from '../lib/i18n';
 
 type Discovery = {
   name: string;
@@ -107,7 +106,7 @@ export function AppDiscoveryDialog({
     if (complete.current) return;
     complete.current = true;
     report.current?.();
-    connected.current(discovery?.name ?? pending.current?.name ?? t('App'));
+    connected.current(discovery?.name ?? pending.current?.name ?? 'App');
   };
 
   function show(value: DiscoverySignIn | undefined) {
@@ -468,14 +467,14 @@ export function AppDiscoveryDialog({
           </span>
           <div>
             <DialogTitle ref={title} tabIndex={-1}>
-              {tx('Connect {0}', discovery?.name ?? 'app')}
+              Connect {discovery?.name ?? 'app'}
             </DialogTitle>
             <DialogDescription>
               {oauth
-                ? t('Sign in to connect your account.')
+                ? 'Sign in to connect your account.'
                 : paths.some((path) => path.kind === 'cli' && !path.testArgv)
-                  ? t('Save credentials. The command is not checked during setup.')
-                  : t('Nod will check access before connecting.')}
+                  ? 'Save credentials. The command is not checked during setup.'
+                  : 'Nod will check access before connecting.'}
             </DialogDescription>
           </div>
         </div>
@@ -486,7 +485,7 @@ export function AppDiscoveryDialog({
         )}
         {discovery && (discovery.setupText || discovery.setupUrl || paths.length > 0) && (
           <details className="app-discovery-methods app-discovery-details">
-            <summary>{t('Connection details')}</summary>
+            <summary>Connection details</summary>
             {discovery.setupText && <p>{discovery.setupText}</p>}
             {paths.map((path) => (
               <div
@@ -495,10 +494,10 @@ export function AppDiscoveryDialog({
               >
                 <span>
                   {path.kind === 'mcp'
-                    ? t('MCP server')
+                    ? 'MCP server'
                     : path.kind === 'http'
-                      ? t('HTTP API')
-                      : t('Command-line tool')}
+                      ? 'HTTP API'
+                      : 'Command-line tool'}
                 </span>
                 <strong>{path.endpoint ?? path.command}</strong>
                 {path.source && (
@@ -506,30 +505,28 @@ export function AppDiscoveryDialog({
                     {path.source.npm
                       ? `npm ${path.source.npm}`
                       : path.source.pypi
-                        ? tf('PyPI {0}', path.source.pypi)
+                        ? `PyPI ${path.source.pypi}`
                         : path.source.url}
                   </span>
                 )}
-                {path.scope && <span>{tx('Requested access: {0}', path.scope)}</span>}
+                {path.scope && <span>Requested access: {path.scope}</span>}
                 {path.kind === 'http' && path.testPath && (
                   <p>
-                    {tx(
-                      'Read check: {0} {1}',
-                      path.testMethod ?? 'GET',
-                      readCheckUrl(path) ?? 'unavailable',
-                    )}
+                    Read check: {path.testMethod ?? 'GET'} {readCheckUrl(path) ?? 'unavailable'}
                   </p>
                 )}
                 {path.testArgv && (
-                  <p>{tx('Read check: {0} {1}', path.command, path.testArgv.join(' '))}</p>
+                  <p>
+                    Read check: {path.command} {path.testArgv.join(' ')}
+                  </p>
                 )}
-                {path.source?.sha256 && <p>{tx('SHA-256: {0}', path.source.sha256)}</p>}
+                {path.source?.sha256 && <p>SHA-256: {path.source.sha256}</p>}
               </div>
             ))}
             {discovery.setupUrl && (
               <Button asChild variant="ghost" size="sm" className="app-discovery-setup">
                 <a href={discovery.setupUrl} target="_blank" rel="noopener noreferrer">
-                  {t('Open setup guide')} <ExternalLink size={16} aria-hidden="true" />
+                  Open setup guide <ExternalLink size={16} aria-hidden="true" />
                 </a>
               </Button>
             )}
@@ -540,7 +537,7 @@ export function AppDiscoveryDialog({
             {error || loadError}
             {loadError && (
               <Button variant="ghost" onClick={() => setVersion((value) => value + 1)}>
-                {t('Try again')}
+                Try again
               </Button>
             )}
           </Notice>
@@ -550,12 +547,12 @@ export function AppDiscoveryDialog({
           (discovery.needsAddress && discovery.oauthStatus !== 'pending' ? (
             <form onSubmit={(event) => void connect(event)} autoComplete="off">
               <Field
-                label={tf('Your {0} address', discovery.name)}
+                label={`Your ${discovery.name} address`}
                 hint={
                   discovery.localAddress
                     ? desktopRuntimeAvailable()
-                      ? t('Found on this computer.')
-                      : t('Found on your server.')
+                      ? 'Found on this computer.'
+                      : 'Found on your server.'
                     : discovery.hints?.address
                 }
               >
@@ -576,8 +573,8 @@ export function AppDiscoveryDialog({
                 />
               </Field>
               <details className="app-discovery-methods">
-                <summary>{t('Use an access token instead')}</summary>
-                <Field label={t('MCP access token')} hint={discovery.hints?.token}>
+                <summary>Use an access token instead</summary>
+                <Field label="MCP access token" hint={discovery.hints?.token}>
                   <Input
                     name="token"
                     type="password"
@@ -590,13 +587,13 @@ export function AppDiscoveryDialog({
                 </Field>
               </details>
               <Button type="submit" disabled={saving}>
-                {saving ? t('Connecting…') : tf('Connect {0}', discovery.name)}
+                {saving ? 'Connecting…' : `Connect ${discovery.name}`}
               </Button>
             </form>
           ) : oauth ? (
             <form onSubmit={(event) => void authorize(event)} autoComplete="off">
               {paths[0]?.clientIdRequired && (
-                <Field label={t('Client ID')} hint={discovery.hints?.clientId}>
+                <Field label="Client ID" hint={discovery.hints?.clientId}>
                   <Input
                     name="clientId"
                     value={clientId}
@@ -608,22 +605,20 @@ export function AppDiscoveryDialog({
                   />
                 </Field>
               )}
-              {discovery.callbackUrl && (
-                <p>{tx('Set the app callback URL to {0}.', discovery.callbackUrl)}</p>
-              )}
+              {discovery.callbackUrl && <p>Set the app callback URL to {discovery.callbackUrl}.</p>}
               <Button type="submit" disabled={saving}>
-                {saving ? t('Opening sign-in…') : tf('Continue to {0}', discovery.name)}
+                {saving ? 'Opening sign-in…' : `Continue to ${discovery.name}`}
               </Button>
             </form>
           ) : (
             <form onSubmit={(event) => void save(event)} autoComplete="off">
-              <Field label={t('Account name')}>
+              <Field label="Account name">
                 <Input
                   name="accountName"
                   required
                   maxLength={200}
                   autoComplete="off"
-                  placeholder={t('Work account')}
+                  placeholder="Work account"
                   disabled={saving}
                 />
               </Field>
@@ -634,7 +629,7 @@ export function AppDiscoveryDialog({
                     key={name}
                     label={
                       discovery.credentialLabels?.[field] ??
-                      (name === 'token' ? t('API key or access token') : name)
+                      (name === 'token' ? 'API key or access token' : name)
                     }
                     hint={discovery.hints?.[field]}
                   >
@@ -659,9 +654,9 @@ export function AppDiscoveryDialog({
               >
                 {saving
                   ? paths.length > 0 && paths.every((path) => path.kind === 'cli' && !path.testArgv)
-                    ? t('Saving…')
-                    : t('Checking…')
-                  : t('Connect account')}
+                    ? 'Saving…'
+                    : 'Checking…'
+                  : 'Connect account'}
               </Button>
             </form>
           ))}

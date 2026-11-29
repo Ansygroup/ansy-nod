@@ -100,7 +100,7 @@
 }
 .saved-plan-meta > :not(svg) ~ *::before {
   content: '·';
-  margin-inline-end: 8px;
+  margin-right: 8px;
 }
 .saved-plan-details {
   display: grid;
@@ -171,7 +171,7 @@
     flex-wrap: wrap;
   }
   .tasks-page .secondary-heading-actions {
-    margin-inline-start: auto;
+    margin-left: auto;
   }
   .saved-plan {
     padding: 16px;

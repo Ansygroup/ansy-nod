@@ -5,7 +5,6 @@ import { parseFeedbackActivity } from '../../shared/feedback-activity';
 import { integrationMetadata } from '../../shared/integrations';
 import { Button, Checkbox } from './ui';
 import { Tabs } from './tabs';
-import { t } from '../lib/i18n';
 
 type ReportRecord = Record<string, unknown>;
 
@@ -43,21 +42,19 @@ function Status({ value }: { value: unknown }) {
   const status = typeof value === 'string' || typeof value === 'number' ? String(value) : 'unknown';
   return (
     <span className="feedback-diagnostics-status" data-status={status}>
-      {status === 'succeeded' ? t('Completed') : label(status, 'Unknown')}
+      {status === 'succeeded' ? 'Completed' : label(status, 'Unknown')}
     </span>
   );
 }
 
 function ReportValue({ value, depth = 0 }: { value: unknown; depth?: number }) {
-  if (value === null || value === undefined) return <span>{t('Not recorded')}</span>;
-  if (typeof value === 'boolean') return <span>{value ? t('Yes') : t('No')}</span>;
+  if (value === null || value === undefined) return <span>Not recorded</span>;
+  if (typeof value === 'boolean') return <span>{value ? 'Yes' : 'No'}</span>;
   if (typeof value !== 'object')
     return <span className="feedback-diagnostics-value">{String(value)}</span>;
   if (depth >= 6)
     return (
-      <span className="feedback-diagnostics-empty">
-        {t('See the full report for nested details.')}
-      </span>
+      <span className="feedback-diagnostics-empty">See the full report for nested details.</span>
     );
   if (Array.isArray(value))
     return value.length ? (
@@ -69,7 +66,7 @@ function ReportValue({ value, depth = 0 }: { value: unknown; depth?: number }) {
         ))}
       </ul>
     ) : (
-      <span>{t('None')}</span>
+      <span>None</span>
     );
   const fields = Object.entries(value);
   return fields.length ? (
@@ -84,7 +81,7 @@ function ReportValue({ value, depth = 0 }: { value: unknown; depth?: number }) {
       ))}
     </dl>
   ) : (
-    <span>{t('No details')}</span>
+    <span>No details</span>
   );
 }
 
@@ -170,11 +167,11 @@ function ReportEntry({
             <section key={name}>
               <h4>
                 {name === 'output' || name === 'result'
-                  ? t('Result')
+                  ? 'Result'
                   : name === 'prompt'
-                    ? t('Request')
+                    ? 'Request'
                     : name === 'durationMs'
-                      ? t('Duration')
+                      ? 'Duration'
                       : label(name, 'Details')}
               </h4>
               <ReportValue
@@ -254,15 +251,11 @@ export function FeedbackDiagnostics({
   }
 
   return (
-    <section
-      className="feedback-diagnostics"
-      aria-label={t('Diagnostic report')}
-      data-analytics-private
-    >
+    <section className="feedback-diagnostics" aria-label="Diagnostic report" data-analytics-private>
       <div className="feedback-diagnostics-heading">
         <label>
           <Checkbox checked={included} disabled={frozen} onChange={onToggleIncluded} />
-          <span>{t('Include diagnostic report')}</span>
+          <span>Include diagnostic report</span>
         </label>
         {included && (
           <Button
@@ -275,12 +268,12 @@ export function FeedbackDiagnostics({
             aria-expanded={!!(preview && data)}
             aria-controls={preview && data ? previewId : undefined}
           >
-            {loading ? t('Preparing…') : preview ? t('Hide') : t('Review')}
+            {loading ? 'Preparing…' : preview ? 'Hide' : 'Review'}
             <ChevronDown size={14} aria-hidden="true" />
           </Button>
         )}
       </div>
-      <p className="feedback-diagnostics-disclosure">{t('Data is anonymized before sending.')}</p>
+      <p className="feedback-diagnostics-disclosure">Data is anonymized before sending.</p>
       {included && error && (
         <div className="feedback-diagnostics-error" role="alert">
           <span>{error}</span>
@@ -291,7 +284,7 @@ export function FeedbackDiagnostics({
             disabled={loading || frozen}
             onClick={onRefresh}
           >
-            {t('Try again')}
+            Try again
           </Button>
           <Button
             type="button"
@@ -300,7 +293,7 @@ export function FeedbackDiagnostics({
             disabled={frozen}
             onClick={onToggleIncluded}
           >
-            {t('Continue without report')}
+            Continue without report
           </Button>
         </div>
       )}
@@ -313,7 +306,7 @@ export function FeedbackDiagnostics({
                 panelId={`${previewId}-content`}
                 className="feedback-diagnostics-tabs"
                 variant="underline"
-                label={t('Report sections')}
+                label="Report sections"
                 value={tab}
                 items={reportTabs.map((value) => ({ value, label: value }))}
                 onValueChange={setTab}
@@ -321,8 +314,8 @@ export function FeedbackDiagnostics({
               {(unavailable || coverage?.redaction === 'unavailable') && (
                 <p className="feedback-diagnostics-snapshot">
                   {coverage?.redaction === 'unavailable'
-                    ? t('Message content and logs were omitted because redaction was unavailable.')
-                    : t('Some diagnostics are unavailable.')}
+                    ? 'Message content and logs were omitted because redaction was unavailable.'
+                    : 'Some diagnostics are unavailable.'}
                 </p>
               )}
               <div
@@ -343,19 +336,19 @@ export function FeedbackDiagnostics({
                       >
                         <strong>
                           {message.role === 'assistant'
-                            ? t('Nod')
+                            ? 'Nod'
                             : message.role === 'user'
-                              ? t('You')
+                              ? 'You'
                               : label(message.role, 'Message')}
                         </strong>
                         <p>
-                          {typeof message.text === 'string' ? message.text : t('[content omitted]')}
+                          {typeof message.text === 'string' ? message.text : '[content omitted]'}
                         </p>
                       </div>
                     ))}
                     {!messages.length && (
                       <p className="feedback-diagnostics-empty">
-                        {t('No message content in this report.')}
+                        No message content in this report.
                       </p>
                     )}
                   </div>
@@ -364,7 +357,7 @@ export function FeedbackDiagnostics({
                   <div className="feedback-diagnostics-groups">
                     {!!turns.length && (
                       <section>
-                        <h3>{t('Requests')}</h3>
+                        <h3>Requests</h3>
                         {turns.map((turn, index) => (
                           <ReportEntry
                             key={index}
@@ -378,7 +371,7 @@ export function FeedbackDiagnostics({
                     )}
                     {!!logs.length && (
                       <section>
-                        <h3>{t('Tools and logs')}</h3>
+                        <h3>Tools and logs</h3>
                         {logs.map((entry, index) => {
                           const details = record(entry.data) ?? entry;
                           return (
@@ -405,7 +398,7 @@ export function FeedbackDiagnostics({
                     )}
                     {!!execution.length && (
                       <section>
-                        <h3>{t('Agent activity')}</h3>
+                        <h3>Agent activity</h3>
                         {execution.map((entry, index) => (
                           <ReportEntry
                             key={index}
@@ -418,7 +411,7 @@ export function FeedbackDiagnostics({
                     )}
                     {!!activity.length && (
                       <section>
-                        <h3>{t('App activity')}</h3>
+                        <h3>App activity</h3>
                         {activity.map((entry, index) => {
                           const properties = entry.properties;
                           const context = label(
@@ -448,7 +441,7 @@ export function FeedbackDiagnostics({
                     )}
                     {!turns.length && !logs.length && !execution.length && !activity.length && (
                       <p className="feedback-diagnostics-empty">
-                        {t('No recent activity in this report.')}
+                        No recent activity in this report.
                       </p>
                     )}
                   </div>
@@ -468,9 +461,7 @@ export function FeedbackDiagnostics({
                       />
                     ))}
                     {!connections.length && (
-                      <p className="feedback-diagnostics-empty">
-                        {t('No connections in this report.')}
-                      </p>
+                      <p className="feedback-diagnostics-empty">No connections in this report.</p>
                     )}
                   </div>
                 )}
@@ -479,29 +470,27 @@ export function FeedbackDiagnostics({
                 <details className="feedback-diagnostics-full">
                   <summary>
                     <Code size={16} />
-                    <span>{t('Full report')}</span>
+                    <span>Full report</span>
                     <ChevronDown size={14} />
                   </summary>
-                  <pre aria-label={t('Full diagnostic report')}>
-                    {JSON.stringify(data, null, 2)}
-                  </pre>
+                  <pre aria-label="Full diagnostic report">{JSON.stringify(data, null, 2)}</pre>
                 </details>
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
                   className="feedback-diagnostics-download"
-                  aria-label={t('Download report')}
-                  title={t('Download report')}
+                  aria-label="Download report"
+                  title="Download report"
                   onClick={download}
                 >
-                  <Download size={16} /> <span>{t('Download')}</span>
+                  <Download size={16} /> <span>Download</span>
                 </Button>
               </div>
             </>
           ) : (
             <p className="feedback-diagnostics-snapshot" role="alert">
-              {t('This report cannot be shared safely. Refresh it or continue without a report.')}
+              This report cannot be shared safely. Refresh it or continue without a report.
             </p>
           )}
         </div>

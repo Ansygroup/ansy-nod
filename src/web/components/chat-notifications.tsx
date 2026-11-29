@@ -3,7 +3,6 @@ import { desktopSettingsAvailable } from '../lib/desktop';
 import { useDesktopSettings } from './desktop-settings';
 import { BrowserNotificationPrompt } from './browser-notifications';
 import { Button, Notice } from './ui';
-import { t } from '../lib/i18n';
 
 function DesktopNotificationPrompt({ ownerId, messageId }: { ownerId: string; messageId: string }) {
   const key = `nod.notifications.dismissed.${ownerId}.${messageId}`;
@@ -25,10 +24,10 @@ function DesktopNotificationPrompt({ ownerId, messageId }: { ownerId: string; me
     setDismissed(true);
   }
   return (
-    <aside className="notification-choice" aria-label={t('Notifications')}>
+    <aside className="notification-choice" aria-label="Notifications">
       <div className="notification-choice-copy">
-        <strong>{t('Get notified by Nod')}</strong>
-        <p>{t('Let Nod tell you when a reply is ready while you’re away.')}</p>
+        <strong>Get notified by Nod</strong>
+        <p>Let Nod tell you when a reply is ready while you’re away.</p>
       </div>
       <div className="notification-choice-actions">
         <Button
@@ -44,14 +43,10 @@ function DesktopNotificationPrompt({ ownerId, messageId }: { ownerId: string; me
               : void native.refresh()
           }
         >
-          {native.loading
-            ? t('Loading…')
-            : native.settings
-              ? t('Enable notifications')
-              : t('Try again')}
+          {native.loading ? 'Loading…' : native.settings ? 'Enable notifications' : 'Try again'}
         </Button>
         <Button size="sm" variant="ghost" disabled={native.busy} onClick={dismiss}>
-          {t('Not now')}
+          Not now
         </Button>
       </div>
       {native.error && <Notice>{native.error}</Notice>}

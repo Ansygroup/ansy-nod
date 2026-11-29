@@ -2,7 +2,6 @@ import { Tooltip } from './tooltip';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Input, Notice } from './ui';
 import { errorMessage } from '../lib/api';
-import { tf, t } from '../lib/i18n';
 
 export function InlineName({
   value,
@@ -29,12 +28,12 @@ export function InlineName({
   }, [error, busy]);
   if (!editing)
     return (
-      <Tooltip content={tf('Edit {0}', label)}>
+      <Tooltip content={`Edit ${label}`}>
         <button
           ref={trigger}
           type="button"
           className="inline-name"
-          aria-label={tf('Edit {0}: {1}', label, value)}
+          aria-label={`Edit ${label}: ${value}`}
           onClick={() => {
             setDraft(value);
             setError('');
@@ -78,7 +77,7 @@ export function InlineName({
         onChange={(event) => setDraft(event.target.value)}
       />
       <Button size="sm" type="submit" disabled={busy || !draft.trim()}>
-        {busy ? t('Saving…') : t('Save')}
+        {busy ? 'Saving…' : 'Save'}
       </Button>
       <Button
         size="sm"
@@ -87,7 +86,7 @@ export function InlineName({
         disabled={busy}
         onClick={() => setEditing(false)}
       >
-        {t('Cancel')}
+        Cancel
       </Button>
       {error && <Notice>{error}</Notice>}
     </form>

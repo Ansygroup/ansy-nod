@@ -23,7 +23,6 @@ import {
   Input,
   Notice,
 } from './ui';
-import { tx, t, tf } from '../lib/i18n';
 
 function accountLabel(account: Connection) {
   const identity = connectionIdentity(account);
@@ -184,7 +183,7 @@ export function AppAccountManager({
           <div className="dialog-heading app-manage-heading">
             {group && <ServiceLogo {...group.service} size={28} />}
             <DialogTitle ref={title} tabIndex={-1}>
-              {tx('{0} accounts', group?.service.name)}
+              {group?.service.name} accounts
             </DialogTitle>
           </div>
           {error && (
@@ -216,7 +215,7 @@ export function AppAccountManager({
                       ) : (
                         <CircleCheck size={12} aria-hidden="true" />
                       )}
-                      {issue ?? t('Connected')}
+                      {issue ?? 'Connected'}
                     </span>
                   </div>
                   <div className="app-account-actions">
@@ -225,8 +224,8 @@ export function AppAccountManager({
                         variant="ghost"
                         size="icon"
                         className="account-reconnect"
-                        aria-label={tf('Reconnect {0} to {1}', label, account.name)}
-                        title={tf('Reconnect {0}', label)}
+                        aria-label={`Reconnect ${label} to ${account.name}`}
+                        title={`Reconnect ${label}`}
                         disabled={busy || editingName}
                         onClick={() => onConnect(account, false)}
                       >
@@ -238,8 +237,8 @@ export function AppAccountManager({
                       size="icon"
                       className="account-disconnect"
                       data-disconnect-account={account.connectionId}
-                      aria-label={tf('Disconnect {0} from {1}', label, account.name)}
-                      title={tf('Disconnect {0}', label)}
+                      aria-label={`Disconnect ${label} from ${account.name}`}
+                      title={`Disconnect ${label}`}
                       disabled={busy || editingName}
                       onClick={(event) => {
                         accountTrigger.current = event.currentTarget;
@@ -256,7 +255,7 @@ export function AppAccountManager({
           </div>
           {editingName && (
             <form className="app-rename-form" onSubmit={(event) => void saveName(event)}>
-              <Field label={t('App name')}>
+              <Field label="App name">
                 <Input
                   ref={renameInput}
                   autoFocus
@@ -281,13 +280,13 @@ export function AppAccountManager({
                   disabled={savingName}
                   onClick={finishRenaming}
                 >
-                  {t('Cancel')}
+                  Cancel
                 </Button>
                 <Button
                   type="submit"
                   disabled={busy || savingName || !name || name === group?.service.name}
                 >
-                  {savingName ? t('Saving…') : t('Save')}
+                  {savingName ? 'Saving…' : 'Save'}
                 </Button>
               </div>
             </form>
@@ -302,7 +301,7 @@ export function AppAccountManager({
                   onClick={() => setNameDraft(group.service.name)}
                 >
                   <Pencil size={16} aria-hidden="true" />
-                  {t('Rename')}
+                  Rename
                 </Button>
               )}
               {showAddAccount && (
@@ -316,7 +315,7 @@ export function AppAccountManager({
                   ) : (
                     <Plus size={16} aria-hidden="true" />
                   )}
-                  {t('Add account')}
+                  Add account
                 </Button>
               )}
             </div>
@@ -345,16 +344,12 @@ export function AppAccountManager({
           }}
         >
           <DialogTitle>
-            {tx(
-              'Disconnect from {0}?',
-              selected?.canRename ? selected.name : selected?.name.replace(/\s+MCP$/i, ''),
-            )}
+            Disconnect from{' '}
+            {selected?.canRename ? selected.name : selected?.name.replace(/\s+MCP$/i, '')}?
           </DialogTitle>
           <DialogDescription data-analytics-private>
             {selected && accountLabel(selected)}
-            <span>
-              {t('Nod will lose access to this account. You can connect it again later.')}
-            </span>
+            <span>Nod will lose access to this account. You can connect it again later.</span>
           </DialogDescription>
           {disconnectError && (
             <div data-analytics-private>
@@ -369,14 +364,14 @@ export function AppAccountManager({
               disabled={disconnecting}
               onClick={() => setSelected(undefined)}
             >
-              {t('Keep account')}
+              Keep account
             </Button>
             <Button
               variant="destructive"
               disabled={disconnecting}
               onClick={() => void disconnect()}
             >
-              {disconnecting ? t('Disconnecting…') : t('Disconnect')}
+              {disconnecting ? 'Disconnecting…' : 'Disconnect'}
             </Button>
           </div>
         </DialogContent>

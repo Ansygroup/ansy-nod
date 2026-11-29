@@ -32,7 +32,6 @@ import {
   scheduleWeekDays,
   type ScheduleFrequency,
 } from '../lib/schedules';
-import { t, tf } from '../lib/i18n';
 
 async function patchSchedule(id: string, body: Record<string, unknown>) {
   const saved = await api<Schedule>(`${schedulesPath}/${encodeURIComponent(id)}`, {
@@ -102,7 +101,7 @@ export function PlanToast() {
                 value.undo!();
               }}
             >
-              {t('Undo')}
+              Undo
             </Button>
           )}
         </Notice>
@@ -122,12 +121,10 @@ export function useDirectChange(id: string) {
     undo?: Record<string, unknown>;
     accountVersion: number;
   } | null>(null);
-  const unknownText = t(
-    'The change may still finish. Check schedule status before changing it again.',
-  );
-  const retryText = t(
-    'The change may still finish. The schedule is unchanged. Check again or try again.',
-  );
+  const unknownText =
+    'The change may still finish. Check schedule status before changing it again.';
+  const retryText =
+    'The change may still finish. The schedule is unchanged. Check again or try again.';
   function complete(saved: Schedule, note: string, undo?: Record<string, unknown>) {
     pending.current = null;
     setUncertain(false);
@@ -140,7 +137,7 @@ export function useDirectChange(id: string) {
             undo: () =>
               void apply(
                 { ...undo, expectedRevision: saved.revision },
-                tf('Undid the change to {0}.', saved.title),
+                `Undid the change to ${saved.title}.`,
               ),
           }
         : {}),
@@ -152,7 +149,7 @@ export function useDirectChange(id: string) {
       (schedule) => scheduleMatchesPatch(schedule, change.body),
       change.accountVersion,
     );
-    if (result.status === 'aborted') return t('The schedule status could not be checked.');
+    if (result.status === 'aborted') return 'The schedule status could not be checked.';
     if (result.schedules) pageDataCache.update<Schedule[]>(schedulesPath, () => result.schedules!);
     if (result.status === 'confirmed') {
       const saved = result.schedules.find((schedule) => schedule.id === id)!;
@@ -163,7 +160,7 @@ export function useDirectChange(id: string) {
     const current = result.schedules?.find((schedule) => schedule.id === id);
     const expectedRevision = change.body.expectedRevision;
     if (current && typeof expectedRevision === 'number' && current.revision > expectedRevision) {
-      const conflict = t('The schedule changed. Review its current settings before trying again.');
+      const conflict = 'The schedule changed. Review its current settings before trying again.';
       pending.current = null;
       setUncertain(false);
       setRetryable(false);
@@ -231,16 +228,16 @@ type ScheduleChange = ReturnType<typeof useDirectChange>;
 
 function pauseNote(pausing: boolean, title: string) {
   return pausing
-    ? tf('Paused {0}. Nod will not run it until you resume it.', title)
-    : tf('Resumed {0}.', title);
+    ? `Paused ${title}. Nod will not run it until you resume it.`
+    : `Resumed ${title}.`;
 }
 
 const frequencies = [
-  { value: 'daily', label: t('Every day') },
-  { value: 'weekdays', label: t('Weekdays') },
-  { value: 'weekends', label: t('Weekends') },
-  { value: 'weekly', label: t('Every week') },
-  { value: 'monthly', label: t('Every month') },
+  { value: 'daily', label: 'Every day' },
+  { value: 'weekdays', label: 'Weekdays' },
+  { value: 'weekends', label: 'Weekends' },
+  { value: 'weekly', label: 'Every week' },
+  { value: 'monthly', label: 'Every month' },
 ];
 
 function SchedulePicker({
@@ -263,12 +260,12 @@ function SchedulePicker({
         {...props}
         labelledBy={id}
         labels={{
-          choose: tf('Choose {0}', label.toLowerCase()),
-          search: tf('Search {0}', label.toLowerCase()),
-          placeholder: t('Search options'),
-          clear: t('Clear search'),
+          choose: `Choose ${label.toLowerCase()}`,
+          search: `Search ${label.toLowerCase()}`,
+          placeholder: 'Search options',
+          clear: 'Clear search',
           list: label,
-          empty: t('No options found.'),
+          empty: 'No options found.',
         }}
       />
     </div>
@@ -278,7 +275,7 @@ function SchedulePicker({
 export function PauseSwitch({ schedule, change }: { schedule: Schedule; change: ScheduleChange }) {
   return (
     <>
-      {change.busy && <LoaderCircle size={16} className="spin" aria-label={t('Saving')} />}
+      {change.busy && <LoaderCircle size={16} className="spin" aria-label="Saving" />}
       {change.uncertain && (
         <>
           <Button
@@ -287,7 +284,7 @@ export function PauseSwitch({ schedule, change }: { schedule: Schedule; change: 
             disabled={change.busy}
             onClick={() => void change.check()}
           >
-            {t('Check status')}
+            Check status
           </Button>
           {change.retryable && (
             <Button
@@ -296,14 +293,14 @@ export function PauseSwitch({ schedule, change }: { schedule: Schedule; change: 
               disabled={change.busy}
               onClick={() => void change.retry()}
             >
-              {t('Try again')}
+              Try again
             </Button>
           )}
         </>
       )}
       <Switch
         checked={schedule.enabled}
-        aria-label={tf('{0} active', schedule.title)}
+        aria-label={`${schedule.title} active`}
         disabled={change.busy || change.uncertain}
         onCheckedChange={() =>
           void change.apply(
@@ -338,10 +335,10 @@ export function ScheduleEditor({
           variant="outline"
           size="sm"
           disabled={change.busy}
-          aria-label={tf('Edit schedule {0}', schedule.title)}
+          aria-label={`Edit schedule ${schedule.title}`}
         >
           <Pencil size={16} aria-hidden="true" />
-          {t('Edit schedule')}
+          Edit schedule
         </Button>
       </DialogTrigger>
       {editing && (
@@ -350,7 +347,7 @@ export function ScheduleEditor({
           aria-describedby={undefined}
           aria-busy={change.busy}
         >
-          <DialogTitle>{t('Edit schedule')}</DialogTitle>
+          <DialogTitle>Edit schedule</DialogTitle>
           <ScheduleEditorForm schedule={editing} change={change} onClose={() => setEditing(null)} />
         </DialogContent>
       )}
@@ -454,7 +451,7 @@ function ScheduleEditorForm({
   return (
     <form
       className="schedule-editor-form"
-      aria-label={tf('Edit {0}', schedule.title)}
+      aria-label={`Edit ${schedule.title}`}
       onSubmit={(event) => {
         event.preventDefault();
         if (!dirty || locked || !draft.title.trim() || !draft.prompt.trim()) return;
@@ -476,7 +473,7 @@ function ScheduleEditorForm({
           void change
             .apply(
               { ...body, expectedRevision: schedule.revision },
-              tf('Updated {0}.', draft.title.trim()),
+              `Updated ${draft.title.trim()}.`,
               undo,
             )
             .then((error) => {
@@ -489,7 +486,7 @@ function ScheduleEditorForm({
       }}
     >
       <div className="schedule-editor-fields">
-        <Field label={t('Name')}>
+        <Field label="Name">
           <Input
             value={draft.title}
             maxLength={160}
@@ -498,7 +495,7 @@ function ScheduleEditorForm({
             onChange={(event) => update({ title: event.target.value })}
           />
         </Field>
-        <Field label={t('What Nod should do')}>
+        <Field label="What Nod should do">
           <textarea
             className="input"
             rows={4}
@@ -508,7 +505,7 @@ function ScheduleEditorForm({
             onChange={(event) => update({ prompt: event.target.value })}
           />
         </Field>
-        <div className="schedule-editor-timing" role="group" aria-label={t('Timing')}>
+        <div className="schedule-editor-timing" role="group" aria-label="Timing">
           <div
             className="schedule-timing-fields"
             data-columns={
@@ -521,7 +518,7 @@ function ScheduleEditorForm({
             }
           >
             {schedule.kind === 'once' ? (
-              <Field label={t('Date')}>
+              <Field label="Date">
                 <Input
                   type="date"
                   value={draft.date}
@@ -532,11 +529,11 @@ function ScheduleEditorForm({
               </Field>
             ) : (
               <SchedulePicker
-                label={t('Repeat')}
+                label="Repeat"
                 value={draft.frequency}
                 options={
                   initial.frequency === 'custom'
-                    ? [...frequencies, { value: 'custom', label: t('Custom schedule') }]
+                    ? [...frequencies, { value: 'custom', label: 'Custom schedule' }]
                     : frequencies
                 }
                 disabled={locked}
@@ -550,7 +547,7 @@ function ScheduleEditorForm({
             )}
             {schedule.kind === 'recurring' && draft.frequency === 'weekly' && (
               <SchedulePicker
-                label={t('Day')}
+                label="Day"
                 value={draft.day}
                 options={[1, 2, 3, 4, 5, 6, 0].map((day) => ({
                   value: String(day),
@@ -562,7 +559,7 @@ function ScheduleEditorForm({
             )}
             {schedule.kind === 'recurring' && draft.frequency === 'monthly' && (
               <SchedulePicker
-                label={t('Day of month')}
+                label="Day of month"
                 value={draft.day}
                 options={Array.from({ length: 31 }, (_, index) => ({
                   value: String(index + 1),
@@ -573,7 +570,7 @@ function ScheduleEditorForm({
               />
             )}
             {(schedule.kind === 'once' || draft.frequency !== 'custom') && (
-              <Field label={t('Time')}>
+              <Field label="Time">
                 <Input
                   type="time"
                   value={draft.time}
@@ -585,7 +582,7 @@ function ScheduleEditorForm({
             )}
             <div className="schedule-timing-field schedule-time-zone">
               <span className="field-label" id={timeZoneLabel}>
-                {t('Time zone')}
+                Time zone
               </span>
               <TimeZonePicker
                 value={draft.timeZone}
@@ -598,15 +595,14 @@ function ScheduleEditorForm({
           </div>
           {schedule.kind === 'recurring' && draft.frequency === 'custom' && (
             <p className="field-hint">
-              {t(
-                'Custom timing is kept as saved. Choose a repeat option to replace it, or ask Nod to adjust it.',
-              )}
+              Custom timing is kept as saved. Choose a repeat option to replace it, or ask Nod to
+              adjust it.
             </p>
           )}
           {schedule.kind === 'recurring' &&
             draft.frequency === 'monthly' &&
             Number(draft.day) > 28 && (
-              <p className="field-hint">{t('Months without this day are skipped.')}</p>
+              <p className="field-hint">Months without this day are skipped.</p>
             )}
           <div
             className="schedule-editor-status"
@@ -616,20 +612,20 @@ function ScheduleEditorForm({
             {previewError ||
               (nextRun ? (
                 <>
-                  {schedule.enabled ? t('Next run:') : t('Next run if enabled:')}{' '}
+                  {schedule.enabled ? 'Next run:' : 'Next run if enabled:'}{' '}
                   {formatDateTime(nextRun, dateFormat, { timeZone: draft.timeZone })} (
                   {draft.timeZone})
                 </>
               ) : previewing ? (
-                t('Checking next run…')
+                'Checking next run…'
               ) : timingDirty ? (
-                t('No upcoming run for this timing.')
+                'No upcoming run for this timing.'
               ) : null)}
           </div>
         </div>
         {(error || change.uncertain) && (
           <Notice>
-            {error || t('The schedule status is still unconfirmed.')}
+            {error || 'The schedule status is still unconfirmed.'}
             {change.uncertain && (
               <>
                 <Button
@@ -644,7 +640,7 @@ function ScheduleEditorForm({
                     })
                   }
                 >
-                  {t('Check status')}
+                  Check status
                 </Button>
                 {change.retryable && (
                   <Button
@@ -659,7 +655,7 @@ function ScheduleEditorForm({
                       })
                     }
                   >
-                    {t('Try again')}
+                    Try again
                   </Button>
                 )}
               </>
@@ -669,13 +665,13 @@ function ScheduleEditorForm({
       </div>
       <div className="schedule-timing-actions">
         <Button type="button" variant="ghost" disabled={change.busy} onClick={onClose}>
-          {t('Cancel')}
+          Cancel
         </Button>
         <Button
           type="submit"
           disabled={!dirty || locked || !draft.title.trim() || !draft.prompt.trim()}
         >
-          {change.busy ? t('Saving…') : t('Save changes')}
+          {change.busy ? 'Saving…' : 'Save changes'}
         </Button>
       </div>
     </form>
@@ -754,7 +750,7 @@ function TaskScheduleForm({
       pageDataCache.update<Schedule[]>('/api/schedules', (items) => [saved, ...(items ?? [])]);
       void pageDataCache.refresh('/api/schedules', true);
       if (mounted.current) {
-        showToast({ id: Date.now(), text: tf('Scheduled {0}.', saved.title) });
+        showToast({ id: Date.now(), text: `Scheduled ${saved.title}.` });
         onCreated();
       }
     } catch (cause) {
@@ -763,9 +759,7 @@ function TaskScheduleForm({
         setUncertain(unconfirmed);
         setError(
           unconfirmed
-            ? t(
-                'Could not confirm whether the schedule was saved. Check Scheduled before creating another schedule.',
-              )
+            ? 'Could not confirm whether the schedule was saved. Check Scheduled before creating another schedule.'
             : errorMessage(cause),
         );
       }
@@ -777,7 +771,7 @@ function TaskScheduleForm({
   return (
     <form
       className="schedule-timing task-schedule-form"
-      aria-label={t('Schedule completed task')}
+      aria-label="Schedule completed task"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
@@ -785,10 +779,8 @@ function TaskScheduleForm({
     >
       {draft ? (
         <>
-          <p className="field-hint">
-            {t('Review the original requests and adapt them for future runs.')}
-          </p>
-          <Field label={t('Name')}>
+          <p className="field-hint">Review the original requests and adapt them for future runs.</p>
+          <Field label="Name">
             <Input
               value={draft.title}
               disabled={busy}
@@ -796,7 +788,7 @@ function TaskScheduleForm({
               onChange={(event) => setDraft({ ...draft, title: event.target.value })}
             />
           </Field>
-          <Field label={t('Instructions for each run')}>
+          <Field label="Instructions for each run">
             <textarea
               className="input"
               rows={5}
@@ -808,23 +800,21 @@ function TaskScheduleForm({
           </Field>
           {draft.omittedSensitive && (
             <Notice kind="info">
-              {t(
-                'Sign-in codes and messages containing sensitive details were left out. Review the remaining instructions.',
-              )}
+              Sign-in codes and messages containing sensitive details were left out. Review the
+              remaining instructions.
             </Notice>
           )}
           {draft.hasAttachments && (
             <Notice kind="info">
-              {t(
-                'Attachments from this task are not added to the schedule. Include the details each run needs.',
-              )}
+              Attachments from this task are not added to the schedule. Include the details each run
+              needs.
             </Notice>
           )}
           <div className="schedule-timing-fields">
             <SchedulePicker
-              label={t('Repeat')}
+              label="Repeat"
               value={frequency}
-              options={[{ value: '', label: t('Choose frequency') }, ...frequencies]}
+              options={[{ value: '', label: 'Choose frequency' }, ...frequencies]}
               disabled={busy}
               onChange={(value) => {
                 setFrequency(value as ScheduleFrequency);
@@ -833,7 +823,7 @@ function TaskScheduleForm({
             />
             {(frequency === 'weekly' || frequency === 'monthly') && (
               <SchedulePicker
-                label={frequency === 'weekly' ? t('Day') : t('Day of month')}
+                label={frequency === 'weekly' ? 'Day' : 'Day of month'}
                 value={day}
                 options={
                   frequency === 'weekly'
@@ -850,7 +840,7 @@ function TaskScheduleForm({
                 onChange={setDay}
               />
             )}
-            <Field label={t('Time')}>
+            <Field label="Time">
               <Input
                 type="time"
                 value={time}
@@ -861,7 +851,7 @@ function TaskScheduleForm({
             </Field>
             <div className="schedule-timing-field schedule-time-zone">
               <span className="field-label" id={zoneLabel}>
-                {t('Time zone')}
+                Time zone
               </span>
               <TimeZonePicker
                 value={timeZone}
@@ -879,11 +869,11 @@ function TaskScheduleForm({
             </div>
           </div>
           {frequency === 'monthly' && Number(day) > 28 && (
-            <p className="field-hint">{t('Months without this day are skipped.')}</p>
+            <p className="field-hint">Months without this day are skipped.</p>
           )}
         </>
       ) : !error ? (
-        <p role="status">{t('Loading task instructions…')}</p>
+        <p role="status">Loading task instructions…</p>
       ) : null}
       {error && (
         <Notice>
@@ -895,14 +885,14 @@ function TaskScheduleForm({
               size="sm"
               onClick={() => setAttempt((value) => value + 1)}
             >
-              {t('Try again')}
+              Try again
             </Button>
           )}
         </Notice>
       )}
       <div className="schedule-timing-actions">
         <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onClose}>
-          {t('Cancel')}
+          Cancel
         </Button>
         {uncertain && (
           <Button
@@ -915,12 +905,12 @@ function TaskScheduleForm({
               navigate('/tasks');
             }}
           >
-            {t('View schedules')}
+            View schedules
           </Button>
         )}
         {draft && (
           <Button type="submit" size="sm" disabled={busy || !valid}>
-            {busy ? t('Creating…') : t('Create schedule')}
+            {busy ? 'Creating…' : 'Create schedule'}
           </Button>
         )}
       </div>
@@ -943,7 +933,7 @@ export function ScheduleTask({ taskId, onCreated }: { taskId: string; onCreated?
   ) : (
     <div className="saved-plan-footer">
       <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
-        {t('Schedule task')}
+        Schedule task
       </Button>
     </div>
   );
@@ -955,14 +945,12 @@ export function NewPlan({ onAsk }: { onAsk(text: string): void }) {
       size="sm"
       onClick={() =>
         onAsk(
-          t(
-            'Help me create a schedule. Ask me one question at a time to work out what to do and when.',
-          ),
+          'Help me create a schedule. Ask me one question at a time to work out what to do and when.',
         )
       }
     >
       <Plus size={16} aria-hidden="true" />
-      {t('New schedule')}
+      New schedule
     </Button>
   );
 }

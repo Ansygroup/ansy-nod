@@ -7,7 +7,6 @@ import { formatDayLabel, formatTime, useDateFormat, type DateFormat } from '../l
 import { Button, Notice } from './ui';
 import { becauseText } from '../../shared/trust';
 import { vaultActivityTitle, vaultReasons as reasons } from '../../shared/vault-activity';
-import { t } from '../lib/i18n';
 
 const icons = {
   sign_in: KeyRound,
@@ -22,7 +21,7 @@ const icons = {
 };
 
 function pill(entry: VaultActivityEntry): [string, string] {
-  if (entry.action === 'asked') return [t('Not used'), 'is-held'];
+  if (entry.action === 'asked') return ['Not used', 'is-held'];
   if (entry.action === 'held') return [`Held: ${reasons[entry.reason].toLowerCase()}`, 'is-held'];
   if (['always', 'allowed', 'code_typed', 'said_yes'].includes(entry.reason))
     return [reasons[entry.reason], 'is-approved'];
@@ -153,7 +152,7 @@ export function VaultActivityPages({
       {error && <Notice>{error}</Notice>}
       {next && (
         <Button variant="ghost" size="sm" disabled={loading} onClick={() => void load()}>
-          {t('Show earlier')}
+          Show earlier
         </Button>
       )}
     </>

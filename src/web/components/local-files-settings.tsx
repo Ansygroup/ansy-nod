@@ -5,7 +5,6 @@ import { api, errorMessage } from '../lib/api';
 import { usePageData } from '../hooks/use-page-data';
 import { savePreferences } from '../lib/preferences';
 import type { AccountPreferences } from '../../shared/account';
-import { t, tf } from '../lib/i18n';
 
 type KeepOut = { available: boolean; paths: string[] };
 const path = '/api/local-files/keep-out';
@@ -49,27 +48,24 @@ export function LocalFilesSettings() {
   return (
     <section className="account-region">
       <div className="account-preference-row">
-        <span>{t('Local file access')}</span>
+        <span>Local file access</span>
         <Switch
           checked={preferences?.localFilesEnabled ?? false}
           disabled={busy || !preferences}
-          aria-label={t('Local file access')}
+          aria-label="Local file access"
           onCheckedChange={(enabled) => void setEnabled(enabled)}
         />
       </div>
       <p className="field-hint">
-        {t(
-          'Let Nod work with files in your home folder and external drives in work you start. You can also turn this on or off in chat.',
-        )}
+        Let Nod work with files in your home folder and external drives in work you start. You can
+        also turn this on or off in chat.
       </p>
       {!!data.paths.length && (
         <KeepOutList
-          title={t('Kept out of local files')}
-          hint={t(
-            'Nod never opens or changes anything in these folders. Tell Nod to add one; only you can remove it here.',
-          )}
+          title="Kept out of local files"
+          hint="Nod never opens or changes anything in these folders. Tell Nod to add one; only you can remove it here."
           items={data.paths}
-          removeLabel={(folder) => tf('Let Nod into {0} again', folder)}
+          removeLabel={(folder) => `Let Nod into ${folder} again`}
           disabled={busy}
           onRemove={(folder) => void letIn(folder)}
         />

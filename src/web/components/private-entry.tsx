@@ -5,7 +5,6 @@ import { pageDataCache } from '../lib/page-data-cache';
 import { VaultItemForm } from './vault-item-form';
 import { Payment } from '../pages/payment';
 import { Button } from './ui';
-import { t } from '../lib/i18n';
 
 type Entry = { kind: 'payment' | 'card'; id: string; path: string; serial: number };
 type PrivateEntry = { open(href: string, trigger?: HTMLElement): boolean; close(): void };
@@ -45,9 +44,9 @@ function NewPaymentCard({ onClose }: { onClose(): void }) {
           <div className="success-mark">
             <Check size={24} />
           </div>
-          <h2>{t('Card saved')}</h2>
-          <p>{t('Return to chat to continue. Each payment still needs your approval.')}</p>
-          <Button onClick={onClose}>{t('Back to chat')}</Button>
+          <h2>Card saved</h2>
+          <p>Return to chat to continue. Each payment still needs your approval.</p>
+          <Button onClick={onClose}>Back to chat</Button>
         </div>
       ) : (
         <VaultItemForm
@@ -144,7 +143,7 @@ export function PrivateEntryWorkspace({
             className="private-entry-panel"
             role={narrow ? 'dialog' : undefined}
             aria-modal={narrow || undefined}
-            aria-label={entry.kind === 'card' ? t('New payment card') : t('Private payment')}
+            aria-label={entry.kind === 'card' ? 'New payment card' : 'Private payment'}
             tabIndex={-1}
             data-analytics-private
             onKeyDown={(event) => {
@@ -176,12 +175,7 @@ export function PrivateEntryWorkspace({
             }}
           >
             <div className="private-entry-toolbar">
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t('Close private entry')}
-                onClick={close}
-              >
+              <Button variant="ghost" size="icon" aria-label="Close private entry" onClick={close}>
                 <X size={18} aria-hidden="true" />
               </Button>
             </div>

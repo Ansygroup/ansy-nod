@@ -39,25 +39,24 @@ import { Button, Input, Loading, Notice } from '../components/ui';
 import { VaultUse } from '../components/vault-activity';
 import { money } from '../lib/money';
 import { WorkspaceCommandDialog, WorkspaceCommandLine } from '../components/workspace-command';
-import { tx, t, tf, tlist } from '../lib/i18n';
 
 const day = 86_400_000;
 const sources: Record<TrustSource, { icon: typeof Zap; label: string }> = {
   chat: { icon: MessageCircle, label: '' },
-  task: { icon: MessageCircle, label: t('Task') },
-  started: { icon: ScanSearch, label: t('Task Nod started') },
-  schedule: { icon: CalendarClock, label: t('Schedule') },
+  task: { icon: MessageCircle, label: 'Task' },
+  started: { icon: ScanSearch, label: 'Task Nod started' },
+  schedule: { icon: CalendarClock, label: 'Schedule' },
   event: { icon: Zap, label: '' },
-  check: { icon: ScanSearch, label: t('Activity check') },
+  check: { icon: ScanSearch, label: 'Activity check' },
   resume: { icon: Undo2, label: '' },
 };
 
 const outsideNames: Record<TrustOutside['kind'], string> = {
-  email: t('email checks'),
-  memory: t('memory upkeep'),
-  style: t('writing style'),
-  ideas: t('task and schedule ideas'),
-  other: t('other work'),
+  email: 'email checks',
+  memory: 'memory upkeep',
+  style: 'writing style',
+  ideas: 'task and schedule ideas',
+  other: 'other work',
 };
 
 function date(ms: number, format: DateFormat) {
@@ -106,9 +105,9 @@ function Chart({ month, limit }: { month: TrustView['month']; limit: number | un
       <div className="usage-chart-summary" aria-live="polite">
         <span>{selectedDate}</span>
         <strong>
-          {money(spent)} <small>{t('that day')}</small>
+          {money(spent)} <small>that day</small>
         </strong>
-        <span>{tx('{0} total', money(cumulative))}</span>
+        <span>{money(cumulative)} total</span>
       </div>
       <svg
         className="usage-chart"
@@ -116,7 +115,7 @@ function Chart({ month, limit }: { month: TrustView['month']; limit: number | un
         preserveAspectRatio="none"
         role="slider"
         tabIndex={0}
-        aria-label={t('Daily spending')}
+        aria-label="Daily spending"
         aria-valuemin={1}
         aria-valuemax={count}
         aria-valuenow={current + 1}
@@ -192,22 +191,12 @@ function Month({ view }: { view: TrustView }) {
       : undefined;
   const notes = [
     month.planUsd > 0 &&
-      (month.spentUsd > 0
-        ? tf('Your ChatGPT plan covered about {0} more at API prices.', money(month.planUsd))
-        : tf('Your ChatGPT plan covered about {0} at API prices.', money(month.planUsd))),
-    month.unpriced && t('Some usage has no price in Nod, such as a local or free model.'),
+      `Your ChatGPT plan covered about ${money(month.planUsd)}${month.spentUsd > 0 ? ' more' : ''} at API prices.`,
+    month.unpriced && 'Some usage has no price in Nod, such as a local or free model.',
     month.backgroundUsd > 0 &&
-      tf(
-        '{0} was background work: source checks, schedules and tasks Nod started.',
-        money(month.backgroundUsd),
-      ),
+      `${money(month.backgroundUsd)} was background work: source checks, schedules and tasks Nod started.`,
     month.outside.length > 0 &&
-      tf(
-        'Of that, {0} ran outside a check or task.',
-        tlist(
-          month.outside.map((item) => tf('{0} {1}', outsideNames[item.kind], money(item.costUsd))),
-        ),
-      ),
+      `Of that, ${month.outside.map((item) => `${outsideNames[item.kind]} ${money(item.costUsd)}`).join(', ')} ran outside a check or task.`,
   ].filter((note): note is string => Boolean(note));
   const chart = month.spentUsd > 0 || !notes.length;
   const Note = chart ? 'small' : 'span';
@@ -215,11 +204,8 @@ function Month({ view }: { view: TrustView }) {
     <div className="usage-month" data-analytics-private>
       {month.spentUsd > 0 && (
         <span className={crossing ? 'is-over' : undefined}>
-          {tx(
-            'On track for {0}{1}',
-            money(month.forecastUsd),
-            crossing && tf(', reaching your limit around {0}', crossing),
-          )}
+          On track for {money(month.forecastUsd)}
+          {crossing && `, reaching your limit around ${crossing}`}
         </span>
       )}
       {chart && <Chart month={month} limit={limit?.monthlyUsd} />}
@@ -276,14 +262,14 @@ function MonthlyLimit({
           autoFocus
           aria-label={
             preparation
-              ? t('Monthly preparation allowance in US dollars')
-              : t('Monthly limit in US dollars')
+              ? 'Monthly preparation allowance in US dollars'
+              : 'Monthly limit in US dollars'
           }
           onChange={(event) => setDraft(event.target.value)}
         />
       </label>
       <Button size="sm" type="submit" disabled={busy || !draft}>
-        {t('Save')}
+        Save
       </Button>
       {view.limit && !preparation && (
         <Button
@@ -293,20 +279,17 @@ function MonthlyLimit({
           disabled={busy}
           onClick={() => void save(null)}
         >
-          {t('Remove')}
+          Remove
         </Button>
       )}
       <small>
-        {tx(
-          '{0} until {1}.{2}',
-          preparation
-            ? t('At the allowance, automatic preparation pauses')
-            : t('At the limit, new requests pause'),
-          resets,
-          !preparation &&
-            (view.month.planUsd > 0 || view.month.unpriced) &&
-            t(' Only paid usage counts.'),
-        )}
+        {preparation
+          ? 'At the allowance, automatic preparation pauses'
+          : 'At the limit, new requests pause'}{' '}
+        until {resets}.
+        {!preparation &&
+          (view.month.planUsd > 0 || view.month.unpriced) &&
+          ' Only paid usage counts.'}
       </small>
       {error && <Notice>{error}</Notice>}
     </form>
@@ -329,7 +312,7 @@ function UsageSummary({
     timeZone: format.timeZone,
   });
   const resets = date(Date.parse(month.start) + month.days * day + day / 2, format);
-  const planNote = month.planUsd > 0 ? t(' beyond your ChatGPT plan') : '';
+  const planNote = month.planUsd > 0 ? ' beyond your ChatGPT plan' : '';
   const limitForm = (close: () => void) => (
     <MonthlyLimit
       view={view}
@@ -342,90 +325,80 @@ function UsageSummary({
   );
   const preparationLimit = view.preparation && (
     <p className="usage-sentence">
-      {tx(
-        'Automatic preparation has used {0} of {1} this month{2}.',
-        money(view.preparation.spentUsd),
-        <StatementValue
-          text={money(view.preparation.monthlyUsd)}
-          label={t('Monthly preparation allowance')}
-        >
-          {(close) => (
-            <MonthlyLimit
-              view={view}
-              resets={resets}
-              preparation
-              onSaved={() => {
-                close();
-                onSaved();
-              }}
-            />
-          )}
-        </StatementValue>,
-        view.preparation.reached ? t(' and is paused') : '',
-      )}
+      Automatic preparation has used {money(view.preparation.spentUsd)} of{' '}
+      <StatementValue
+        text={money(view.preparation.monthlyUsd)}
+        label="Monthly preparation allowance"
+      >
+        {(close) => (
+          <MonthlyLimit
+            view={view}
+            resets={resets}
+            preparation
+            onSaved={() => {
+              close();
+              onSaved();
+            }}
+          />
+        )}
+      </StatementValue>{' '}
+      this month{view.preparation.reached ? ' and is paused' : ''}.
       {Boolean(view.preparation.reservedUsd) &&
-        tf(' {0} is held for requests without a final cost.', money(view.preparation.reservedUsd!))}
+        ` ${money(view.preparation.reservedUsd!)} is held for requests without a final cost.`}
     </p>
   );
   if (plan)
     return (
       <div className="usage-overview">
         <p className="statement-summary usage-sentence">
-          {tx('Your usage comes from your {0}.', <strong>{plan}</strong>)}
+          Your usage comes from your <strong>{plan}</strong>.
         </p>
         {preparationLimit}
         {limit?.reached && (
           <Notice kind="info">
-            {t(
-              'An existing API spending limit is pausing new requests. You can review it with an API model selected.',
-            )}
+            An existing API spending limit is pausing new requests. You can review it with an API
+            model selected.
           </Notice>
         )}
       </div>
     );
-  const spent = (
-    <StatementValue
-      text={limit || month.spentUsd > 0 ? money(month.spentUsd) : t('nothing')}
-      label={tf('API spending in {0}', name)}
-    >
-      {() => <Month view={view} />}
-    </StatementValue>
-  );
   return (
     <div className="usage-overview">
       {preparationLimit}
       <p className="statement-summary usage-sentence">
-        {limit
-          ? tx(
-              'Your usage is {0} of {1}{2} in {3}.',
-              spent,
-              <StatementValue text={money(limit.monthlyUsd)} label={t('Monthly limit')}>
-                {limitForm}
-              </StatementValue>,
-              planNote,
-              name,
-            )
-          : tx(
-              'Your usage is {0}{1} in {2}, with {3}.',
-              spent,
-              planNote,
-              name,
-              <StatementValue text={t('no monthly limit')} label={t('Monthly limit')}>
-                {limitForm}
-              </StatementValue>,
-            )}
+        Your usage is{' '}
+        <StatementValue
+          text={limit || month.spentUsd > 0 ? money(month.spentUsd) : 'nothing'}
+          label={`API spending in ${name}`}
+        >
+          {() => <Month view={view} />}
+        </StatementValue>
+        {limit ? (
+          <>
+            {' '}
+            of{' '}
+            <StatementValue text={money(limit.monthlyUsd)} label="Monthly limit">
+              {limitForm}
+            </StatementValue>
+            {planNote} in {name}
+          </>
+        ) : (
+          <>
+            {planNote} in {name}, with{' '}
+            <StatementValue text="no monthly limit" label="Monthly limit">
+              {limitForm}
+            </StatementValue>
+          </>
+        )}
+        .
       </p>
       {month.planUsage && (
-        <p className="usage-plan-note">
-          {t('Plan usage this month is separate from API spending.')}
-        </p>
+        <p className="usage-plan-note">Plan usage this month is separate from API spending.</p>
       )}
       {limit?.reached && (
         <Notice kind="info">
-          {tx(
-            'Limit reached. New chat and background requests pause until {0}. Running turns can finish. Raise your limit to resume.',
-            resets,
-          )}
+          Limit reached. New chat and background requests pause until {resets}. Running turns can
+          finish. Raise your limit to resume.
         </Notice>
       )}
     </div>
@@ -560,9 +533,9 @@ function TrustLog({
       {first.error ? (
         <Notice>{first.error}</Notice>
       ) : !first.data ? (
-        <Loading label={t('Opening the log…')} />
+        <Loading label="Opening the log…" />
       ) : !total ? (
-        <p className="statement-empty">{t('No steps were recorded for this request.')}</p>
+        <p className="statement-empty">No steps were recorded for this request.</p>
       ) : (
         <ol ref={list} className="usage-log-rows" style={{ height: total * stepHeight }}>
           {Array.from(
@@ -588,7 +561,7 @@ function TrustLog({
                       onCommand={setCommandId}
                     />
                   ) : (
-                    <span className="usage-log-pending" aria-label={t('Loading')} />
+                    <span className="usage-log-pending" aria-label="Loading" />
                   )}
                 </li>
               );
@@ -600,7 +573,7 @@ function TrustLog({
         <Notice>
           {error}{' '}
           <button type="button" onClick={() => setError('')}>
-            {t('Try again')}
+            Try again
           </button>
         </Notice>
       )}
@@ -614,7 +587,7 @@ function TrustLog({
             )
           }
         >
-          {t('Show in chat')}
+          Show in chat
         </button>
       )}
       {commandId && <WorkspaceCommandDialog id={commandId} onClose={() => setCommandId(null)} />}
@@ -663,7 +636,7 @@ function TrustRow({
           </span>
         ) : entry.pricing ? (
           <span className="usage-row-cost is-label">
-            {entry.pricing === 'plan' ? t('ChatGPT plan') : t('No price')}
+            {entry.pricing === 'plan' ? 'ChatGPT plan' : 'No price'}
           </span>
         ) : (
           <span />
@@ -799,16 +772,14 @@ function Statement({
     return () => observer.disconnect();
   }, [cutoff, error, hidden, load]);
   if (!rows.length && cutoff === -Infinity)
-    return (
-      <p className="statement-empty">{t('Your activity and the models used will show up here.')}</p>
-    );
+    return <p className="statement-empty">Your activity and the models used will show up here.</p>;
   const days = new Map<string, typeof rows>();
   for (const row of rows) {
     const label = formatDayLabel(row.at, format);
     days.set(label, [...(days.get(label) ?? []), row]);
   }
   return (
-    <section className="vault-days" aria-label={t('Activity')}>
+    <section className="vault-days" aria-label="Activity">
       {[...days].map(([label, items]) => (
         <div key={label} className="vault-day">
           <h4>{label}</h4>
@@ -829,7 +800,7 @@ function Statement({
         <Notice>
           {error}{' '}
           <button type="button" onClick={() => void load()}>
-            {t('Try again')}
+            Try again
           </button>
         </Notice>
       ) : cutoff > -Infinity ? (
@@ -837,7 +808,7 @@ function Statement({
           {loading && (
             <>
               <LoaderCircle size={16} className="spin" aria-hidden="true" />
-              <span>{t('Loading activity…')}</span>
+              <span>Loading activity…</span>
             </>
           )}
         </div>
@@ -864,13 +835,13 @@ function SessionStatement({
   const page = usePageData<TrustPage>(`/api/trust/entries?session=${session}`);
   const none = useMemo(() => ({ ...vault, entries: [], next: undefined }), [vault]);
   if (page.error) return <Notice>{page.error}</Notice>;
-  if (!page.data) return <Loading label={t('Opening usage…')} />;
+  if (!page.data) return <Loading label="Opening usage…" />;
   return (
     <>
       <p className="usage-filter">
-        {t('One task or run.')}{' '}
+        One task or run.{' '}
         <button type="button" onClick={onClear}>
-          {t('Show all')}
+          Show all
         </button>
       </p>
       <Statement
@@ -942,7 +913,7 @@ export function Usage({ hidden = false }: { hidden?: boolean }) {
             }
           >
             <Download size={16} aria-hidden="true" />
-            {t('Export')}
+            Export
           </Button>
         </div>
       </header>
@@ -981,7 +952,7 @@ export function Usage({ hidden = false }: { hidden?: boolean }) {
       ) : error ? (
         <Notice>{error}</Notice>
       ) : (
-        <Loading label={t('Opening usage…')} />
+        <Loading label="Opening usage…" />
       )}
     </div>
   );

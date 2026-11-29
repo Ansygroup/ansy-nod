@@ -6,7 +6,6 @@ import {
   localeRegion,
   timeZoneRegion,
 } from '../../shared/date-locale';
-import { uiLanguage } from './i18n';
 
 export interface DateFormat {
   locale: string;
@@ -68,14 +67,7 @@ export function regionLocale(region: string) {
 }
 
 function savedFormattingLocale(saved: string | null | undefined) {
-  const region = localeRegion(saved) ?? browserRegion();
-  if (uiLanguage() !== 'ar') return formattingLocale(region);
-  const candidate = `ar-${region}-u-nu-latn`;
-  try {
-    if (new Intl.DateTimeFormat(candidate).resolvedOptions().locale.startsWith(`ar-${region}`))
-      return candidate;
-  } catch {}
-  return 'ar-u-nu-latn';
+  return formattingLocale(localeRegion(saved) ?? browserRegion());
 }
 
 function validTimeZone(value: string | null | undefined) {

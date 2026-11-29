@@ -56,7 +56,7 @@
   gap: 4px 8px;
   min-width: 0;
   max-width: 50%;
-  text-align: end;
+  text-align: right;
 }
 .flight-summary-meta:empty {
   display: none;
@@ -90,7 +90,7 @@
   font-size: 12px;
 }
 .flight-journey-heading > :last-child:not(:first-child) {
-  text-align: end;
+  text-align: right;
 }
 .flight-journey-date {
   display: flex;
@@ -145,7 +145,7 @@
 }
 .flight-route > .flight-airport:last-child,
 .flight-segment-route > .flight-airport:last-child {
-  text-align: end;
+  text-align: right;
 }
 .flight-journey {
   display: grid;
@@ -193,7 +193,7 @@
 }
 .flight-summary-stops li > span:last-child:not(:first-child)::before {
   content: '·';
-  margin-inline-end: 6px;
+  margin-right: 6px;
 }
 .flight-warnings {
   display: flex;
@@ -429,7 +429,7 @@
   color: var(--text-secondary);
   font: inherit;
   font-size: 13px;
-  text-align: start;
+  text-align: left;
   cursor: pointer;
 }
 .seat-section-controls button small {
@@ -463,7 +463,7 @@
 }
 .seat-section-header {
   position: sticky;
-  inset-inline-start: 0;
+  left: 0;
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
@@ -502,7 +502,7 @@
 }
 .seat-row-label {
   position: sticky;
-  inset-inline-start: 0;
+  left: 0;
   z-index: 1;
   display: grid;
   align-self: stretch;
@@ -562,7 +562,7 @@
   content: '';
   position: absolute;
   top: 5px;
-  inset-inline-start: 5px;
+  left: 5px;
   width: 6px;
   height: 6px;
 }
@@ -587,7 +587,7 @@
 .seat-selection-check {
   position: absolute;
   top: 2px;
-  inset-inline-end: 2px;
+  right: 2px;
 }
 .seat-empty {
   flex: 0 0 44px;

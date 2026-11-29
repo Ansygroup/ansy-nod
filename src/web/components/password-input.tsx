@@ -9,7 +9,6 @@ import {
 import { Eye, EyeOff } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Tooltip } from './tooltip';
-import { t } from '../lib/i18n';
 
 export const PasswordInput = forwardRef<
   HTMLInputElement,
@@ -45,12 +44,12 @@ export const PasswordInput = forwardRef<
         data-secret-input
         data-analytics-private
       />
-      <Tooltip content={`${visible ? t('Hide') : t('Show')} ${label}`}>
+      <Tooltip content={`${visible ? 'Hide' : 'Show'} ${label}`}>
         <button
           type="button"
           className="button button-ghost button-icon password-input-toggle"
           disabled={disabled}
-          aria-label={`${visible ? t('Hide') : t('Show')} ${label}`}
+          aria-label={`${visible ? 'Hide' : 'Show'} ${label}`}
           aria-pressed={visible}
           onClick={(event) => {
             event.preventDefault();

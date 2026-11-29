@@ -11,7 +11,6 @@ import { Button } from './ui';
 import { analyticsForCurrentSession } from '../lib/analytics';
 import { attachmentKind } from '../lib/attachment-kind';
 import { actionMenuTabTarget } from './action-menu';
-import { tf, t } from '../lib/i18n';
 
 export function reuseFile(
   item: ImagePreview,
@@ -130,7 +129,7 @@ export function FileActions({
       if (action === 'copy') {
         await copyImage(artifact.url);
         capture('artifact_action', { kind, location, action: 'copy' });
-        if (activeId.current === id) setNotice(t('Image copied'));
+        if (activeId.current === id) setNotice('Image copied');
       } else {
         await desktopFileAction(artifact.id, action as 'save' | 'open' | 'show' | 'prepare');
         if (action === 'save') capture('artifact_action', { kind, location, action: 'download' });
@@ -169,8 +168,8 @@ export function FileActions({
           <Button
             variant="ghost"
             size="icon"
-            aria-label={tf('Use {0} in message', item.name)}
-            title={t('Add to message')}
+            aria-label={`Use ${item.name} in message`}
+            title="Add to message"
             onClick={() => reuseFile(item, location)}
           >
             <Plus size={15} />
@@ -180,8 +179,8 @@ export function FileActions({
               variant="ghost"
               size="icon"
               disabled={busy}
-              aria-label={tf('Copy image {0}', item.name)}
-              title={t('Copy image')}
+              aria-label={`Copy image ${item.name}`}
+              title="Copy image"
               onClick={() => void run('copy')}
             >
               <Copy size={15} />
@@ -193,8 +192,8 @@ export function FileActions({
                 variant="ghost"
                 size="icon"
                 disabled={busy}
-                aria-label={tf('Save {0}', item.name)}
-                title={t('Save to Downloads')}
+                aria-label={`Save ${item.name}`}
+                title="Save to Downloads"
                 onClick={(event) =>
                   void run('save', event.detail === 0 ? event.currentTarget : undefined)
                 }
@@ -205,20 +204,16 @@ export function FileActions({
                 variant="ghost"
                 size="icon"
                 disabled={busy}
-                aria-label={tf('File actions for {0}', item.name)}
-                title={t('More file actions')}
+                aria-label={`File actions for ${item.name}`}
+                title="More file actions"
                 onClick={() => void menu()}
               >
                 <List size={15} />
               </Button>
             </>
           ) : (
-            <Button variant="ghost" size="icon" title={t('Download file')} asChild>
-              <a
-                href={artifact.url}
-                download={item.name}
-                aria-label={tf('Download {0}', item.name)}
-              >
+            <Button variant="ghost" size="icon" title="Download file" asChild>
+              <a href={artifact.url} download={item.name} aria-label={`Download ${item.name}`}>
                 <Download size={15} />
               </a>
             </Button>
@@ -292,14 +287,14 @@ export function FileActions({
                 ?.focus({ preventScroll: true });
           }}
         >
-          {notice === 'Saved to Downloads' ? t(notice) : notice}
+          {notice}
           {notice === 'Saved to Downloads' && (
             <>
               <Button type="button" variant="ghost" size="sm" onClick={() => void run('open')}>
-                {t('Open')}
+                Open
               </Button>
               <Button type="button" variant="ghost" size="sm" onClick={() => void run('show')}>
-                {t('Show in folder')}
+                Show in folder
               </Button>
             </>
           )}

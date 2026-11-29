@@ -59,7 +59,7 @@
   color: var(--destructive);
   font-size: 12px;
   line-height: 1.5;
-  text-align: end;
+  text-align: right;
   overflow-wrap: anywhere;
 }
 .action-card-footer {
@@ -154,7 +154,7 @@
 }
 .choice-card-input {
   gap: 12px;
-  padding-inline-end: 8px;
+  padding-right: 8px;
 }
 .choice-card-input input {
   flex: 1;
@@ -246,7 +246,7 @@
   font: inherit;
   font-size: 15px;
   line-height: 20px;
-  text-align: start;
+  text-align: left;
 }
 .choice-card-row:first-child {
   border-top: 0;
@@ -292,7 +292,7 @@ button.choice-card-row[aria-disabled='true'] {
   color: var(--destructive);
   font-size: 12px;
   line-height: 1.5;
-  text-align: end;
+  text-align: right;
   overflow-wrap: anywhere;
 }
 @media (hover: hover) and (pointer: fine) {

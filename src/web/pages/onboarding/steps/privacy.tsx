@@ -5,27 +5,25 @@ import { Button } from '../../../components/ui';
 import { errorMessage } from '../../../lib/api';
 import type { StepProps } from '..';
 import { Bubble, Footer, Messages, useReveal, type RevealStep } from '../motion';
-import { tx, t } from '../../../lib/i18n';
 
 export function Privacy({ arrived, onNext, onBack, nextLabel, traces, usageShared }: StepProps) {
   const items = [
     ...(traces
       ? [
-          <Bubble>{t('Will you help the Nod team make me better?')}</Bubble>,
+          <Bubble>Will you help the Nod team make me better?</Bubble>,
           <Bubble>
-            {t(
-              'I can send our conversations, including what I read and do, to the Nod team at n8n so they can see where I go wrong. I remove the personal details I can recognize first. Kept 14 days, never used to train AI.',
-            )}
+            I can send our conversations, including what I read and do, to the Nod team at n8n so
+            they can see where I go wrong. I remove the personal details I can recognize first. Kept
+            14 days, never used to train AI.
           </Bubble>,
         ]
       : []),
     ...(usageShared
       ? [
           <Bubble>
-            {tx(
-              '{0} basic usage data, including your About you choices and the screens you open, but never your messages or screen recordings. You can turn it off in Settings.',
-              traces ? t('I also share') : t('I share'),
-            )}
+            {traces ? 'I also share' : 'I share'} basic usage data, including your About you choices
+            and the screens you open, but never your messages or screen recordings. You can turn it
+            off in Settings.
           </Bubble>,
         ]
       : []),
@@ -70,18 +68,18 @@ export function Privacy({ arrived, onNext, onBack, nextLabel, traces, usageShare
               aria-busy={saving === false}
               onClick={() => void choose(false)}
             >
-              {t('Not now')}
+              Not now
             </Button>
             <Button
               disabled={saving !== null}
               aria-busy={saving === true}
               onClick={() => void choose(true)}
             >
-              {t('Share traces')}
+              Share traces
             </Button>
           </>
         ) : (
-          <Button onClick={onNext}>{nextLabel ?? t('Continue')}</Button>
+          <Button onClick={onNext}>{nextLabel ?? 'Continue'}</Button>
         )}
         {error && (
           <p className="ob-choices-error" role="alert" data-analytics-private>

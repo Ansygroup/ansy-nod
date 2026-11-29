@@ -3,7 +3,6 @@ import { apiBytes, requestAccountVersion } from '../lib/api';
 import { decodeSticker, stickerBytes } from '../lib/sticker';
 import { ownedArtifactUrl } from '../lib/attachment-url';
 import type { ImagePreview } from './attachment-images';
-import { t } from '../lib/i18n';
 
 export function StickerPlayer({ item, onError }: { item: ImagePreview; onError?(): void }) {
   const container = useRef<HTMLSpanElement>(null);
@@ -99,7 +98,7 @@ export function StickerPlayer({ item, onError }: { item: ImagePreview; onError?(
           srcDoc={document}
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
-          title={t('Animated sticker')}
+          title="Animated sticker"
           tabIndex={-1}
           aria-hidden="true"
           onLoad={() => {
@@ -113,7 +112,7 @@ export function StickerPlayer({ item, onError }: { item: ImagePreview; onError?(
       )}
       {!ready && (
         <span className="sticker-player-status">
-          {failed ? t('Sticker preview unavailable') : t('Sticker')}
+          {failed ? 'Sticker preview unavailable' : 'Sticker'}
         </span>
       )}
     </span>

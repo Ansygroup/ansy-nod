@@ -48,7 +48,6 @@ import {
 import { AttachmentVideo } from './attachment-video';
 import { MessagePresentation } from './message-presentation';
 import { presentationText } from '../../shared/presentation';
-import { t, tf } from '../lib/i18n';
 
 const minimumWidth = 360;
 const minimumChat = 360;
@@ -183,7 +182,7 @@ const ArtifactView = memo(function ArtifactView({
         <SharedMessageCard item={item} />
       </div>
     );
-  if (!kind) return <PreviewUnavailable item={item} message={t('No preview for this file type')} />;
+  if (!kind) return <PreviewUnavailable item={item} message="No preview for this file type" />;
   if (kind === 'sticker')
     return (
       <div className="artifact-stage is-sticker">
@@ -448,7 +447,7 @@ function ArtifactDrawer({
       }
       setCopied(true);
     } catch {
-      setCopyError(t('Could not copy. Select the text or download the file.'));
+      setCopyError('Could not copy. Select the text or download the file.');
     }
   }
   const meta = current.presentation
@@ -471,7 +470,7 @@ function ArtifactDrawer({
           className="artifact-drawer-resize"
           role="separator"
           aria-orientation="vertical"
-          aria-label={t('Resize preview')}
+          aria-label="Resize preview"
           aria-valuemin={minimumWidth}
           aria-valuemax={Math.max(minimumWidth, pageWidth - minimumChat)}
           aria-valuenow={docked}
@@ -495,7 +494,7 @@ function ArtifactDrawer({
       )}
       <div className="artifact-drawer-panel">
         <header className="artifact-drawer-header">
-          <Tooltip content={current.presentation ? undefined : tf('Drag {0}', current.name)}>
+          <Tooltip content={current.presentation ? undefined : `Drag ${current.name}`}>
             <span
               className="artifact-drawer-glyph"
               draggable={!current.presentation}
@@ -513,7 +512,7 @@ function ArtifactDrawer({
                   <ChevronDown size={12} aria-hidden="true" />
                   <Tooltip content={current.name}>
                     <select
-                      aria-label={t('Choose a file')}
+                      aria-label="Choose a file"
                       value={current.id}
                       onChange={(event) => onSelect(event.target.value)}
                     >
@@ -535,13 +534,13 @@ function ArtifactDrawer({
           </div>
           <div className="artifact-drawer-actions">
             {modes && (
-              <div className="artifact-segmented" role="group" aria-label={t('View')}>
+              <div className="artifact-segmented" role="group" aria-label="View">
                 {(['preview', 'code'] as const).map((value) => (
-                  <Tooltip content={value === 'preview' ? t('Preview') : t('Code')} key={value}>
+                  <Tooltip content={value === 'preview' ? 'Preview' : 'Code'} key={value}>
                     <button
                       type="button"
                       aria-pressed={mode === value}
-                      aria-label={value === 'preview' ? t('Preview') : t('Code')}
+                      aria-label={value === 'preview' ? 'Preview' : 'Code'}
                       onClick={() => setMode(value)}
                     >
                       {value === 'preview' ? <Eye size={16} /> : <CodeXml size={16} />}
@@ -555,8 +554,8 @@ function ArtifactDrawer({
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={t('Previous file')}
-                  title={t('Previous file')}
+                  aria-label="Previous file"
+                  title="Previous file"
                   shortcut="←"
                   disabled={index <= 0}
                   onClick={() => move(index - 1)}
@@ -569,8 +568,8 @@ function ArtifactDrawer({
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={t('Next file')}
-                  title={t('Next file')}
+                  aria-label="Next file"
+                  title="Next file"
                   shortcut="→"
                   disabled={index >= items.length - 1}
                   onClick={() => move(index + 1)}
@@ -583,8 +582,8 @@ function ArtifactDrawer({
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label={copied ? t('Copied') : t('Copy contents')}
-                title={copied ? t('Copied') : t('Copy contents')}
+                aria-label={copied ? 'Copied' : 'Copy contents'}
+                title={copied ? 'Copied' : 'Copy contents'}
                 onClick={() => void copy()}
               >
                 {copied ? <Check size={16} /> : <Copy size={16} />}
@@ -595,9 +594,9 @@ function ArtifactDrawer({
               variant="ghost"
               size="icon"
               className="artifact-drawer-expand"
-              aria-label={expanded ? t('Show chat') : t('Full width')}
+              aria-label={expanded ? 'Show chat' : 'Full width'}
               aria-pressed={expanded}
-              title={expanded ? t('Show chat') : t('Full width')}
+              title={expanded ? 'Show chat' : 'Full width'}
               onClick={() => setExpanded((value) => !value)}
             >
               {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
@@ -605,8 +604,8 @@ function ArtifactDrawer({
             <Button
               variant="ghost"
               size="icon"
-              aria-label={t('Close preview')}
-              title={t('Close')}
+              aria-label="Close preview"
+              title="Close"
               shortcut="Esc"
               onClick={close}
             >

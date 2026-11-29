@@ -30,7 +30,6 @@ import { analyticsForCurrentSession } from '../../../lib/analytics';
 import type { StepProps } from '..';
 import { Bubble, Footer, Messages, useReveal } from '../motion';
 import { readStored, writeStored } from '../storage';
-import { t } from '../../../lib/i18n';
 
 type Question = 'scope' | 'roles' | 'whoFor' | 'size' | 'jobs';
 type State = {
@@ -42,11 +41,11 @@ type State = {
 };
 
 const prompts: Record<Question, string> = {
-  scope: t('Where would you like my help?'),
-  roles: t('What do you do?'),
-  whoFor: t('Who is it for?'),
-  size: t('How big is your company?'),
-  jobs: t('What would you like to take off your plate?'),
+  scope: 'Where would you like my help?',
+  roles: 'What do you do?',
+  whoFor: 'Who is it for?',
+  size: 'How big is your company?',
+  jobs: 'What would you like to take off your plate?',
 };
 
 const fresh: State = {
@@ -176,7 +175,7 @@ function Other({
     return (
       <button type="button" className="ob-chip" onClick={onOpen}>
         <Pencil size={16} aria-hidden="true" />
-        {t('Something else')}
+        Something else
       </button>
     );
   return (
@@ -184,8 +183,8 @@ function Other({
       <Pencil size={16} aria-hidden="true" />
       <input
         type="text"
-        aria-label={t('Something else')}
-        placeholder={t('Something else')}
+        aria-label="Something else"
+        placeholder="Something else"
         value={value}
         maxLength={profileTextChars}
         autoFocus
@@ -202,7 +201,7 @@ function Other({
       <button
         type="button"
         className="ob-chip-action"
-        aria-label={t('Clear something else')}
+        aria-label="Clear something else"
         onClick={onAction}
       >
         <X size={16} aria-hidden="true" />
@@ -217,7 +216,7 @@ function Reply({ text, onEdit, disabled }: { text: string; onEdit(): void; disab
       <button
         type="button"
         className="ob-reply-edit"
-        aria-label={t('Edit answer')}
+        aria-label="Edit answer"
         onClick={onEdit}
         disabled={disabled}
       >
@@ -365,10 +364,8 @@ export function About({ arrived, quiet, onNext, onBack, usageShared }: StepProps
     } catch (cause) {
       capture('ui_error', { area: 'onboarding', action: 'save' });
       setError(errorMessage(cause));
-      setState((value) => ({
-        ...value,
-        canContinue: cause instanceof ApiError && cause.status === 502,
-      }));
+      const retryable = cause instanceof ApiError && cause.status === 502;
+      setState((value) => ({ ...value, canContinue: retryable }));
     } finally {
       setSaving(false);
     }
@@ -478,17 +475,15 @@ export function About({ arrived, quiet, onNext, onBack, usageShared }: StepProps
           ...(first
             ? [
                 <Bubble>
-                  <strong>{t('Tell me a bit about yourself so I can help from day one.')}</strong>
+                  <strong>Tell me a bit about yourself so I can help from day one.</strong>
                   {usageShared &&
-                    t(
-                      ' I also share your answers with the Nod team to improve Nod. You can turn that off in Settings.',
-                    )}
+                    ' I also share your answers with the Nod team to improve Nod. You can turn that off in Settings.'}
                 </Bubble>,
               ]
             : []),
           <Bubble>
             <strong>{prompts[question]}</strong>
-            {(question === 'roles' || question === 'jobs') && t(' Pick as many as you like.')}
+            {(question === 'roles' || question === 'jobs') && ' Pick as many as you like.'}
           </Bubble>,
         ]}
       />,
@@ -504,7 +499,7 @@ export function About({ arrived, quiet, onNext, onBack, usageShared }: StepProps
     turns.push(
       <Reply
         key={`${question}-answered`}
-        text={answer(question, profile) ?? t('Skipped')}
+        text={answer(question, profile) ?? 'Skipped'}
         onEdit={() => edit(question)}
         disabled={saving}
       />,
@@ -545,9 +540,9 @@ export function About({ arrived, quiet, onNext, onBack, usageShared }: StepProps
               : undefined
             : () => skip(current)
         }
-        skipLabel={current === 'done' ? t('Retry sharing') : t('Not now')}
+        skipLabel={current === 'done' ? 'Retry sharing' : 'Not now'}
         onNext={ready}
-        nextLabel={canContinue ? t('Continue without retrying') : t('Continue')}
+        nextLabel={canContinue ? 'Continue without retrying' : 'Continue'}
         busy={saving}
       />
     </section>

@@ -38,7 +38,7 @@ export type IconProps = Omit<SVGProps<SVGSVGElement>, 'ref'> & {
 
 export type IconComponent = (props: IconProps) => JSX.Element;
 
-function n8n(slug: keyof typeof iconDrawings, directional = false): IconComponent {
+function n8n(slug: keyof typeof iconDrawings): IconComponent {
   const drawing: IconDrawing = iconDrawings[slug];
   return function Icon({ size = 16, solid = false, strokeWidth, className, ...props }) {
     void strokeWidth;
@@ -55,7 +55,7 @@ function n8n(slug: keyof typeof iconDrawings, directional = false): IconComponen
         viewBox={typeof path === 'string' ? `0 0 ${grid} ${grid}` : path.viewBox}
         fill="currentColor"
         aria-hidden={labelled ? undefined : true}
-        className={cn('icon', directional && 'icon-directional', className)}
+        className={cn('icon', className)}
         {...props}
       >
         <path d={typeof path === 'string' ? path : path.d} />
@@ -73,8 +73,8 @@ function lucide(Component: LucideIcon): IconComponent {
 
 export const AlertCircle = n8n('exclamation-circle');
 export const ArrowDown = n8n('arrow-down');
-export const ArrowLeft = n8n('arrow-left', true);
-export const ArrowRight = n8n('arrow-right', true);
+export const ArrowLeft = n8n('arrow-left');
+export const ArrowRight = n8n('arrow-right');
 export const ArrowUp = n8n('arrow-up');
 export const ArrowUpRight = n8n('arrow-up-right');
 export const Bell = n8n('bell');
@@ -87,8 +87,8 @@ export const CalendarClock = n8n('calendar');
 export const ChartColumn = n8n('chart-bars');
 export const Check = n8n('check');
 export const ChevronDown = n8n('chevron-down');
-export const ChevronLeft = n8n('chevron-left', true);
-export const ChevronRight = n8n('chevron-right', true);
+export const ChevronLeft = n8n('chevron-left');
+export const ChevronRight = n8n('chevron-right');
 export const Circle = n8n('circle');
 export const CircleAlert = n8n('exclamation-circle');
 export const CircleCheck = n8n('check-circle');

@@ -1,5 +1,4 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { tf as trf, tn } from '../lib/i18n';
 
 type Box = {
   x: number;
@@ -803,7 +802,7 @@ export function SlidesView({
         if (!active) return value.urls.forEach((url) => URL.revokeObjectURL(url));
         if (!value.slides.length) return onError();
         setDeck(value);
-        onDetail(tn(value.slides.length, '{0} slide', '{0} slides'));
+        onDetail(`${value.slides.length} ${value.slides.length === 1 ? 'slide' : 'slides'}`);
       })
       .catch(() => {
         if (active) onError();
@@ -821,7 +820,7 @@ export function SlidesView({
           <div
             className="slide-canvas"
             role="img"
-            aria-label={trf('Slide {0}', index + 1)}
+            aria-label={`Slide ${index + 1}`}
             style={{
               aspectRatio: `${deck.width} / ${deck.height}`,
               background: slide.image

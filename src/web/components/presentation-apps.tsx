@@ -9,7 +9,6 @@ import { ConnectRow, SignInActions, signInIssue } from './connect-row';
 import { ServiceLogo } from './service-logo';
 import { Button, Notice } from './ui';
 import type { Ref } from 'react';
-import { t } from '../lib/i18n';
 
 export function ConnectApps({
   visual,
@@ -60,18 +59,18 @@ export function ConnectApps({
               error={mine ? signInIssue(signIn) || signIn.error : ''}
               actions={
                 linked(slug) ? (
-                  <span className="connect-row-done">{t('Connected')}</span>
+                  <span className="connect-row-done">Connected</span>
                 ) : mine && signIn.pending ? (
                   <SignInActions signIn={signIn} onRestart={() => start(slug)} />
                 ) : (
                   <Button
                     variant="secondary"
                     size="sm"
-                    aria-label={`${mine && signIn.error ? t('Try again') : t('Connect')} ${name(slug)}`}
+                    aria-label={`${mine && signIn.error ? 'Try again' : 'Connect'} ${name(slug)}`}
                     disabled={Boolean(signIn.pending)}
                     onClick={() => start(slug)}
                   >
-                    {mine && signIn.error ? t('Try again') : t('Connect')}
+                    {mine && signIn.error ? 'Try again' : 'Connect'}
                   </Button>
                 )
               }
@@ -90,15 +89,15 @@ export function ConnectApps({
               void catalog.refresh();
             }}
           >
-            {t('Try again')}
+            Try again
           </Button>
         </Notice>
       )}
       {unavailable && (
         <Notice kind="info">
-          {t('Open Apps to see the available connections.')}{' '}
+          Open Apps to see the available connections.{' '}
           <Button variant="ghost" onClick={() => navigate('/apps')}>
-            {t('Open Apps')}
+            Open Apps
           </Button>
         </Notice>
       )}

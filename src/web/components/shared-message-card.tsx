@@ -6,7 +6,6 @@ import { apiBytes } from '../lib/api';
 import { ownedArtifactUrl } from '../lib/attachment-url';
 import type { ImagePreview } from './attachment-images';
 import { Button } from './ui';
-import { tx, t, tn } from '../lib/i18n';
 
 export function SharedMessageCard({
   item,
@@ -66,7 +65,7 @@ export function SharedMessageCard({
         <>
           {map ? (
             <iframe
-              title={t('Shared location map')}
+              title="Shared location map"
               src={`https://www.openstreetmap.org/export/embed.html?${query}`}
               sandbox="allow-scripts allow-same-origin"
               referrerPolicy="no-referrer"
@@ -75,18 +74,18 @@ export function SharedMessageCard({
           ) : (
             <button type="button" className="shared-location-preview" onClick={() => setMap(true)}>
               <MapPin size={32} aria-hidden="true" />
-              <span>{t('View map')}</span>
-              <small>{t('Load from OpenStreetMap')}</small>
+              <span>View map</span>
+              <small>Load from OpenStreetMap</small>
             </button>
           )}
           <div className="shared-location-details">
-            <strong>{location.name || t('Shared location')}</strong>
+            <strong>{location.name || 'Shared location'}</strong>
             {location.address && <span>{location.address}</span>}
             <span>
               {lat.toFixed(5)}, {lon.toFixed(5)}
             </span>
             <a href={mapUrl} target="_blank" rel="noopener noreferrer">
-              {t('Open in OpenStreetMap')} <ExternalLink size={12} aria-hidden="true" />
+              Open in OpenStreetMap <ExternalLink size={12} aria-hidden="true" />
             </a>
           </div>
         </>
@@ -116,21 +115,15 @@ export function SharedMessageCard({
           </div>
         ))
       ) : (
-        <p role="status">{failed ? t('Preview unavailable') : t('Loading…')}</p>
+        <p role="status">{failed ? 'Preview unavailable' : 'Loading…'}</p>
       )}
       {content && 'contacts' in content && content.contacts.length > 3 && (
-        <p>
-          {tn(
-            content.contacts.length - 3,
-            '{0} more contact in the file',
-            '{0} more contacts in the file',
-          )}
-        </p>
+        <p>{content.contacts.length - 3} more contacts in the file</p>
       )}
       <Button variant="ghost" size="sm" className="shared-message-download" asChild>
         <a href={item.url} download={item.name}>
           <Download size={14} aria-hidden="true" />
-          {locationFile ? t('Location file') : t('Save contact')}
+          {locationFile ? 'Location file' : 'Save contact'}
         </a>
       </Button>
     </div>

@@ -5,15 +5,14 @@ import { errorMessage, post } from '../lib/api';
 import type { Activity, Task } from '../../shared/contracts';
 import { LiveLine } from './live-line';
 import { MessageText } from './message';
-import { tx, t, tf, tn } from '../lib/i18n';
 
 const started = (task: Task) => task.status === 'queued' || task.status === 'working';
 
 function progress(task: Task, finishing: boolean) {
-  if (task.status === 'needs_you') return t('Needs you');
-  if (finishing) return t('Finishing');
+  if (task.status === 'needs_you') return 'Needs you';
+  if (finishing) return 'Finishing';
   const steps = task.steps?.length ?? 0;
-  return steps ? `${Math.min((task.stepIndex ?? 0) + 1, steps)}/${steps}` : t('Working');
+  return steps ? `${Math.min((task.stepIndex ?? 0) + 1, steps)}/${steps}` : 'Working';
 }
 
 function textBottom(element: Element) {
@@ -185,12 +184,12 @@ export function TaskLine({
         <span className="task-line-text" ref={text}>
           {needs === count ? (
             <span className="task-line-needs">
-              {tn(count, '1 task needs you', '{0} tasks need you')}
+              {count === 1 ? '1 task needs you' : `${count} tasks need you`}
             </span>
           ) : (
             <>
               <span>
-                {tn(count, '{0} task', '{0} tasks')}
+                {count} {count === 1 ? 'task' : 'tasks'}
                 <span className="task-line-running"> running</span>
               </span>
               {needs > 0 && (
@@ -198,7 +197,7 @@ export function TaskLine({
                   <span className="task-line-sep" aria-hidden="true">
                     ·
                   </span>
-                  <span className="task-line-needs">{tx('{0} needs you', needs)}</span>
+                  <span className="task-line-needs">{needs} needs you</span>
                 </>
               )}
             </>
@@ -212,13 +211,13 @@ export function TaskLine({
           ref={pop}
           tabIndex={-1}
           role="group"
-          aria-label={current ? current.title : t('Running tasks')}
+          aria-label={current ? current.title : 'Running tasks'}
           style={room ? { maxHeight: room } : undefined}
         >
           {current ? (
             card(current, () => move(null), count > 1 ? () => move('list') : undefined)
           ) : (
-            <div className="task-line-list" aria-label={t('Running tasks')}>
+            <div className="task-line-list" aria-label="Running tasks">
               {open.map((task) => (
                 <button
                   key={task.id}
@@ -266,7 +265,7 @@ export function TaskStackCard({
           <button
             type="button"
             className="task-stack-close task-stack-back"
-            aria-label={t('All running tasks')}
+            aria-label="All running tasks"
             onClick={onBack}
           >
             <ChevronLeft size={16} aria-hidden="true" />
@@ -276,7 +275,7 @@ export function TaskStackCard({
         <button
           type="button"
           className="task-stack-close"
-          aria-label={t('Close task')}
+          aria-label="Close task"
           onClick={onClose}
         >
           <ChevronDown size={16} aria-hidden="true" />
@@ -308,13 +307,15 @@ export function TaskStackCard({
       )}
       {details && task.doneWhen && (
         <div className="task-stack-details" id={`task-details-${task.id}`}>
-          <span className="task-stack-details-head">{t('Done when')}</span>
+          <span className="task-stack-details-head">Done when</span>
           <p>{task.doneWhen}</p>
         </div>
       )}
       <footer className="task-stack-panel-foot">
         {steps.length > 0 && (
-          <span className="task-todo-count">{tx('{0} of {1} done', index, steps.length)}</span>
+          <span className="task-todo-count">
+            {index} of {steps.length} done
+          </span>
         )}
         <span className="task-stack-actions">
           {task.doneWhen && (
@@ -327,7 +328,7 @@ export function TaskStackCard({
                 setDetails(!details);
               }}
             >
-              {details ? t('Less') : t('Details')}
+              {details ? 'Less' : 'Details'}
             </button>
           )}
           {handoff ? (
@@ -341,7 +342,7 @@ export function TaskStackCard({
                 onClose();
               }}
             >
-              {t('Open browser')}
+              Open browser
             </button>
           ) : (
             onReply && (
@@ -352,7 +353,7 @@ export function TaskStackCard({
                   onReply();
                 }}
               >
-                {t('Reply')}
+                Reply
               </button>
             )
           )}
@@ -372,7 +373,7 @@ export function TaskStackCard({
               }
             }}
           >
-            {stopping ? t('Stopping…') : t('Stop')}
+            {stopping ? 'Stopping…' : 'Stop'}
           </button>
         </span>
       </footer>
@@ -405,24 +406,24 @@ export function TaskChip({
           : 'idle';
   const kicker =
     task.status === 'needs_you'
-      ? t('Needs you')
+      ? 'Needs you'
       : inStack
         ? started(task)
-          ? t('Task started')
-          : t('Finishing')
+          ? 'Task started'
+          : 'Finishing'
         : task.status === 'done'
-          ? t('Task done')
+          ? 'Task done'
           : task.status === 'failed'
-            ? t('Task failed')
+            ? 'Task failed'
             : task.status === 'cancelled'
-              ? t('Task stopped')
-              : t('Task waiting');
+              ? 'Task stopped'
+              : 'Task waiting';
   const action = inStack
     ? task.status === 'needs_you'
-      ? t('Reply')
-      : t('Show')
+      ? 'Reply'
+      : 'Show'
     : task.status === 'done' && answerId
-      ? t('See answer')
+      ? 'See answer'
       : null;
   const link = (taskId: string | null) =>
     window.dispatchEvent(new CustomEvent('nod:hover-task', { detail: { taskId } }));
@@ -449,7 +450,7 @@ export function TaskChip({
       type="button"
       className="task-chip"
       data-status={state}
-      aria-label={inStack ? `${action}: ${task.title}` : tf('See the answer to {0}', task.title)}
+      aria-label={inStack ? `${action}: ${task.title}` : `See the answer to ${task.title}`}
       onPointerEnter={() => inStack && link(task.id)}
       onPointerLeave={() => link(null)}
       onFocus={() => inStack && link(task.id)}
