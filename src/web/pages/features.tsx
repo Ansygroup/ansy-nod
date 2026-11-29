@@ -1,5 +1,79 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Sparkles } from '../components/icons';
+
+
+type LiveData = { label: string; lines: string[] } | null;
+
+function useLive(fetcher: () => Promise<string[]>, label: string): LiveData {
+  const [data, setData] = useState<LiveData>(null);
+  useEffect(() => {
+    let alive = true;
+    fetcher()
+      .then((lines) => {
+        if (alive) setData({ label, lines });
+      })
+      .catch(() => {
+        if (alive) setData(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return data;
+}
+
+async function fetchPrayerTimes(): Promise<string[]> {
+  const res = await fetch('https://api.aladhan.com/v1/timingsByCity?city=Cairo&country=Egypt&method=5');
+  const json = (await res.json()) as { data?: { timings?: Record<string, string> } };
+  const t = json.data?.timings ?? {};
+  return ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map((name) => `${name}: ${t[name] ?? '?'}`);
+}
+
+async function fetchWeather(): Promise<string[]> {
+  const res = await fetch('https://wttr.in/Cairo?format=j1');
+  const json = (await res.json()) as {
+    current_condition?: { temp_C?: string; weatherDesc?: { value: string }[]; humidity?: string }[];
+  };
+  const c = json.current_condition?.[0] ?? {};
+  return [`Cairo: ${c.temp_C ?? '?'}°C, ${c.weatherDesc?.[0]?.value ?? ''}, humidity ${c.humidity ?? '?'}%`];
+}
+
+async function fetchHn(): Promise<string[]> {
+  const res = await fetch('https://hacker-news.firebaseio.com/v0/topstories.json');
+  const ids = ((await res.json()) as number[]).slice(0, 3);
+  const titles = await Promise.all(
+    ids.map(async (id) => {
+      const r = await fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`);
+      const item = (await r.json()) as { title?: string };
+      return item.title ?? '';
+    }),
+  );
+  return titles.filter(Boolean);
+}
+
+const cardStyle = {
+  border: '1px solid var(--border)',
+  borderRadius: 12,
+  padding: 18,
+  background: 'var(--surface)',
+} as const;
+
+function LivePreview({ title, data }: { title: string; data: LiveData }) {
+  return (
+    <div style={cardStyle}>
+      <strong>{title}</strong>
+      {data ? (
+        <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 14 }}>
+          {data.lines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : (
+        <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '8px 0 0' }}>loading…</p>
+      )}
+    </div>
+  );
+}
 
 const features: { name: string; command: string; description: string; arabic?: string }[] = [
   {
@@ -104,6 +178,9 @@ const features: { name: string; command: string; description: string; arabic?: s
 ];
 
 export function Features() {
+  const prayer = useLive(fetchPrayerTimes, 'prayer');
+  const weather = useLive(fetchWeather, 'weather');
+  const hn = useLive(fetchHn, 'hn');
   useEffect(() => {
     const previousTitle = document.title;
     document.title = 'Features · Nod';
@@ -117,6 +194,20 @@ export function Features() {
       <p style={{ color: 'var(--text-secondary)', marginTop: 0 }}>
         Features added on top of upstream n8n-io/nod. All free and local-friendly.
       </p>
+      <h2 style={{ fontSize: 16, margin: '20px 0 4px' }}>Live right now</h2>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+          gap: 16,
+          marginTop: 12,
+          marginBottom: 8,
+        }}
+      >
+        <LivePreview title="Prayer times (Cairo)" data={prayer} />
+        <LivePreview title="Weather" data={weather} />
+        <LivePreview title="Top Hacker News" data={hn} />
+      </div>
       <div
         style={{
           display: 'grid',
