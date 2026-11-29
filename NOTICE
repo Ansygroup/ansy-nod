@@ -12,3 +12,6 @@ verified source archives under engine/licenses/speech.
 Agent Plugins 1.0.0 JSON Schemas
 Source: https://github.com/agentplugins/agent-plugins-spec
 Schemas in src/server/agent-plugins/ are distributed under Apache-2.0.
+
+
+MODIFIED VERSION: modified fork of n8n-io/nod (Apache-2.0, Copyright n8n GmbH). The GPL-3.0 local-speech folder was removed. Changes by Ansygroup.
