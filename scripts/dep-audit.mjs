@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Dependency audit for a light Nod: count prod deps, size node_modules,
-// flag known heavy packages as lazy-load candidates. Usage:
-//   dep-audit.mjs [--root DIR] [--count-budget N] [--size-budget-mb M]
+// Flag known heavy packages as lazy-load candidates. Usage:
+//   Usage: dep-audit.mjs [--root DIR] [--count-budget N] [--size-budget-mb M]
 // Defaults: root=. count budget=NOD_DEP_COUNT_BUDGET size budget=NOD_DEP_SIZE_MB_BUDGET
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join } from "node:path";

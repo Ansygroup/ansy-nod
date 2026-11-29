@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Cold-start benchmark: time a command over N runs. Usage:
-//   bench-startup.mjs [--runs N] [--budget-ms M] -- cmd [args...]
+//   Usage: bench-startup.mjs [--runs N] [--budget-ms M] -- cmd [args...]
 // Exits 1 if the median exceeds the budget (default env NOD_START_BUDGET_MS).
 import { spawnSync } from "node:child_process";
 

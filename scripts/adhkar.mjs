@@ -3,10 +3,10 @@
 // Usage: adhkar.mjs [--morning|--evening] [--json]
 const args = process.argv.slice(2);
 let period = "morning", json = false;
-for (let i = 0; i < args.length; i++) {
-  if (args[i] === "--morning") period = "morning";
-  else if (args[i] === "--evening") period = "evening";
-  else if (args[i] === "--json") json = true;
+for (const arg of args) {
+  if (arg === "--morning") period = "morning";
+  else if (arg === "--evening") period = "evening";
+  else if (arg === "--json") json = true;
   else { console.error("usage: adhkar.mjs [--morning|--evening] [--json]"); process.exit(1); }
 }
 const ADHKAR = {

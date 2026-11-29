@@ -375,7 +375,7 @@ export function createDefaultAdapters(
     changed: refresh,
   });
   // The GPL local-speech provider was removed in this fork; local voice is
-  // served by whisper.cpp (transcription) and piper (synthesis) when configured.
+  // Served by whisper.cpp (transcription) and piper (synthesis) when configured.
   let piperVoices: Record<string, { model: string; name: string; language: string }> | undefined;
   try {
     piperVoices = env.NOD_PIPER_VOICES_JSON
@@ -699,7 +699,7 @@ export function createDefaultAdapters(
           !['linked', 'bot', 'self-chat'].includes(mode ?? '')
         )
           return createChatSdkTransport(pool, configured);
-        // lazy-load-ok: baileys loads only when WhatsApp linked mode is configured
+        // Lazy-load-ok: baileys loads only when WhatsApp linked mode is configured
         const { createWhatsAppLinkedTransport } = await import(
           '../providers/chat-sdk/whatsapp.ts'
         );

@@ -84,7 +84,7 @@ export function Features() {
   return (
     <div style={{ padding: '32px 40px', overflowY: 'auto', height: '100%' }}>
       <h1 style={{ fontSize: 24, marginBottom: 4 }}>New in this fork</h1>
-      <p style={{ color: 'var(--color-text-secondary, #666)', marginTop: 0 }}>
+      <p style={{ color: 'var(--text-secondary)', marginTop: 0 }}>
         Features added on top of upstream n8n-io/nod. All free and local-friendly.
       </p>
       <div
@@ -99,10 +99,10 @@ export function Features() {
           <div
             key={feature.name}
             style={{
-              border: '1px solid var(--color-border, #e5e2e4)',
+              border: '1px solid var(--border)',
               borderRadius: 12,
               padding: 18,
-              background: 'var(--color-surface, #fff)',
+              background: 'var(--surface)',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
@@ -110,7 +110,7 @@ export function Features() {
               <strong>{feature.name}</strong>
             </div>
             {feature.arabic && (
-              <div dir="rtl" style={{ fontSize: 14, color: '#a3234c', marginBottom: 6 }}>
+              <div dir="rtl" style={{ fontSize: 14, color: 'var(--pink-70)', marginBottom: 6 }}>
                 {feature.arabic}
               </div>
             )}
@@ -118,7 +118,7 @@ export function Features() {
             <code
               style={{
                 fontSize: 12,
-                background: 'var(--color-background, #faf5f6)',
+                background: 'var(--surface-subtle)',
                 padding: '4px 8px',
                 borderRadius: 6,
                 display: 'block',

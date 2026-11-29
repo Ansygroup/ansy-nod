@@ -1,19 +1,38 @@
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentType, type ReactNode, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft } from './components/icons';
 import { Chat } from './pages/chat';
-import { Usage } from './pages/usage';
-import { Vault } from './pages/vault';
-import { Apps } from './pages/apps';
-import { Channels } from './pages/channels';
-import { Payment } from './pages/payment';
-import { Scheduled } from './pages/tasks';
-import { PreparedWork } from './pages/prepared';
 import { useAppState } from './hooks/use-app-state';
 import { useChatUnread } from './hooks/use-chat-unread';
 import { useBrowserNotifications } from './hooks/use-browser-notifications';
 import { prefetchPageData } from './hooks/use-page-data';
 import { Button, Notice } from './components/ui';
 import { ChatSkeleton } from './components/startup';
+
+function lazyPage(
+  factory: () => Promise<{ default: ComponentType<Record<string, unknown>> }>,
+) {
+  const Component = lazy(factory);
+  return function LazyPage(props: Record<string, unknown>) {
+    return (
+      <Suspense fallback={<ChatSkeleton />}>
+        <Component {...props} />
+      </Suspense>
+    );
+  };
+}
+
+type AnyComponent = ComponentType<Record<string, unknown>>;
+const Usage = lazyPage(() => import('./pages/usage').then((m) => ({ default: m.Usage as AnyComponent })));
+const Vault = lazyPage(() => import('./pages/vault').then((m) => ({ default: m.Vault as AnyComponent })));
+const Apps = lazyPage(() => import('./pages/apps').then((m) => ({ default: m.Apps as AnyComponent })));
+const Channels = lazyPage(() => import('./pages/channels').then((m) => ({ default: m.Channels as AnyComponent })));
+const Payment = lazyPage(() => import('./pages/payment').then((m) => ({ default: m.Payment as AnyComponent })));
+const Scheduled = lazyPage(() => import('./pages/tasks').then((m) => ({ default: m.Scheduled as AnyComponent })));
+const PreparedWork = lazyPage(() => import('./pages/prepared').then((m) => ({ default: m.PreparedWork as AnyComponent })));
+const BrowserWindow = lazyPage(() => import('./pages/browser').then((m) => ({ default: m.BrowserWindow as AnyComponent })));
+const Privacy = lazyPage(() => import('./pages/privacy').then((m) => ({ default: m.Privacy as AnyComponent })));
+const Features = lazyPage(() => import('./pages/features').then((m) => ({ default: m.Features as AnyComponent })));
+const Onboarding = lazyPage(() => import('./pages/onboarding').then((m) => ({ default: m.Onboarding as AnyComponent })));
 import { SetupProgress } from './components/setup-progress';
 import { ServerAccess } from './components/server-access';
 import { Sidebar } from './components/sidebar';
@@ -25,13 +44,9 @@ import { FeedbackDialog } from './components/feedback';
 import { createFeedbackCapture } from './lib/feedback-capture';
 import { navigate, replaceNavigation, sidebarItems, subscribeNavigation } from './lib/navigation';
 import { appPagePath, preparedWorkId } from '../shared/app-links';
-import { BrowserWindow } from './pages/browser';
 import { readUiPreference, writeUiPreference } from './lib/ui-preferences';
 import type { AccountPreferences, AccountUpdate, SessionResponse } from '../shared/account';
 import type { useSession } from './hooks/use-session';
-import { Privacy } from './pages/privacy';
-import { Features } from './pages/features';
-import { Onboarding } from './pages/onboarding';
 import { SurveyCard } from './components/survey-card';
 import { AccountSettings, isSettingsPage, settingsSections } from './components/account-settings';
 import { capturePageview } from './lib/analytics';
