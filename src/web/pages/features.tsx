@@ -291,6 +291,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'سجل التغييرات',
   },
   {
+    name: 'Web design studio',
+    command: 'skills read studio-orchestrator',
+    description: 'Thirteen-skill web design and engineering studio with an orchestrator flow and acceptance criteria, from the owner-provided skill pack.',
+    arabic: 'استوديو تصميم الويب',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
