@@ -66,7 +66,7 @@ import type { MemoryCurator } from '../ports/memory-curator.ts';
 import type { DecisionModel, ModelReview } from '../ports/decisions.ts';
 import { createDecisionModel, createOpenRouterDecisionCatalog } from '../providers/decisions.ts';
 import type { SpeechProvider, LocalSpeechControls } from '../ports/speech.ts';
-import { SpeechProviderError } from '../ports/speech.ts';
+import { createLocalVoiceProvider } from '../providers/local-voice/index.ts';
 import type { MessagingTransport } from '../ports/messaging.ts';
 import type { ChannelSetupVerifier } from '../ports/channel-settings.ts';
 import type { LinkPreviewProvider } from '../ports/link-preview.ts';
@@ -374,24 +374,24 @@ export function createDefaultAdapters(
     bootstrap,
     changed: refresh,
   });
-  // The GPL local-speech provider was removed in this fork; local voices are
-  // unavailable, so the provider below is a disabled placeholder.
-  const localSpeech: SpeechProvider & LocalSpeechControls = {
-    id: 'local',
-    configured: false,
-    transcriptionConfigured: false,
-    voices: [],
-    defaultVoice: undefined,
-    synthesize: () =>
-      Promise.reject(new SpeechProviderError('Local speech is not available in this build.')),
-    transcribe: () =>
-      Promise.reject(new SpeechProviderError('Local transcription is not available in this build.')),
-    prepare: () => Promise.resolve(),
-    prepareTranscription: () => Promise.resolve(),
-    status: () => ({ state: 'not_downloaded' }),
-    transcriptionStatus: () => ({ state: 'not_downloaded' }),
-    close: () => Promise.resolve(),
-  };
+  // The GPL local-speech provider was removed in this fork; local voice is
+  // served by whisper.cpp (transcription) and piper (synthesis) when configured.
+  let piperVoices: Record<string, { model: string; name: string; language: string }> | undefined;
+  try {
+    piperVoices = env.NOD_PIPER_VOICES_JSON
+      ? (JSON.parse(env.NOD_PIPER_VOICES_JSON) as typeof piperVoices)
+      : undefined;
+  } catch {
+    piperVoices = undefined;
+  }
+  const localSpeech: SpeechProvider & LocalSpeechControls = createLocalVoiceProvider({
+    whisperBin: env.NOD_WHISPER_CPP_BIN,
+    whisperModel: env.NOD_WHISPER_MODEL,
+    piperBin: env.NOD_PIPER_BIN,
+    piperVoice: env.NOD_PIPER_VOICE,
+    piperVoices,
+    whisperLanguage: env.NOD_WHISPER_LANGUAGE,
+  });
   const voicePreferences = createPreferencesStore(pool, ownerId);
   const openAISpeech = createOpenAISpeechProvider({
     connection: () => models.apiCredential('openai'),
