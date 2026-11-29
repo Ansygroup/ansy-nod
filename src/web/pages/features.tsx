@@ -183,6 +183,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'تذكيرات بالوقت',
   },
   {
+    name: 'Word of the day',
+    command: 'node scripts/word-of-day.mjs',
+    description: 'An English word a day with Arabic meaning and example, curated and offline.',
+    arabic: 'كلمة اليوم بالإنجليزية',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
