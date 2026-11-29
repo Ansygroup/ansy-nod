@@ -201,6 +201,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'متابعة الأسعار',
   },
   {
+    name: 'SEO check',
+    command: 'node scripts/seo-check.mjs https://example.com/post',
+    description: 'Check a page’s title, description, canonical, Open Graph and Twitter tags; idea from MIT metascraper.',
+    arabic: 'فحص سيو ووسوم المشاركة',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
