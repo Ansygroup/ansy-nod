@@ -8,4 +8,5 @@ out=$(node "$D/scripts/skill-learn.mjs" --file "$F" best --task "كتابة عن
 echo "$out" | grep -q "أفضل محاولة (5/5" || { echo FAIL best: "$out"; exit 1; }
 node "$D/scripts/skill-learn.mjs" --file "$F" list --json | grep -q '"score": 4' || { echo FAIL list; exit 1; }
 node "$D/scripts/skill-learn.mjs" --file "$F" save --task x --prompt y --score 9 2>&1 | grep -q "usage" || { echo FAIL validate; exit 1; }
+node "$D/scripts/skill-learn.mjs" --file "$F" best --task "مهمة-أخرى" | grep -q "مفيش محاولات" || { echo FAIL nomatch; exit 1; }
 echo "skill-learn tests: OK"
