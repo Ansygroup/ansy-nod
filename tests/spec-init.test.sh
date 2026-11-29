@@ -6,4 +6,5 @@ echo "$out" | grep -q "اتعملت المواصفة" || { echo FAIL new: "$out"
 node "$D/scripts/spec-init.mjs" check --dir "$T/ميزة-تجريبية" | grep -q "عدّت كل الفحوص" || { echo FAIL check; exit 1; }
 mkdir "$T/ناقصة"
 node "$D/scripts/spec-init.mjs" check --dir "$T/ناقصة" | grep -q "ينقصها" || { echo FAIL missing; exit 1; }
+node "$D/scripts/spec-init.mjs" check --dir "$T/مش-موجود" 2>&1 | grep -q "usage" || { echo FAIL nodir; exit 1; }
 echo "spec-init tests: OK"

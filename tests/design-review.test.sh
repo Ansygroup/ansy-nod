@@ -17,4 +17,5 @@ cat > "$T/index.html" <<'HTML'
 HTML
 node "$D/scripts/design-review.mjs" check --dir "$T" | grep -q "ملاحظات المراجعة" || { echo FAIL bad; exit 1; }
 node "$D/scripts/design-review.mjs" check --dir "$T" --json | grep -q '"single-h1"' || { echo FAIL json; exit 1; }
+node "$D/scripts/design-review.mjs" check --dir "$T" --json | grep -q '"ok": false' || { echo FAIL jsonok; exit 1; }
 echo "design-review tests: OK"

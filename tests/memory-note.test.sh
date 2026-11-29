@@ -8,4 +8,6 @@ out=$(node "$D/scripts/memory-note.mjs" --file "$F" search "قهوة")
 echo "$out" | grep -q "يفضل القهوة سادة" || { echo FAIL search: "$out"; exit 1; }
 node "$D/scripts/memory-note.mjs" --file "$F" list --json | grep -q '"id": 2' || { echo FAIL list; exit 1; }
 node "$D/scripts/memory-note.mjs" --file "$F" forget 1 | grep -q "اتنسيت" || { echo FAIL forget; exit 1; }
+node "$D/scripts/memory-note.mjs" --file "$F" search "غيرموجود" | grep -q "مفيش ملاحظات مطابقة" || { echo FAIL nomatch; exit 1; }
+node "$D/scripts/memory-note.mjs" --file "$F" forget 99 2>&1 | grep -q "مفيش ملاحظة" || { echo FAIL badforget; exit 1; }
 echo "memory-note tests: OK"
