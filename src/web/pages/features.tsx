@@ -207,6 +207,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'فحص سيو ووسوم المشاركة',
   },
   {
+    name: 'Agent crew',
+    command: 'node scripts/crew-run.mjs plan "موضوع بحث"',
+    description: 'Run a small agent crew (researcher, writer, reviewer) with chained steps; idea from MIT crewAI.',
+    arabic: 'طاقم وكلاء للمهام',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
