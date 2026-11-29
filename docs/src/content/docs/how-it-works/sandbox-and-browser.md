@@ -50,6 +50,7 @@ The tools use the thread's Linux workspace path on every host, including Windows
 - Commands run as the unprivileged `node` user, without sudo.
 - Bash gets no host environment. It sets the owner's `TZ` when known.
 - No workspace file is loaded as instructions.
+- `nod-ready` reports which tools and Python packages are installed, free disk space in the workspace and `/home/node`, the container's limits and whether the npm and PyPI registries are reachable, with next steps for anything missing. It changes nothing; `--offline` skips the internet check and `--json` prints JSON.
 
 Both the workspace and browser containers drop all capabilities, set `no-new-privileges` and have these limits:
 
