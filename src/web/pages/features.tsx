@@ -243,6 +243,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'ذاكرة الوكيل',
   },
   {
+    name: 'RAG chunker',
+    command: 'node scripts/chunk-text.mjs --file doc.md',
+    description: 'Split long documents into overlapping chunks for retrieval; idea from MIT LangChain.',
+    arabic: 'تقطيع النصوص للبحث',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
