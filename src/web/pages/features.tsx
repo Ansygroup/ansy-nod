@@ -297,6 +297,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'استوديو تصميم الويب',
   },
   {
+    name: 'Meeting notes',
+    command: 'node scripts/meeting-notes.mjs --file notes.txt',
+    description: 'Turn a meeting transcript into an Arabic summary with decisions and action items; idea from MIT omi.',
+    arabic: 'ملخص الاجتماعات',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
