@@ -61,6 +61,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'مؤقت تركيز بومودورو',
   },
   {
+    name: 'Adhkar',
+    command: 'node scripts/adhkar.mjs --morning',
+    description: 'Morning and evening remembrances (Hisn al-Muslim), built-in and offline.',
+    arabic: 'أذكار الصباح والمساء',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
