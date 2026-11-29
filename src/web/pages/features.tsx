@@ -73,6 +73,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'متتبع العادات اليومية',
   },
   {
+    name: 'Expense tracker',
+    command: 'node scripts/expenses.mjs add 250 أكل',
+    description: 'Log spending with categories and totals (EGP default), stored locally as JSONL.',
+    arabic: 'متتبع المصروفات',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
