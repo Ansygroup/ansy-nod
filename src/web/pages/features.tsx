@@ -267,6 +267,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'مراجعة التصميم بالوكيل',
   },
   {
+    name: 'Lead score',
+    command: 'node scripts/lead-score.mjs score --seo 1 --conversion 0.8',
+    description: 'Score prospect businesses 0-100 with classification; from the NEXORA scoring model.',
+    arabic: 'تقييم فرص العملاء',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
