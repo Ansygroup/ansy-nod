@@ -67,6 +67,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'أذكار الصباح والمساء',
   },
   {
+    name: 'Habit tracker',
+    command: 'node scripts/habits.mjs add "reading"',
+    description: 'Daily habit check-ins with streaks, stored locally as JSON. Fully offline.',
+    arabic: 'متتبع العادات اليومية',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
@@ -110,7 +116,7 @@ export function Features() {
               <strong>{feature.name}</strong>
             </div>
             {feature.arabic && (
-              <div dir="rtl" style={{ fontSize: 14, color: 'var(--pink-70)', marginBottom: 6 }}>
+              <div dir="rtl" style={{ fontSize: 14, color: 'var(--accent)', marginBottom: 6 }}>
                 {feature.arabic}
               </div>
             )}
