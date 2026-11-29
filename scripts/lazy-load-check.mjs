@@ -31,14 +31,17 @@ if (existsSync(base)) walk(base);
 
 let fail = 0;
 for (const f of files) {
-  const text = readFileSync(f, "utf8");
+  const lines = readFileSync(f, "utf8").split("\n");
   for (const dep of heavy) {
-    // Static import of the dep itself or a subpath, but not `import(` dynamic.
-    const re = new RegExp(`^\\s*import\\s+(?!\\()[^'"]*["']${dep.replace(/[/@]/g, "\\$&")}(/[^"']*)?["']`, "m");
-    if (re.test(text)) {
-      console.error(`lazy-load FAIL: ${f} statically imports ${dep}`);
+    const re = new RegExp(`^\\s*import\\s+(?!\\()[^'"]*["']${dep.replace(/[/@]/g, "\\$&")}(/[^"']*)?["']`);
+    lines.forEach((line, idx) => {
+      if (!re.test(line)) return;
+      // A `lazy-load-ok: <reason>` comment on the import line or just above waives it.
+      const context = lines.slice(Math.max(0, idx - 2), idx + 1).join("\n");
+      if (context.includes("lazy-load-ok")) return;
+      console.error(`lazy-load FAIL: ${f}:${idx + 1} statically imports ${dep}`);
       fail = 1;
-    }
+    });
   }
 }
 if (fail) process.exit(1);

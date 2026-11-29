@@ -13,4 +13,7 @@ node "$D/scripts/lazy-load-check.mjs" --root "$T" | grep -q "lazy-load OK" || { 
 # Static import of a non-heavy dep passes
 echo 'import tiny from "tiny";' > "$T/src/other.ts"
 node "$D/scripts/lazy-load-check.mjs" --root "$T" | grep -q "lazy-load OK" || { echo FAIL; exit 1; }
+# A lazy-load-ok waiver comment passes even with a static heavy import
+echo 'import sharp from "sharp"; // lazy-load-ok: needed at startup' > "$T/src/waived.ts"
+node "$D/scripts/lazy-load-check.mjs" --root "$T" | grep -q "lazy-load OK" || { echo FAIL; exit 1; }
 echo "lazy-load tests: OK"
