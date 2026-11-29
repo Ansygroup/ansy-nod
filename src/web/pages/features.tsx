@@ -171,6 +171,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'أهم أخبار التقنية',
   },
   {
+    name: 'Summarize URL',
+    command: 'node scripts/summarize-url.mjs "https://..."',
+    description: 'Extractive TLDR of any article link: title plus key sentences, no key needed.',
+    arabic: 'تلخيص الروابط والمقالات',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
