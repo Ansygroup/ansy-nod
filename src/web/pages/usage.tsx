@@ -39,7 +39,7 @@ import { Button, Input, Loading, Notice } from '../components/ui';
 import { VaultUse } from '../components/vault-activity';
 import { money } from '../lib/money';
 import { WorkspaceCommandDialog, WorkspaceCommandLine } from '../components/workspace-command';
-import { tx, t, tf } from '../lib/i18n';
+import { tx, t, tf, tlist } from '../lib/i18n';
 
 const day = 86_400_000;
 const sources: Record<TrustSource, { icon: typeof Zap; label: string }> = {
@@ -192,12 +192,22 @@ function Month({ view }: { view: TrustView }) {
       : undefined;
   const notes = [
     month.planUsd > 0 &&
-      `Your ChatGPT plan covered about ${money(month.planUsd)}${month.spentUsd > 0 ? ' more' : ''} at API prices.`,
+      (month.spentUsd > 0
+        ? tf('Your ChatGPT plan covered about {0} more at API prices.', money(month.planUsd))
+        : tf('Your ChatGPT plan covered about {0} at API prices.', money(month.planUsd))),
     month.unpriced && t('Some usage has no price in Nod, such as a local or free model.'),
     month.backgroundUsd > 0 &&
-      `${money(month.backgroundUsd)} was background work: source checks, schedules and tasks Nod started.`,
+      tf(
+        '{0} was background work: source checks, schedules and tasks Nod started.',
+        money(month.backgroundUsd),
+      ),
     month.outside.length > 0 &&
-      `Of that, ${month.outside.map((item) => `${outsideNames[item.kind]} ${money(item.costUsd)}`).join(', ')} ran outside a check or task.`,
+      tf(
+        'Of that, {0} ran outside a check or task.',
+        tlist(
+          month.outside.map((item) => tf('{0} {1}', outsideNames[item.kind], money(item.costUsd))),
+        ),
+      ),
   ].filter((note): note is string => Boolean(note));
   const chart = month.spentUsd > 0 || !notes.length;
   const Note = chart ? 'small' : 'span';

@@ -552,7 +552,7 @@ export function Apps({
               description={service.description}
               badge={
                 service.status === 'not_configured' && (
-                  <Tooltip content="Sign-in unavailable">
+                  <Tooltip content={t('Sign-in unavailable')}>
                     <span className="app-card-attention">
                       <AlertCircle size={14} aria-label={t('Sign-in unavailable')} />
                     </span>

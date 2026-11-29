@@ -49,9 +49,9 @@ export function AppConnectionDialog({
     outcome === 'unavailable'
       ? t('Use a new sign-in link')
       : outcome === 'cancelled'
-        ? 'Sign-in cancelled'
+        ? t('Sign-in cancelled')
         : outcome === 'failed'
-          ? 'Sign-in didn’t finish'
+          ? t('Sign-in didn’t finish')
           : tf('Connect {0}', signIn?.name);
   const description =
     error ||

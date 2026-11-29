@@ -39,7 +39,7 @@ import { ScheduleRow } from './schedule';
 import { ScheduleIdeas } from '../components/schedule-ideas';
 import { LiveLine } from '../components/live-line';
 import { WorkModel } from '../components/model-choices';
-import { t, tx, tf } from '../lib/i18n';
+import { t, tx, tf, tcf } from '../lib/i18n';
 
 const icons = {
   queued: Clock,
@@ -267,7 +267,9 @@ export function TaskCard({ task, live }: { task: Task; live?: Activity }) {
               <Clock size={16} aria-hidden="true" />
               <span>
                 {task.closedAt
-                  ? `${task.status === 'cancelled' ? t('Stopped') : t('Finished')} ${formatDateTime(task.closedAt, format)}`
+                  ? task.status === 'cancelled'
+                    ? tcf('task time', 'Stopped {0}', formatDateTime(task.closedAt, format))
+                    : tcf('task time', 'Finished {0}', formatDateTime(task.closedAt, format))
                   : tf('Started {0}', formatDateTime(task.createdAt, format))}
               </span>
             </p>

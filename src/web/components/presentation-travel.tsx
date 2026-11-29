@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Presentation } from '../../shared/presentation';
 import { AlertCircle, ArrowRight, Check, ChevronDown, ExternalLink, Plane } from './icons';
 import { Tooltip } from './tooltip';
-import { tx, t, tf } from '../lib/i18n';
+import { tx, t, tf, tsep, tlist } from '../lib/i18n';
 
 type FlightsVisual = Extract<Presentation, { type: 'flights' }>;
 type SeatsVisual = Extract<Presentation, { type: 'seats' }>;
@@ -28,12 +28,22 @@ function FlightAirport({
   );
 }
 
+function seatStatusLabel(status: string) {
+  return status === 'available'
+    ? t('Available')
+    : status === 'unavailable'
+      ? t('Unavailable')
+      : status === 'unknown'
+        ? t('Availability unknown')
+        : status;
+}
+
 function JourneyStops({ journey }: { journey: Journey }) {
   const stops = journey.segments.flatMap((segment, index) => [
     ...(segment.technicalStops ?? []).map((stop) => ({
       airport: stop.airport,
       duration: stop.duration,
-      type: 'Technical stop',
+      type: t('Technical stop'),
     })),
     ...(segment.connectionAfter
       ? [
@@ -86,9 +96,13 @@ export function Flights({ visual, action }: { visual: FlightsVisual; action?: Re
                 return connection
                   ? [
                       connection.airportChange === 'yes'
-                        ? `Airport change: ${segment.arrival.airport} → ${journey.segments[index + 1]!.departure.airport}`
+                        ? tf(
+                            'Airport change: {0} → {1}',
+                            segment.arrival.airport,
+                            journey.segments[index + 1]!.departure.airport,
+                          )
                         : undefined,
-                      connection.selfTransfer === 'yes' ? 'Self-transfer' : undefined,
+                      connection.selfTransfer === 'yes' ? t('Self-transfer') : undefined,
                     ].filter((value): value is string => Boolean(value))
                   : [];
               }),
@@ -564,15 +578,16 @@ export function Seats({ visual }: { visual: SeatsVisual }) {
                                   <button
                                     type="button"
                                     className={`seat is-${item.status}${suggested ? ' is-recommended' : ''}${item.note ? ' has-note' : ''}`}
-                                    aria-label={tf(
-                                      'Seat {0}, {1}, {2}{3}{4}{5}',
-                                      item.label,
-                                      item.status,
+                                    aria-label={[
+                                      tf('Seat {0}', item.label),
+                                      seatStatusLabel(item.status),
                                       section.name,
-                                      section.deck ? `, ${section.deck}` : '',
-                                      suggested ? ', recommended' : '',
-                                      item.note ? `, ${item.note}` : '',
-                                    )}
+                                      section.deck,
+                                      suggested ? t('recommended') : '',
+                                      item.note,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(tsep())}
                                     aria-pressed={active}
                                     aria-describedby={active ? detailId : undefined}
                                     onClick={() =>

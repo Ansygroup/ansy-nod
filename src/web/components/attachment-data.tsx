@@ -261,7 +261,9 @@ function SheetView({ sheets, onDetail }: { sheets: Sheet[]; onDetail(detail: str
             </tbody>
           </table>
           {total > rows.length && (
-            <p className="artifact-sheet-limit">{tx('Showing the first {0} rows.', rows.length)}</p>
+            <p className="artifact-sheet-limit">
+              {tn(rows.length, 'Showing the first row.', 'Showing the first {0} rows.')}
+            </p>
           )}
         </div>
       ) : (

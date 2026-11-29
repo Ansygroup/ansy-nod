@@ -4,7 +4,7 @@ import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import { Tabs } from './tabs';
 import { Button, Loading, SearchField } from './ui';
 import { Check, Copy, Maximize2, Minimize2, RefreshCw, X } from './icons';
-import { tx, t, tf } from '../lib/i18n';
+import { tx, t, tf, tn } from '../lib/i18n';
 
 type Block = {
   type: string;
@@ -93,6 +93,7 @@ const time = (value: string) => new Date(value).getTime();
 const seconds = (ms: number) => `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`;
 const tokens = (value: number) =>
   value >= 1000 ? `${(value / 1000).toFixed(value >= 100_000 ? 0 : 1)}k` : String(value);
+const tokenCount = (value: number) => tn(value, '{0} token', '{0} tokens', tokens(value));
 const json = (value: unknown) => JSON.stringify(value, null, 2);
 
 function blocks(content: TraceMessage['content']): Block[] {
@@ -167,8 +168,8 @@ function JsonValue({ value }: { value: unknown }): ReactNode {
               <span className="trace-json-key">{key}</span>
               <span className="trace-json-count">
                 {Array.isArray(item)
-                  ? tf('{0} items', item.length)
-                  : tf('{0} keys', Object.keys(item).length)}
+                  ? tn(item.length, '{0} item', '{0} items')
+                  : tn(Object.keys(item).length, '{0} key', '{0} keys')}
               </span>
             </summary>
             <JsonValue value={item} />
@@ -260,9 +261,7 @@ function MessageView({
       <summary>
         <span className="trace-label">{index + 1}</span>
         <span className="trace-message-role">{role}</span>
-        <span className="trace-label">
-          {tx('{0} tokens', tokens(Math.round(messageSize(message) / 4)))}
-        </span>
+        <span className="trace-label">{tokenCount(Math.round(messageSize(message) / 4))}</span>
       </summary>
       {blocks(message.content).map((block, position) => (
         <BlockView key={position} block={block} />
@@ -355,11 +354,8 @@ function ToolList({ tools }: { tools: TraceTool[] }) {
     <>
       <div className="trace-toolbar">
         <span>
-          {tx(
-            '{0} tools · {1} tokens',
-            tools.length,
-            tokens(Math.round(JSON.stringify(tools).length / 4)),
-          )}
+          {tn(tools.length, '{0} tool', '{0} tools')} ·{' '}
+          {tokenCount(Math.round(JSON.stringify(tools).length / 4))}
         </span>
         <SearchField
           aria-label={t('Filter tools')}
@@ -373,7 +369,7 @@ function ToolList({ tools }: { tools: TraceTool[] }) {
         <details key={tool.name} className="trace-tool" open>
           <summary>
             <code>{tool.name}</code>
-            <span>{tx('{0} tokens', tokens(Math.round(JSON.stringify(tool).length / 4)))}</span>
+            <span>{tokenCount(Math.round(JSON.stringify(tool).length / 4))}</span>
           </summary>
           <pre>{tool.description}</pre>
           <span className="trace-label">{t('input schema')}</span>
@@ -542,10 +538,15 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
         <div className="trace-toolbar">
           <span>
             {tx(
-              'Call {0} · {1} · {2} characters',
+              'Call {0} · {1} · {2}',
               shown.calls.indexOf(selected) + 1,
               callLabel(selected),
-              selected.systemPrompt.length.toLocaleString(),
+              tn(
+                selected.systemPrompt.length,
+                '{0} character',
+                '{0} characters',
+                selected.systemPrompt.length.toLocaleString('en-US'),
+              ),
             )}
           </span>
           <Copyable text={selected.systemPrompt} label={t('Copy system prompt')} />
@@ -560,12 +561,12 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
         <div className="trace-toolbar">
           <span>
             {tx(
-              'Call {0} · {1} · {2} · {3} · {4} messages sent',
+              'Call {0} · {1} · {2} · {3} · {4}',
               shown.calls.indexOf(selected) + 1,
               callLabel(selected),
               selected.provider,
               selected.model,
-              selected.messages.length,
+              tn(selected.messages.length, '{0} message sent', '{0} messages sent'),
             )}
           </span>
           <Button variant="ghost" size="sm" onClick={() => setMessagesOpen(!messagesOpen)}>

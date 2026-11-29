@@ -394,7 +394,7 @@ export function VoicePicker({
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={downloading ? progress : undefined}
-                  aria-valuetext={initializing ? 'Downloaded. Preparing voices.' : undefined}
+                  aria-valuetext={initializing ? t('Downloaded. Preparing voices.') : undefined}
                 >
                   <span style={{ width: `${progress}%` }} />
                 </div>

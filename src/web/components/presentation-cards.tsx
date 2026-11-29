@@ -1023,7 +1023,7 @@ export function Compare({ visual }: { visual: Visual<'compare'> }) {
 }
 
 const draftStatus = {
-  draft: 'Draft · not sent',
+  draft: t('Draft · not sent'),
   sent: t('Sent'),
   scheduled: t('Scheduled'),
 } as const;

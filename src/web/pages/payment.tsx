@@ -6,7 +6,7 @@ import { returnToChat } from '../lib/navigation';
 import { subscribeAppEvents } from '../lib/app-events';
 import { Button, Field, Input, Loading, Notice } from '../components/ui';
 import { BrandMark } from '../components/brand';
-import { tx, t } from '../lib/i18n';
+import { tx, t, tlist } from '../lib/i18n';
 
 type PrivateFormProps = {
   id: string;
@@ -206,9 +206,7 @@ function PaymentForm({ id, embedded, onClose }: PrivateFormProps) {
             <p>
               {tx('{0} at {1} with {2}', request.amount, originLabel(request.origin), request.card)}
             </p>
-            <p>
-              {tx('Card details go to {0}.', request.destinations.map(originLabel).join(' and '))}
-            </p>
+            <p>{tx('Card details go to {0}.', tlist(request.destinations.map(originLabel)))}</p>
             <Field label={t('Security code')}>
               <Input
                 name="code"

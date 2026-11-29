@@ -183,14 +183,14 @@ export function ScheduleRow({
     ranOnce
       ? statusLabels[schedule.lastRun!.status]
       : !schedule.enabled
-        ? 'Paused'
+        ? t('Paused')
         : schedule.kind === 'once'
-          ? 'One time'
+          ? t('One time')
           : null,
     schedule.kind === 'once'
       ? schedule.runAt
         ? date(schedule.runAt)
-        : 'Time unavailable'
+        : t('Time unavailable')
       : scheduleLabel(schedule.cron ?? '', dateFormat),
     schedule.kind === 'recurring' && schedule.enabled && schedule.nextRun
       ? `next ${date(schedule.nextRun)}`
@@ -398,7 +398,9 @@ function ScheduleRunDetail({ run, id }: { run: ScheduleRun; id: string }) {
   const text = run.messageText ?? run.messagePreview ?? '';
   const facts = [
     typeof run.costUsd === 'number'
-      ? `${money(run.costUsd)}${['queued', 'running', 'waiting'].includes(run.status) ? ' so far' : ' recorded cost'}`
+      ? ['queued', 'running', 'waiting'].includes(run.status)
+        ? tf('{0} so far', money(run.costUsd))
+        : tf('{0} recorded cost', money(run.costUsd))
       : null,
     run.timeZone !== dateFormat.timeZone ? run.timeZone : null,
   ].filter(Boolean);

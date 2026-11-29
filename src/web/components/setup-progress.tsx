@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NodGlyph } from './motion';
 import { desktopRuntimeAvailable } from '../lib/desktop';
-import { tx, t, tf } from '../lib/i18n';
+import { tx, t, tf, tn, tcf } from '../lib/i18n';
 
 function useUnchanged(value: number | undefined, milliseconds: number) {
   const [unchanged, setUnchanged] = useState<number>();
@@ -16,15 +16,19 @@ function useUnchanged(value: number | undefined, milliseconds: number) {
 
 function downloadLine(fraction: number, secondsLeft: number | undefined, waiting: boolean) {
   const percent = `${Math.floor(fraction * 100)}%`;
-  if (waiting) return `${percent} · Waiting for the network…`;
+  if (waiting) return tf('{0} · Waiting for the network…', percent);
   if (fraction >= 1 || secondsLeft === undefined || !Number.isFinite(secondsLeft)) return percent;
-  if (secondsLeft < 45) return `${percent} · Less than a minute left`;
+  if (secondsLeft < 45) return tf('{0} · Less than a minute left', percent);
   const minutes = Math.round(secondsLeft / 60);
   const hours = Math.floor(minutes / 60);
+  const hourText = tn(hours, '{0} hr', '{0} hr');
+  const minuteText = tn(minutes % 60, '{0} min', '{0} min');
   const left =
     hours > 0
-      ? tf('{0} hr{1}', hours, minutes % 60 ? ' ' + tf('{0} min', minutes % 60) : '')
-      : tf('{0} min', minutes);
+      ? minutes % 60
+        ? tcf('duration', '{0} {1}', hourText, minuteText)
+        : hourText
+      : tn(minutes, '{0} min', '{0} min');
   return tf('{0} · About {1} left', percent, left);
 }
 
@@ -104,7 +108,7 @@ export function SetupProgress({
         <p className="setup-progress-note">
           {tx(
             'Your workspace, browser and data stay on {0}. Your chosen AI providers process requests; browsing and connected apps contact external services.',
-            local ? 'this computer' : 'your server',
+            local ? t('this computer') : t('your server'),
           )}
         </p>
         {footer}

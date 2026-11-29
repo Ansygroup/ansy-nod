@@ -879,7 +879,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       ? microphoneLabel
       : canRecord && !hasRecording
         ? t('Press and hold to record\nRight-click for microphone settings')
-        : `${microphoneLabel}\nRight-click for microphone settings`);
+        : `${microphoneLabel}\n${t('Right-click for microphone settings')}`);
   const sendLabel = sendingAudio
     ? t('Sending audio')
     : hasRecording

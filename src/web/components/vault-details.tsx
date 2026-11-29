@@ -478,7 +478,9 @@ export function VaultDetails({
 
   const host = entry.kind === 'login' ? originLabel(entry.origin) : '';
   const name = details?.label ?? entry.label;
-  const removal = `Nod will remove “${name}”${host ? ` for ${host}` : ''} from your vault. You cannot undo this.`;
+  const removal = host
+    ? tf('Nod will remove “{0}” for {1} from your vault. You cannot undo this.', name, host)
+    : tf('Nod will remove “{0}” from your vault. You cannot undo this.', name);
   const copyButton = (label: string, onClick: () => void) => (
     <Button
       type="button"

@@ -4,7 +4,7 @@ import { parsePasswordCsv, type ImportedLogin } from '../../shared/password-impo
 import { api, errorMessage } from '../lib/api';
 import { formatNumber } from '../lib/date-format';
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Notice } from './ui';
-import { tx, t, tn } from '../lib/i18n';
+import { tx, t, tn, tf } from '../lib/i18n';
 
 function logins(count: number) {
   return tn(count, '1 login', '{0} logins', formatNumber(count));
@@ -88,13 +88,13 @@ export function VaultImportDialog({
               {tx(
                 '{0}. Now delete the exported file. It isn’t encrypted.',
                 [
-                  `Imported ${logins(result.imported)}`,
-                  result.existing ? `${formatNumber(result.existing)} already saved` : '',
+                  tf('Imported {0}', logins(result.imported)),
+                  result.existing ? tf('{0} already saved', formatNumber(result.existing)) : '',
                   result.skipped + unreadable
-                    ? `${formatNumber(result.skipped + unreadable)} skipped`
+                    ? tf('{0} skipped', formatNumber(result.skipped + unreadable))
                     : '',
                   result.authenticatorKeys
-                    ? `${formatNumber(result.authenticatorKeys)} with authenticator codes`
+                    ? tf('{0} with authenticator codes', formatNumber(result.authenticatorKeys))
                     : '',
                 ]
                   .filter(Boolean)
@@ -138,8 +138,8 @@ export function VaultImportDialog({
               {file && (
                 <p>
                   {[
-                    file.logins.length ? logins(file.logins.length) : 'No logins in this file',
-                    file.unreadable ? `${formatNumber(file.unreadable)} can’t be read` : '',
+                    file.logins.length ? logins(file.logins.length) : t('No logins in this file'),
+                    file.unreadable ? tf('{0} can’t be read', formatNumber(file.unreadable)) : '',
                     file.unusableKeys
                       ? tn(
                           file.unusableKeys,

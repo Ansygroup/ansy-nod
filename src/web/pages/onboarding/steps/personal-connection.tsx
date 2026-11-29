@@ -236,7 +236,7 @@ export function PersonalConnection({
                     <span data-analytics-private>{(account ?? reconnect)?.accountEmail}</span>
                   ),
                   !account && reconnect && connectionIssue(reconnect),
-                  !loading && !service && !unavailable && 'Unavailable right now',
+                  !loading && !service && !unavailable && t('Unavailable right now'),
                 ].filter(Boolean)}
                 error={provider === slug ? signInIssue(signIn) || error : ''}
                 actions={
@@ -265,7 +265,9 @@ export function PersonalConnection({
                     <Button
                       variant="secondary"
                       size="sm"
-                      aria-label={`${reconnect ? t('Reconnect') : t('Connect')} ${name}${reconnect ? '' : ' via Composio'}`}
+                      aria-label={
+                        reconnect ? tf('Reconnect {0}', name) : tf('Connect {0} via Composio', name)
+                      }
                       disabled={!canConnect(slug) || Boolean(pending)}
                       onClick={() => connect(slug)}
                     >

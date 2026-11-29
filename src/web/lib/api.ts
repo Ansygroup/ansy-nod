@@ -271,5 +271,5 @@ export function post<T>(path: string, body: unknown = {}) {
 }
 
 export function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : t('Something went wrong. Try again.');
+  return error instanceof Error ? t(error.message) : t('Something went wrong. Try again.');
 }

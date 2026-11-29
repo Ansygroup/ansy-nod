@@ -39,13 +39,17 @@ export function Sidebar({
       ? t('More than 99 unread messages')
       : unreadPending
         ? unreadCount
-          ? tf('{0} or more unread messages', unreadCount)
+          ? tn(unreadCount, '{0} or more unread message', '{0} or more unread messages')
           : t('Checking unread messages')
         : tn(unreadCount, '{0} unread message', '{0} unread messages');
   const chatLabel = [
     t('Chat'),
     unreadCount || unreadPending ? unreadLabel : null,
-    presence === 'waiting' ? 'waiting for you' : presence === 'working' ? 'Nod is working' : null,
+    presence === 'waiting'
+      ? t('waiting for you')
+      : presence === 'working'
+        ? t('Nod is working')
+        : null,
   ]
     .filter(Boolean)
     .join(', ');

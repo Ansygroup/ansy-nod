@@ -24,8 +24,8 @@ function skippedText(run: ScheduleRunPresentation) {
   const stopped = run.skipped.filter((skip) => skip.reason === 'stopped').length;
   const paused = run.skipped.length - stopped;
   return [
-    stopped ? `${runs(stopped)} skipped while Nod was off or this computer was asleep.` : '',
-    paused ? `${runs(paused)} skipped while the model was paused after failed requests.` : '',
+    stopped ? tf('{0} skipped while Nod was off or this computer was asleep.', runs(stopped)) : '',
+    paused ? tf('{0} skipped while the model was paused after failed requests.', runs(paused)) : '',
   ]
     .filter(Boolean)
     .join(' ');

@@ -6,7 +6,7 @@ import { apiBytes } from '../lib/api';
 import { ownedArtifactUrl } from '../lib/attachment-url';
 import type { ImagePreview } from './attachment-images';
 import { Button } from './ui';
-import { tx, t } from '../lib/i18n';
+import { tx, t, tn } from '../lib/i18n';
 
 export function SharedMessageCard({
   item,
@@ -119,7 +119,13 @@ export function SharedMessageCard({
         <p role="status">{failed ? t('Preview unavailable') : t('Loading…')}</p>
       )}
       {content && 'contacts' in content && content.contacts.length > 3 && (
-        <p>{tx('{0} more contacts in the file', content.contacts.length - 3)}</p>
+        <p>
+          {tn(
+            content.contacts.length - 3,
+            '{0} more contact in the file',
+            '{0} more contacts in the file',
+          )}
+        </p>
       )}
       <Button variant="ghost" size="sm" className="shared-message-download" asChild>
         <a href={item.url} download={item.name}>

@@ -318,7 +318,7 @@ function ChannelCard({
           error ||
             (connected && !needsDelivery && !needsPairing && lastMessageAt !== undefined
               ? lastMessageAt
-                ? `Last message from you: ${formatDateTime(lastMessageAt)}.`
+                ? tf('Last message from you: {0}.', formatDateTime(lastMessageAt))
                 : t('No message from you yet.')
               : ''),
         ]
