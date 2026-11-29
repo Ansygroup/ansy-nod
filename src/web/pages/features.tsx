@@ -177,6 +177,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'تلخيص الروابط والمقالات',
   },
   {
+    name: 'Reminders',
+    command: 'node scripts/remind.mjs add "call mom" --in 30m',
+    description: 'Time-based reminders with due/upcoming list, stored locally as JSON.',
+    arabic: 'تذكيرات بالوقت',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
