@@ -273,6 +273,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'تقييم فرص العملاء',
   },
   {
+    name: 'Self-improve',
+    command: 'node scripts/skill-learn.mjs save --task "مهمة" --prompt "..." --score 4',
+    description: 'Log and recall the best-scoring prompts per task; idea from MIT Hermes Agent.',
+    arabic: 'تحسين ذاتي للبرومبتات',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
