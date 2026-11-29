@@ -30,6 +30,7 @@ import { readUiPreference, writeUiPreference } from './lib/ui-preferences';
 import type { AccountPreferences, AccountUpdate, SessionResponse } from '../shared/account';
 import type { useSession } from './hooks/use-session';
 import { Privacy } from './pages/privacy';
+import { Features } from './pages/features';
 import { Onboarding } from './pages/onboarding';
 import { SurveyCard } from './components/survey-card';
 import { AccountSettings, isSettingsPage, settingsSections } from './components/account-settings';
@@ -282,6 +283,7 @@ function Workspace({
               <Apps key={session.user!.id} configuration={state?.configuration} onAsk={askInChat} />
             )}
             {path === '/channels' && <Channels />}
+            {path === '/features' && <Features />}
             {path === '/tasks' && (
               <Scheduled onAsk={askInChat} activity={connected ? state?.activity : undefined} />
             )}
