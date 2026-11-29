@@ -261,6 +261,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'بناء الميزات بالمواصفات',
   },
   {
+    name: 'Design review',
+    command: 'node scripts/design-review.mjs check --dir site/',
+    description: 'Agent-style design review (hierarchy, spacing, focus styles); idea from Apache-2.0 elephant-goldfish.',
+    arabic: 'مراجعة التصميم بالوكيل',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
