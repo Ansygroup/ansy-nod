@@ -231,6 +231,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'معيار التصميم المميز',
   },
   {
+    name: 'Icon library',
+    command: 'node scripts/icon-get.mjs get heart star --dir assets/icons',
+    description: 'Fetch lucide SVG icons (ISC license) for landing pages, with vendored-icon listing.',
+    arabic: 'مكتبة الأيقونات',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
