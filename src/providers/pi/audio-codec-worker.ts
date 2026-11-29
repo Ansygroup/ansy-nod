@@ -1,4 +1,4 @@
-import { decodeLocalAudio } from '../local-speech/audio.ts';
+import { decodeLocalAudio } from './audio-decode.ts';
 
 if (!process.send || !process.connected) process.exit(1);
 process.once('disconnect', () => process.exit(0));
