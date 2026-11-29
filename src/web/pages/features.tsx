@@ -219,6 +219,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'نقد ذاتي للمسودات',
   },
   {
+    name: 'Prompt playbook',
+    command: 'node scripts/prompt-check.mjs check --file prompt.md',
+    description: 'Prompt-engineering rules, template and checker; ideas from MIT dair-ai Prompt-Engineering-Guide.',
+    arabic: 'دليل هندسة البرومبت',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
