@@ -2,6 +2,7 @@ import type { AccountUpdate, SessionResponse } from '../../shared/account';
 import { api, ApiError, apiResponse, errorMessage, setRequestAccount } from './api';
 import { pageDataCache } from './page-data-cache';
 import { applyAccountTheme } from './theme';
+import { t } from './i18n';
 
 interface SessionSnapshot {
   session: SessionResponse | null;
@@ -142,7 +143,7 @@ function createSessionStore(
       });
       if (controller.signal.aborted || current !== version) return false;
       if (!validSession(session) || (snapshot.locked && !session.user)) {
-        invalidate('Your account could not be opened. Try again.', snapshot.locked);
+        invalidate(t('Your account could not be opened. Try again.'), snapshot.locked);
         return false;
       }
       if (

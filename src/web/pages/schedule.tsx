@@ -22,6 +22,7 @@ import { PauseSwitch, ScheduleEditor, useDirectChange } from '../components/plan
 import { Button, Loading, Notice } from '../components/ui';
 import { money } from '../lib/money';
 import { ScheduleCost, ScheduleModel } from '../components/model-choices';
+import { tx, tf, t } from '../lib/i18n';
 
 export function ScheduleRow({
   schedule,
@@ -73,8 +74,8 @@ export function ScheduleRow({
     : activeStatus
       ? statusLabels[activeStatus]
       : pendingRun.current
-        ? 'Try again'
-        : 'Run now';
+        ? t('Try again')
+        : t('Run now');
   async function runNow() {
     if (working.current || activeStatus) return;
     working.current = true;
@@ -109,7 +110,10 @@ export function ScheduleRow({
       if (!uncertain) pendingRun.current = null;
       setRunError(
         uncertain
-          ? `Could not confirm that the run started. ${errorMessage(cause)} Select Try again to check or start the same run.`
+          ? tf(
+              'Could not confirm that the run started. {0} Select Try again to check or start the same run.',
+              errorMessage(cause),
+            )
           : errorMessage(cause),
       );
     } finally {
@@ -151,7 +155,10 @@ export function ScheduleRow({
       if (accountVersion === requestAccountVersion())
         setRunError(
           uncertainScheduleMutation(cause)
-            ? `Could not confirm that this run stopped. ${errorMessage(cause)} Check its status before trying again.`
+            ? tf(
+                'Could not confirm that this run stopped. {0} Check its status before trying again.',
+                errorMessage(cause),
+              )
             : errorMessage(cause),
         );
     } finally {
@@ -230,11 +237,11 @@ export function ScheduleRow({
                 type="button"
                 className="task-status"
                 data-status="needs_you"
-                aria-label={`Open the question for ${schedule.title}`}
+                aria-label={tf('Open the question for {0}', schedule.title)}
                 onClick={focusQuestion}
               >
                 <MessageCircle size={12} aria-hidden="true" />
-                Needs your input
+                {t('Needs your input')}
               </button>
             ) : (
               activeStatus && (
@@ -259,7 +266,7 @@ export function ScheduleRow({
             change.busy ||
             change.uncertain
           }
-          aria-label={`${runLabel} for ${schedule.title}`}
+          aria-label={tf('{0} for {1}', runLabel, schedule.title)}
           title={runLabel}
           aria-busy={starting}
           aria-live="polite"
@@ -297,8 +304,11 @@ export function ScheduleRow({
             <ScheduleCost schedule={schedule} />
             {schedule.baselineObservation?.status === 'verified' && (
               <p className="saved-plan-note">
-                Baseline: {schedule.baselineObservation.value} ·{' '}
-                {date(schedule.baselineObservation.checkedAt)}
+                {tx(
+                  'Baseline: {0} · {1}',
+                  schedule.baselineObservation.value,
+                  date(schedule.baselineObservation.checkedAt),
+                )}
               </p>
             )}
             <div className="schedule-row-actions">
@@ -307,7 +317,7 @@ export function ScheduleRow({
                   variant="outline"
                   size="sm"
                   disabled={stopping || starting}
-                  aria-label={`Stop this run for ${schedule.title}`}
+                  aria-label={tf('Stop this run for {0}', schedule.title)}
                   aria-busy={stopping}
                   onClick={() => void stopRun()}
                 >
@@ -316,14 +326,14 @@ export function ScheduleRow({
                   ) : (
                     <Square size={16} aria-hidden="true" />
                   )}
-                  {stopping ? 'Stopping…' : 'Stop this run'}
+                  {stopping ? t('Stopping…') : t('Stop this run')}
                 </Button>
               )}
               <ScheduleEditor schedule={schedule} change={change} />
               <Button
                 variant="ghost"
                 size="sm"
-                aria-label={`Ask Nod about ${schedule.title}`}
+                aria-label={tf('Ask Nod about {0}', schedule.title)}
                 onClick={() =>
                   onAsk(
                     `Help me adjust the schedule ${JSON.stringify(schedule.title)}, ${schedule.kind === 'once' && schedule.runAt ? date(schedule.runAt) : scheduleLabel(schedule.cron ?? '', dateFormat)} (${schedule.timeZone}). Ask me what I want to change.`,
@@ -331,7 +341,7 @@ export function ScheduleRow({
                 }
               >
                 <Sparkles size={16} aria-hidden="true" />
-                Ask Nod
+                {t('Ask Nod')}
               </Button>
               <DeletePlan id={schedule.id} title={schedule.title} />
             </div>
@@ -409,12 +419,12 @@ function ScheduleRunDetail({ run, id }: { run: ScheduleRun; id: string }) {
       {run.error && <p className="schedule-run-error">{run.error}</p>}
       {run.observation && (
         <p className="saved-plan-note">
-          {run.observation.status === 'verified' ? run.observation.value : 'Source unavailable'} ·{' '}
-          Checked{' '}
+          {run.observation.status === 'verified' ? run.observation.value : t('Source unavailable')}{' '}
+          · {t('Checked')}{' '}
           <time dateTime={run.observation.checkedAt}>{date(run.observation.checkedAt)}</time> ·{' '}
           {run.observation.summary}{' '}
           <a href={run.observation.sourceUrl} target="_blank" rel="noopener noreferrer">
-            Source
+            {t('Source')}
           </a>
         </p>
       )}
@@ -436,7 +446,7 @@ function ScheduleRunDetail({ run, id }: { run: ScheduleRun; id: string }) {
             )
           }
         >
-          Show files in chat
+          {t('Show files in chat')}
         </Button>
       )}
     </section>
@@ -455,23 +465,25 @@ function ScheduleRuns({ schedule, resultTurnId }: { schedule: Schedule; resultTu
     history.runs.find((run) => run.turnId === resultTurnId) ??
     history.runs[0];
   return (
-    <section className="schedule-runs" aria-label={`Runs for ${schedule.title}`}>
-      <h3>Runs</h3>
+    <section className="schedule-runs" aria-label={tf('Runs for {0}', schedule.title)}>
+      <h3>{t('Runs')}</h3>
       {history.error && (
         <Notice>
-          Could not load runs.{' '}
+          {t('Could not load runs.')}{' '}
           <Button
             variant="ghost"
             size="sm"
             disabled={history.refreshing}
             onClick={() => void history.refresh()}
           >
-            {history.refreshing ? 'Retrying…' : 'Try again'}
+            {history.refreshing ? t('Retrying…') : t('Try again')}
           </Button>
         </Notice>
       )}
-      {!history.data && history.loading && <Loading label="Loading runs…" />}
-      {history.data && !history.runs.length && <p className="saved-plan-note">No runs yet.</p>}
+      {!history.data && history.loading && <Loading label={t('Loading runs…')} />}
+      {history.data && !history.runs.length && (
+        <p className="saved-plan-note">{t('No runs yet.')}</p>
+      )}
       {selected && (
         <div className="schedule-runs-body">
           <div className="schedule-runs-index">
@@ -495,7 +507,7 @@ function ScheduleRuns({ schedule, resultTurnId }: { schedule: Schedule; resultTu
                 disabled={history.loadingEarlier}
                 onClick={() => void history.loadEarlier()}
               >
-                {history.loadingEarlier ? 'Loading…' : 'Load earlier runs'}
+                {history.loadingEarlier ? t('Loading…') : t('Load earlier runs')}
               </Button>
             )}
           </div>
@@ -535,7 +547,7 @@ function useScheduleHistory(scheduleId: string) {
       if (!controller.signal.aborted)
         setEarlier({ runs: [...runs, ...next.runs], nextCursor: next.nextCursor });
     } catch {
-      if (!controller.signal.aborted) setEarlierError('Could not load earlier runs.');
+      if (!controller.signal.aborted) setEarlierError(t('Could not load earlier runs.'));
     } finally {
       if (!controller.signal.aborted) setLoadingEarlier(false);
     }

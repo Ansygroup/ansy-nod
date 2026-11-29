@@ -38,14 +38,15 @@ import {
 } from '../lib/feedback-attachment';
 import { Button, Dialog, DialogContent, DialogTitle } from './ui';
 import { isPrimaryModifier } from '../lib/navigation';
+import { t, tf } from '../lib/i18n';
 
 type Bounds = { x: number; y: number; width: number; height: number };
 type Corner = 'nw' | 'ne' | 'sw' | 'se';
 const resizeCorners: { corner: Corner; label: string }[] = [
-  { corner: 'nw', label: 'top left' },
-  { corner: 'ne', label: 'top right' },
-  { corner: 'sw', label: 'bottom left' },
-  { corner: 'se', label: 'bottom right' },
+  { corner: 'nw', label: t('top left') },
+  { corner: 'ne', label: t('top right') },
+  { corner: 'sw', label: t('bottom left') },
+  { corner: 'se', label: t('bottom right') },
 ];
 
 function commentLayout(
@@ -476,7 +477,7 @@ function AttachmentEditor({
         source.naturalHeight > 16_384 ||
         source.naturalWidth * source.naturalHeight > 32_000_000
       ) {
-        setError('This image is too large to edit. Your original is unchanged.');
+        setError(t('This image is too large to edit. Your original is unchanged.'));
         return;
       }
       try {
@@ -486,11 +487,11 @@ function AttachmentEditor({
         paint(canvas.current, source, marks.current);
         setReady(true);
       } catch {
-        setError('Couldn’t open this image for editing. Your original is unchanged.');
+        setError(t('Couldn’t open this image for editing. Your original is unchanged.'));
       }
     };
     source.onerror = () => {
-      if (active) setError('Couldn’t open this image. Your original is unchanged.');
+      if (active) setError(t('Couldn’t open this image. Your original is unchanged.'));
     };
     source.src = url;
     return () => {
@@ -970,10 +971,12 @@ function AttachmentEditor({
           }
         : { id: attachment.id, file };
       if (mounted.current && !onSave(result))
-        setError('The edited image exceeds the 4 MB attachment total. Your edits are preserved.');
+        setError(
+          t('The edited image exceeds the 4 MB attachment total. Your edits are preserved.'),
+        );
     } catch (cause) {
       if (mounted.current)
-        setError(cause instanceof Error ? cause.message : 'Couldn’t save this image.');
+        setError(cause instanceof Error ? cause.message : t('Couldn’t save this image.'));
     } finally {
       if (mounted.current) setSaving(false);
     }
@@ -1083,10 +1086,10 @@ function AttachmentEditor({
           }}
         >
           <header className="feedback-image-heading">
-            <DialogTitle>Annotate image</DialogTitle>
+            <DialogTitle>{t('Annotate image')}</DialogTitle>
           </header>
           <div className="feedback-image-toolbar">
-            <div className="feedback-image-tools" role="group" aria-label="Image tools">
+            <div className="feedback-image-tools" role="group" aria-label={t('Image tools')}>
               <Button
                 type="button"
                 variant="ghost"
@@ -1096,7 +1099,7 @@ function AttachmentEditor({
                 onClick={() => changeTool('move')}
               >
                 <MousePointer2 size={15} aria-hidden="true" />
-                Move
+                {t('Move')}
               </Button>
               <Button
                 type="button"
@@ -1107,7 +1110,7 @@ function AttachmentEditor({
                 onClick={() => changeTool('pen')}
               >
                 <PenLine size={16} aria-hidden="true" />
-                Pen
+                {t('Pen')}
               </Button>
               <Button
                 type="button"
@@ -1118,7 +1121,7 @@ function AttachmentEditor({
                 onClick={() => changeTool('highlight')}
               >
                 <Highlighter size={16} aria-hidden="true" />
-                Highlight
+                {t('Highlight')}
               </Button>
               <Button
                 type="button"
@@ -1129,7 +1132,7 @@ function AttachmentEditor({
                 onClick={() => changeTool('redact')}
               >
                 <Square size={14} fill="currentColor" aria-hidden="true" />
-                Cover
+                {t('Cover')}
               </Button>
               <Button
                 type="button"
@@ -1140,10 +1143,10 @@ function AttachmentEditor({
                 onClick={() => changeTool('comment')}
               >
                 <MessageSquare size={15} aria-hidden="true" />
-                Comment
+                {t('Comment')}
               </Button>
             </div>
-            <div className="feedback-image-colors" role="group" aria-label="Annotation color">
+            <div className="feedback-image-colors" role="group" aria-label={t('Annotation color')}>
               {annotationColors.map((option) => (
                 <button
                   type="button"
@@ -1180,7 +1183,7 @@ function AttachmentEditor({
               onClick={deleteSelected}
             >
               <Trash2 size={16} aria-hidden="true" />
-              Delete
+              {t('Delete')}
             </Button>
             <Button
               type="button"
@@ -1190,7 +1193,7 @@ function AttachmentEditor({
               onClick={() => navigateHistory()}
             >
               <Undo2 size={16} aria-hidden="true" />
-              Undo
+              {t('Undo')}
             </Button>
             <Button
               type="button"
@@ -1200,20 +1203,20 @@ function AttachmentEditor({
               onClick={() => navigateHistory(true)}
             >
               <Redo2 size={16} aria-hidden="true" />
-              Redo
+              {t('Redo')}
             </Button>
             <span id={description} className="feedback-image-help">
               {panMode || spaceHeld
-                ? 'Drag image to pan'
+                ? t('Drag image to pan')
                 : tool === 'move'
-                  ? 'Drag marks to move · drag empty space to pan'
+                  ? t('Drag marks to move · drag empty space to pan')
                   : tool === 'pen'
-                    ? 'Draw with pen'
+                    ? t('Draw with pen')
                     : tool === 'highlight'
-                      ? 'Draw over a detail'
+                      ? t('Draw over a detail')
                       : tool === 'redact'
-                        ? 'Drag over private information'
-                        : 'Click to add or edit a note'}
+                        ? t('Drag over private information')
+                        : t('Click to add or edit a note')}
             </span>
           </div>
           <div className="feedback-image-stage">
@@ -1255,7 +1258,24 @@ function AttachmentEditor({
                 <canvas
                   ref={canvas}
                   role="img"
-                  aria-label={`Image annotation area. ${panMode || spaceHeld ? 'Drag image to pan. Arrow keys scroll the image.' : tool === 'move' ? 'Drag a mark to move it, or drag empty space to pan. Use arrow keys to move the selected mark.' : tool === 'pen' ? 'Draw with pen.' : tool === 'highlight' ? 'Draw to highlight.' : tool === 'redact' ? 'Drag to cover private details.' : 'Click or press Enter to add a comment. Drag notes to move them.'}`}
+                  aria-label={tf(
+                    'Image annotation area. {0}',
+                    panMode || spaceHeld
+                      ? t('Drag image to pan. Arrow keys scroll the image.')
+                      : tool === 'move'
+                        ? t(
+                            'Drag a mark to move it, or drag empty space to pan. Use arrow keys to move the selected mark.',
+                          )
+                        : tool === 'pen'
+                          ? t('Draw with pen.')
+                          : tool === 'highlight'
+                            ? t('Draw to highlight.')
+                            : tool === 'redact'
+                              ? t('Drag to cover private details.')
+                              : t(
+                                  'Click or press Enter to add a comment. Drag notes to move them.',
+                                ),
+                  )}
                   tabIndex={
                     (panMode || tool === 'comment' || tool === 'move') && !locked && !draft ? 0 : -1
                   }
@@ -1412,7 +1432,7 @@ function AttachmentEditor({
                         type="button"
                         className="feedback-image-note"
                         key={index}
-                        aria-label={`Edit comment: ${mark.text}`}
+                        aria-label={tf('Edit comment: {0}', mark.text)}
                         disabled={locked || !!draft || panMode}
                         style={{
                           left: (fitted.areaWidth - fitted.width) / 2 + note.x * scale,
@@ -1465,7 +1485,7 @@ function AttachmentEditor({
                           key={corner}
                           className="feedback-image-resize"
                           data-corner={corner}
-                          aria-label={`Resize ${label}`}
+                          aria-label={tf('Resize {0}', label)}
                           disabled={locked || panMode}
                           style={{
                             left: corner.includes('e') ? '100%' : 0,
@@ -1541,7 +1561,7 @@ function AttachmentEditor({
                     }}
                   >
                     <label htmlFor={`${description}-comment`}>
-                      {draft.index === undefined ? 'Add comment' : 'Edit comment'}
+                      {draft.index === undefined ? t('Add comment') : t('Edit comment')}
                     </label>
                     <textarea
                       id={`${description}-comment`}
@@ -1550,7 +1570,7 @@ function AttachmentEditor({
                       maxLength={600}
                       disabled={locked}
                       value={draft.mark.text}
-                      placeholder="Describe this detail…"
+                      placeholder={t('Describe this detail…')}
                       onChange={(event) =>
                         setDraft({ ...draft, mark: { ...draft.mark, text: event.target.value } })
                       }
@@ -1569,7 +1589,7 @@ function AttachmentEditor({
                       }}
                     />
                     {draftLayout && !draftLayout.fits && (
-                      <p role="alert">Shorten this comment to fit the image.</p>
+                      <p role="alert">{t('Shorten this comment to fit the image.')}</p>
                     )}
                     <div className="feedback-comment-actions">
                       {draft.index !== undefined && (
@@ -1584,7 +1604,7 @@ function AttachmentEditor({
                             redraw();
                           }}
                         >
-                          Delete
+                          {t('Delete')}
                         </Button>
                       )}
                       <Button
@@ -1593,7 +1613,7 @@ function AttachmentEditor({
                         variant="ghost"
                         onClick={() => requestClose('comment')}
                       >
-                        Cancel
+                        {t('Cancel')}
                       </Button>
                       <Button
                         type="button"
@@ -1601,7 +1621,7 @@ function AttachmentEditor({
                         disabled={locked || !draft.mark.text.trim() || !draftLayout?.fits}
                         onClick={saveComment}
                       >
-                        {draft.index === undefined ? 'Add' : 'Update'}
+                        {draft.index === undefined ? t('Add') : t('Update')}
                       </Button>
                     </div>
                   </div>
@@ -1615,12 +1635,12 @@ function AttachmentEditor({
             </p>
           )}
           <footer className="feedback-image-footer">
-            <div className="feedback-image-zoom" role="group" aria-label="Image zoom">
+            <div className="feedback-image-zoom" role="group" aria-label={t('Image zoom')}>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label="Pan image"
+                aria-label={t('Pan image')}
                 aria-pressed={panMode}
                 disabled={locked || !!draft || !!movePreview || panning}
                 onClick={() => {
@@ -1634,18 +1654,18 @@ function AttachmentEditor({
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label="Zoom out"
+                aria-label={t('Zoom out')}
                 disabled={locked || !!draft || !!movePreview || panning || zoom <= minZoom}
                 onClick={() => changeZoom(zoomValue.current * 0.8)}
               >
                 <Minus size={15} aria-hidden="true" />
               </Button>
-              <output aria-label="Zoom level">{Math.round(fitScale * zoom * 100)}%</output>
+              <output aria-label={t('Zoom level')}>{Math.round(fitScale * zoom * 100)}%</output>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label="Zoom in"
+                aria-label={t('Zoom in')}
                 disabled={locked || !!draft || !!movePreview || panning || zoom >= maxZoom}
                 onClick={() => changeZoom(zoomValue.current * 1.25)}
               >
@@ -1658,7 +1678,7 @@ function AttachmentEditor({
                 disabled={locked || !!draft || !!movePreview || panning}
                 onClick={() => changeZoom(1)}
               >
-                Fit
+                {t('Fit')}
               </Button>
             </div>
             <Button
@@ -1668,7 +1688,7 @@ function AttachmentEditor({
               disabled={saving}
               onClick={() => requestClose()}
             >
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button
               type="button"
@@ -1676,7 +1696,7 @@ function AttachmentEditor({
               disabled={locked || !!draft || !!movePreview || panning || !dirty}
               onClick={() => void save()}
             >
-              {saving ? 'Saving…' : 'Save changes'}
+              {saving ? t('Saving…') : t('Save changes')}
             </Button>
           </footer>
         </DialogContent>
@@ -1696,15 +1716,15 @@ function AttachmentEditor({
             event.stopPropagation();
           }}
         >
-          <DialogTitle>Discard changes?</DialogTitle>
+          <DialogTitle>{t('Discard changes?')}</DialogTitle>
           <p id={`${description}-discard`}>
             {discard === 'comment'
-              ? 'Your comment has unsaved changes.'
-              : 'Your image has unsaved changes.'}
+              ? t('Your comment has unsaved changes.')
+              : t('Your image has unsaved changes.')}
           </p>
           <div>
             <Button type="button" variant="ghost" onClick={() => setDiscard(undefined)}>
-              Keep editing
+              {t('Keep editing')}
             </Button>
             <Button
               type="button"
@@ -1715,7 +1735,7 @@ function AttachmentEditor({
                 setDiscard(undefined);
               }}
             >
-              Discard changes
+              {t('Discard changes')}
             </Button>
           </div>
         </DialogContent>
@@ -1731,12 +1751,12 @@ function Thumbnail({ file, onOpen }: { file: File; onOpen(): void }) {
       type="button"
       className="feedback-thumbnail"
       onClick={onOpen}
-      aria-label={`Preview and annotate ${file.name}`}
+      aria-label={tf('Preview and annotate {0}', file.name)}
     >
       {url && <img src={url} alt="" draggable={false} />}
       <span className="feedback-thumbnail-edit">
         <Pencil size={13} aria-hidden="true" />
-        Annotate
+        {t('Annotate')}
       </span>
     </button>
   );
@@ -1750,12 +1770,12 @@ function DocumentPreview({ file }: { file: File }) {
         ? 'JSON'
         : file.type === 'text/csv'
           ? 'CSV'
-          : 'Text';
+          : t('Text');
   const Icon = type === 'JSON' ? FileJson : type === 'CSV' ? FileSpreadsheet : FileText;
   const size =
     file.size >= 1024 * 1024
-      ? `${(file.size / 1024 / 1024).toFixed(1)} MB`
-      : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+      ? tf('{0} MB', (file.size / 1024 / 1024).toFixed(1))
+      : tf('{0} KB', Math.max(1, Math.round(file.size / 1024)));
   return (
     <div className="feedback-document">
       <Icon size={25} strokeWidth={1.5} aria-hidden="true" />
@@ -1801,7 +1821,7 @@ export function FeedbackAttachments({
               size="icon"
               className="feedback-thumbnail-remove"
               disabled={disabled}
-              aria-label={`Remove ${file.name}`}
+              aria-label={tf('Remove {0}', file.name)}
               onClick={() => onRemove(index)}
             >
               <X size={14} aria-hidden="true" />

@@ -8,6 +8,7 @@ import {
 import { BrandMark } from './brand';
 import { X } from './icons';
 import { Button } from './ui';
+import { t } from '../lib/i18n';
 
 function withBrand(text: string) {
   return text.split(/\b(Nod)\b/).map((part, index) =>
@@ -119,12 +120,12 @@ function SurveyForm({ survey, onClose }: { survey: AnalyticsSurvey; onClose(): v
 
   return (
     <aside ref={card} className="survey-card" aria-labelledby={title} data-analytics-private>
-      <button type="button" className="survey-card-close" aria-label="Close" onClick={dismiss}>
+      <button type="button" className="survey-card-close" aria-label={t('Close')} onClick={dismiss}>
         <X size={14} aria-hidden="true" />
       </button>
       {sent ? (
         <p id={title} className="survey-card-thanks" role="status">
-          Thanks, that helps.
+          {t('Thanks, that helps.')}
         </p>
       ) : question.kind === 'rating' ? (
         <fieldset key={question.id} className="survey-question">
@@ -167,12 +168,12 @@ function SurveyForm({ survey, onClose }: { survey: AnalyticsSurvey; onClose(): v
               value={text}
               onChange={(event) => setText(event.target.value)}
             />
-            <small className="survey-card-hint">Please do not enter personal data.</small>
+            <small className="survey-card-hint">{t('Please do not enter personal data.')}</small>
           </label>
           <div className="survey-card-footer">
-            <span>Your answer goes to the Nod team.</span>
+            <span>{t('Your answer goes to the Nod team.')}</span>
             <Button type="submit" size="sm" disabled={!question.optional && !text.trim()}>
-              {last ? 'Send' : 'Next'}
+              {last ? t('Send') : t('Next')}
             </Button>
           </div>
         </form>

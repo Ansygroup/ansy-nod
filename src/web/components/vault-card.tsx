@@ -3,6 +3,7 @@ import type { VaultActivity } from '../../shared/contracts';
 import { api, errorMessage } from '../lib/api';
 import { VaultActivityPages } from './vault-activity';
 import { Notice } from './ui';
+import { t } from '../lib/i18n';
 
 export function VaultCardPayments({ cardId }: { cardId: string }) {
   const [activity, setActivity] = useState<VaultActivity | null>(null);
@@ -22,13 +23,13 @@ export function VaultCardPayments({ cardId }: { cardId: string }) {
   return (
     <>
       {error && <Notice>{error}</Notice>}
-      <section className="vault-site-activity" aria-label="Payments">
+      <section className="vault-site-activity" aria-label={t('Payments')}>
         {!activity ? null : activity.entries.length ? (
           <div className="statement">
             <VaultActivityPages activity={activity} item={cardId} />
           </div>
         ) : (
-          <p className="statement-empty">Nod hasn’t used this card yet.</p>
+          <p className="statement-empty">{t('Nod hasn’t used this card yet.')}</p>
         )}
       </section>
     </>

@@ -11,6 +11,7 @@ import { defaultEffort, defaultModel } from '../../shared/model-defaults';
 import { ApiError, api, errorMessage, post } from '../lib/api';
 import { connectionUrl } from '../lib/connection-url';
 import { desktopLinksAvailable, openConnection } from '../lib/desktop';
+import { t } from '../lib/i18n';
 
 type Models = ReturnType<typeof useModels>;
 
@@ -98,7 +99,7 @@ export function useModels() {
         message:
           cause instanceof ApiError
             ? errorMessage(cause)
-            : 'The change couldn’t be saved. Check your connection and try again.',
+            : t('The change couldn’t be saved. Check your connection and try again.'),
         path,
       });
       if (path === '/api/models/keys' && cause instanceof ApiError && cause.workspaces)

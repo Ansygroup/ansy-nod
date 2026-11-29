@@ -11,7 +11,7 @@ import {
   shortcutLabel,
   sidebarItems,
 } from '../lib/navigation';
-import { inlineEnd, t } from '../lib/i18n';
+import { inlineEnd, t, tf, tn } from '../lib/i18n';
 
 export function Sidebar({
   path,
@@ -36,12 +36,12 @@ export function Sidebar({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const unreadLabel =
     unreadCount > 99
-      ? 'More than 99 unread messages'
+      ? t('More than 99 unread messages')
       : unreadPending
         ? unreadCount
-          ? `${unreadCount} or more unread messages`
-          : 'Checking unread messages'
-        : `${unreadCount} unread ${unreadCount === 1 ? 'message' : 'messages'}`;
+          ? tf('{0} or more unread messages', unreadCount)
+          : t('Checking unread messages')
+        : tn(unreadCount, '{0} unread message', '{0} unread messages');
   const chatLabel = [
     t('Chat'),
     unreadCount || unreadPending ? unreadLabel : null,
@@ -68,7 +68,7 @@ export function Sidebar({
   const mobileSheet = useRef<HTMLDialogElement>(null);
   const theme = useSyncExternalStore(subscribeTheme, currentTheme, () => 'light');
   const ThemeIcon = theme === 'dark' ? Sun : Moon;
-  const themeLabel = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+  const themeLabel = theme === 'dark' ? t('Switch to light theme') : t('Switch to dark theme');
   const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
   const desktop = desktopSettingsAvailable();
@@ -205,7 +205,7 @@ export function Sidebar({
         <a
           href="/"
           className="brand"
-          aria-label="Nod"
+          aria-label={t('Nod')}
           onClick={(event) => {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
@@ -213,7 +213,7 @@ export function Sidebar({
           }}
         >
           <BrandMark />
-          <span>Nod</span>
+          <span>{t('Nod')}</span>
         </a>
       </div>
       <nav className="main-nav" aria-label={t('Main navigation')} id="sidebar-navigation">

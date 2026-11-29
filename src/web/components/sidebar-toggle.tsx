@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from './ui';
 import { shortcutLabel } from '../lib/navigation';
 import { desktopSettingsAvailable } from '../lib/desktop';
+import { t } from '../lib/i18n';
 
 export function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle(): void }) {
   const boundary = useRef<HTMLDivElement>(null);
@@ -10,7 +11,7 @@ export function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onT
   const [revealed, setRevealed] = useState(false);
   const desktop = desktopSettingsAvailable();
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
-  const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+  const label = collapsed ? t('Expand sidebar') : t('Collapse sidebar');
   useEffect(() => {
     const edge = boundary.current;
     const control = button.current;

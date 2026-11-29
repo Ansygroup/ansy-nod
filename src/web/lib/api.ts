@@ -2,6 +2,7 @@ import type { ModelWorkspace } from '../../shared/models';
 import { feedbackActivity } from './feedback-activity';
 import { feedbackClient } from './feedback-client';
 import { recordFeedbackError, setFeedbackErrorOwner } from './feedback-errors';
+import { t } from './i18n';
 
 export class ApiError extends Error {
   constructor(
@@ -270,5 +271,5 @@ export function post<T>(path: string, body: unknown = {}) {
 }
 
 export function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : 'Something went wrong. Try again.';
+  return error instanceof Error ? error.message : t('Something went wrong. Try again.');
 }

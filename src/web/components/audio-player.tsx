@@ -5,6 +5,7 @@ import { loadAudioWaveform } from '../lib/audio-waveform';
 import { localPreviewUrl, ownedArtifactUrl } from '../lib/attachment-url';
 import type { ImagePreview } from './attachment-images';
 import { Button } from './ui';
+import { t, tf } from '../lib/i18n';
 
 function audioTime(seconds: number) {
   const value = Math.max(0, Math.floor(seconds));
@@ -96,7 +97,7 @@ function Player({ item, selected = false, onDuration }: AudioPlayerProps) {
     setCurrent(element.currentTime);
   };
   const progress = duration ? Math.min(1, current / duration) : 0;
-  const playLabel = failed ? 'Retry audio' : playing ? 'Pause audio' : 'Play audio';
+  const playLabel = failed ? t('Retry audio') : playing ? t('Pause audio') : t('Play audio');
   const bars = peaks ? (
     peaks.map((peak, index) => (
       <rect key={index} x={index * 5} y={24 - peak * 16} width="3" height={peak * 32} rx="1.5" />
@@ -197,8 +198,8 @@ function Player({ item, selected = false, onDuration }: AudioPlayerProps) {
           step="0.1"
           value={Math.min(current, duration)}
           disabled={!duration || failed}
-          aria-label="Seek audio"
-          aria-valuetext={`${audioTime(current)} of ${audioTime(duration)}`}
+          aria-label={t('Seek audio')}
+          aria-valuetext={tf('{0} of {1}', audioTime(current), audioTime(duration))}
           onChange={(event) => seek(Number(event.target.value))}
           onKeyDown={(event) => {
             if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
@@ -210,18 +211,18 @@ function Player({ item, selected = false, onDuration }: AudioPlayerProps) {
       <div className="audio-player-info">
         <span
           className="audio-player-time"
-          aria-label={`${audioTime(current)} of ${audioTime(duration)}`}
+          aria-label={tf('{0} of {1}', audioTime(current), audioTime(duration))}
         >
           <span className="audio-player-current">{audioTime(current)}</span>
           <span className="audio-player-separator"> / </span>
           <span className="audio-player-total">{duration ? audioTime(duration) : '–:––'}</span>
         </span>
-        <Tooltip content="Change playback speed">
+        <Tooltip content={t('Change playback speed')}>
           <button
             type="button"
             className="audio-player-rate"
             disabled={failed}
-            aria-label={`Playback speed ${rate}×. Change speed`}
+            aria-label={tf('Playback speed {0}×. Change speed', rate)}
             onClick={() => {
               const speeds = [1, 1.25, 1.5, 2, 0.75];
               if (audio.current)
@@ -235,17 +236,17 @@ function Player({ item, selected = false, onDuration }: AudioPlayerProps) {
           variant="ghost"
           size="icon"
           className="audio-player-download"
-          title="Download audio"
+          title={t('Download audio')}
           asChild
         >
-          <a href={item.url} download={item.name} aria-label={`Download ${item.name}`}>
+          <a href={item.url} download={item.name} aria-label={tf('Download {0}', item.name)}>
             <Download size={16} aria-hidden="true" />
           </a>
         </Button>
       </div>
       {failed && (
         <p className="audio-player-error" role="status">
-          Audio unavailable. Retry or download the file.
+          {t('Audio unavailable. Retry or download the file.')}
         </p>
       )}
     </div>

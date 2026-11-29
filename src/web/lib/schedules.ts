@@ -3,6 +3,7 @@ import {
   scheduleLabel as sharedScheduleLabel,
   type ScheduleFrequency,
 } from '../../shared/schedule-timing';
+import { t } from './i18n';
 
 export {
   readSchedule,
@@ -92,6 +93,6 @@ export function scheduleDate(value: string, timeZone: string, format?: DateForma
     if (!Number.isFinite(Date.parse(value))) throw new Error();
     return formatDateTime(value, format, { timeZone });
   } catch {
-    return 'Time unavailable';
+    return t('Time unavailable');
   }
 }

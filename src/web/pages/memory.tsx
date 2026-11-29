@@ -60,6 +60,7 @@ import {
 } from '../lib/date-format';
 import { cn } from '../lib/utils';
 import { isPrimaryModifier } from '../lib/navigation';
+import { tx, t, tf, tn } from '../lib/i18n';
 
 type Stage = MemoryStatus | 'archive' | 'skills';
 type Selection = { note: string } | { archived: string } | { skill: string } | null;
@@ -74,20 +75,22 @@ export type MemoryNavigationState = {
 const stages: Array<{ id: Stage; label: string; hint: string }> = [
   {
     id: 'tentative',
-    label: 'Mentioned once',
-    hint: 'Heard once. A guess until you confirm it or say it again.',
+    label: t('Mentioned once'),
+    hint: t('Heard once. A guess until you confirm it or say it again.'),
   },
-  { id: 'observed', label: 'Learned', hint: 'Heard in two or more messages. Nod uses it.' },
-  { id: 'stated', label: 'Confirmed', hint: 'You said it, wrote it or confirmed it.' },
+  { id: 'observed', label: t('Learned'), hint: t('Heard in two or more messages. Nod uses it.') },
+  { id: 'stated', label: t('Confirmed'), hint: t('You said it, wrote it or confirmed it.') },
   {
     id: 'archive',
-    label: 'Let go',
-    hint: 'Replaced, expired or not mentioned for 60 days. You can bring it back.',
+    label: t('Let go'),
+    hint: t('Replaced, expired or not mentioned for 60 days. You can bring it back.'),
   },
   {
     id: 'skills',
-    label: 'Skills',
-    hint: 'How Nod did a task, written by Nod from what it did and read. It follows them next time.',
+    label: t('Skills'),
+    hint: t(
+      'How Nod did a task, written by Nod from what it did and read. It follows them next time.',
+    ),
   },
 ];
 const stageLabel = Object.fromEntries(stages.map((stage) => [stage.id, stage.label])) as Record<
@@ -95,14 +98,14 @@ const stageLabel = Object.fromEntries(stages.map((stage) => [stage.id, stage.lab
   string
 >;
 const reasons: Record<MemoryArchived['reason'], string> = {
-  superseded: 'Replaced',
-  merged: 'Merged',
-  duplicate: 'Duplicate',
-  expired: 'Expired',
-  stale: 'Not mentioned again',
-  obsolete: 'No longer true',
-  contradicted: 'Contradicted',
-  manual: 'Archived by you',
+  superseded: t('Replaced'),
+  merged: t('Merged'),
+  duplicate: t('Duplicate'),
+  expired: t('Expired'),
+  stale: t('Not mentioned again'),
+  obsolete: t('No longer true'),
+  contradicted: t('Contradicted'),
+  manual: t('Archived by you'),
 };
 const channels: Record<string, string> = {
   web: 'Nod web',
@@ -111,7 +114,7 @@ const channels: Record<string, string> = {
 };
 
 const archivedKey = (item: MemoryArchived) => `${item.path}@${item.archived}`;
-const noteCount = (count: number) => (count === 1 ? '1 note' : `${formatNumber(count)} notes`);
+const noteCount = (count: number) => tn(count, '1 note', '{0} notes', formatNumber(count));
 const skillTitle = (name: string) =>
   `${name[0]!.toUpperCase()}${name.slice(1).replaceAll('-', ' ')}`;
 function useCompact() {
@@ -149,7 +152,7 @@ function Stages({
   disabled?: boolean;
 }) {
   return (
-    <div className="memory-stages" role="group" aria-label="Filter by status">
+    <div className="memory-stages" role="group" aria-label={t('Filter by status')}>
       <button
         type="button"
         className="memory-stage"
@@ -157,10 +160,12 @@ function Stages({
         aria-pressed={!selected}
         onClick={() => onSelect(null)}
       >
-        All
-        <span className="memory-stage-count">
-          {counts.tentative + counts.observed + counts.stated}
-        </span>
+        {tx(
+          'All{0}',
+          <span className="memory-stage-count">
+            {counts.tentative + counts.observed + counts.stated}
+          </span>,
+        )}
       </button>
       {stages.map((stage) => (
         <Tooltip key={stage.id} content={stage.hint}>
@@ -201,11 +206,11 @@ function Sources({
             onClick={() => onOpenSource(source.id)}
           >
             <MessageCircle size={14} aria-hidden="true" />
-            View message
+            {t('View message')}
           </Button>
         ) : (
           <blockquote>
-            {source.quote || source.text || 'This message is no longer in your chat history.'}
+            {source.quote || source.text || t('This message is no longer in your chat history.')}
           </blockquote>
         )}
         {source.at && (
@@ -244,31 +249,31 @@ function MemoryDetails({
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary>
-        Details
+        {t('Details')}
         <ChevronDown size={14} aria-hidden="true" />
       </summary>
       <dl>
         <div>
-          <dt>Updated</dt>
+          <dt>{t('Updated')}</dt>
           <dd>
             <time dateTime={updated}>{formatDayLabel(updated, format)}</time>
           </dd>
         </div>
         <div>
-          <dt>{task !== undefined ? 'Original task' : 'Source'}</dt>
+          <dt>{task !== undefined ? t('Original task') : t('Source')}</dt>
           <dd>
             {task !== undefined ? (
-              task || 'Source unavailable.'
+              task || t('Source unavailable.')
             ) : sources.length ? (
               <Sources sources={sources} onOpenSource={onOpenSource} />
             ) : (
-              origin || 'Source unavailable.'
+              origin || t('Source unavailable.')
             )}
           </dd>
         </div>
         {history.length > 0 && (
           <div>
-            <dt>Earlier versions</dt>
+            <dt>{t('Earlier versions')}</dt>
             <dd className="memory-history">
               {history.map((item) => (
                 <p key={archivedKey(item)}>
@@ -287,7 +292,7 @@ function Back({ onBack, disabled }: { onBack?: () => void; disabled?: boolean })
   return onBack ? (
     <Button variant="ghost" size="sm" className="memory-back" disabled={disabled} onClick={onBack}>
       <ChevronLeft size={16} aria-hidden="true" />
-      Memory
+      {t('Memory')}
     </Button>
   ) : null;
 }
@@ -328,14 +333,14 @@ function NoteDetail({
     mode === 'edit'
       ? [
           ...(text.trim() !== note.text
-            ? [{ label: 'Note text', before: note.text, after: text.trim() }]
+            ? [{ label: t('Note text'), before: note.text, after: text.trim() }]
             : []),
           ...((expires || null) !== note.expires
             ? [
                 {
-                  label: 'Note end date',
-                  before: note.expires || 'No end date',
-                  after: expires || 'No end date',
+                  label: t('Note end date'),
+                  before: note.expires || t('No end date'),
+                  after: expires || t('No end date'),
                 },
               ]
             : []),
@@ -386,7 +391,7 @@ function NoteDetail({
       return true;
     }
     if (!text.trim()) {
-      setError('Write a note before saving.');
+      setError(t('Write a note before saving.'));
       form.current?.querySelector('textarea')?.focus();
       return false;
     }
@@ -416,11 +421,11 @@ function NoteDetail({
         </p>
         {mode === 'view' && (
           <ActionMenu
-            label="Note options"
+            label={t('Note options')}
             disabled={busy}
             contentClassName="memory-note-menu"
             trigger={
-              <Button variant="ghost" size="icon" title="Note options">
+              <Button variant="ghost" size="icon" title={t('Note options')}>
                 <Ellipsis size={18} aria-hidden="true" />
               </Button>
             }
@@ -434,7 +439,7 @@ function NoteDetail({
                   }}
                 >
                   <PenLine size={16} aria-hidden="true" />
-                  Edit note
+                  {t('Edit note')}
                 </ActionMenuItem>
                 <ActionMenuItem
                   onClick={() => {
@@ -443,7 +448,7 @@ function NoteDetail({
                   }}
                 >
                   <CalendarClock size={16} aria-hidden="true" />
-                  {note.expires ? 'Change end date' : 'Set end date'}
+                  {note.expires ? t('Change end date') : t('Set end date')}
                 </ActionMenuItem>
                 {note.status !== 'stated' && (
                   <ActionMenuItem
@@ -453,7 +458,7 @@ function NoteDetail({
                     }}
                   >
                     <Check size={16} aria-hidden="true" />
-                    Confirm note
+                    {t('Confirm note')}
                   </ActionMenuItem>
                 )}
                 <div className="memory-menu-separator" role="separator" />
@@ -464,7 +469,7 @@ function NoteDetail({
                   }}
                 >
                   <FileArchive size={16} aria-hidden="true" />
-                  Archive note
+                  {t('Archive note')}
                 </ActionMenuItem>
                 <ActionMenuItem
                   destructive
@@ -474,7 +479,7 @@ function NoteDetail({
                   }}
                 >
                   <Trash2 size={16} aria-hidden="true" />
-                  Forget note…
+                  {t('Forget note…')}
                 </ActionMenuItem>
               </>
             )}
@@ -509,7 +514,7 @@ function NoteDetail({
             }
           }}
         >
-          <Field label="Note">
+          <Field label={t('Note')}>
             <textarea
               className="input"
               value={text}
@@ -519,7 +524,7 @@ function NoteDetail({
               onChange={(event) => setText(event.target.value)}
             />
           </Field>
-          <Field label="Keep until">
+          <Field label={t('Keep until')}>
             <input
               className="input"
               type="date"
@@ -530,10 +535,10 @@ function NoteDetail({
           </Field>
           <div className="memory-actions">
             <Button type="submit" size="sm" disabled={busy || !text.trim() || !dirty}>
-              Save
+              {t('Save')}
             </Button>
             <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={discard}>
-              Cancel
+              {t('Cancel')}
             </Button>
           </div>
         </form>
@@ -549,13 +554,13 @@ function NoteDetail({
           onClick={() => edit('input')}
         >
           <CalendarClock size={15} aria-hidden="true" />
-          Keep until {formatCalendarDate(note.expires, format)}
+          {tx('Keep until {0}', formatCalendarDate(note.expires, format))}
         </Button>
       )}
       {error && <Notice>{error}</Notice>}
       {mode === 'forget' ? (
         <div className="memory-confirm">
-          <p>Forget this note and its earlier versions?</p>
+          <p>{t('Forget this note and its earlier versions?')}</p>
           <div className="memory-actions">
             <Button
               variant="destructive"
@@ -563,10 +568,10 @@ function NoteDetail({
               disabled={busy}
               onClick={() => void run(onForget)}
             >
-              Forget note
+              {t('Forget note')}
             </Button>
             <Button variant="ghost" size="sm" disabled={busy} onClick={discard}>
-              Keep note
+              {t('Keep note')}
             </Button>
           </div>
         </div>
@@ -575,7 +580,7 @@ function NoteDetail({
           <div className="memory-actions">
             <Button variant="outline" size="sm" disabled={busy} onClick={() => edit()}>
               <PenLine size={15} aria-hidden="true" />
-              Edit
+              {t('Edit')}
             </Button>
           </div>
         )
@@ -588,9 +593,9 @@ function NoteDetail({
           history={history}
           origin={
             note.learnedFrom === 'email'
-              ? 'Learned from your sent email.'
+              ? t('Learned from your sent email.')
               : note.edited
-                ? 'Written by you.'
+                ? t('Written by you.')
                 : undefined
           }
           onOpenSource={onOpenSource}
@@ -639,14 +644,14 @@ function ArchivedDetail({
       <div className="memory-detail-header">
         <p className="memory-status">
           <MemoryMark stage="archive" />
-          Let go
+          {t('Let go')}
         </p>
         <ActionMenu
-          label="Archived note options"
+          label={t('Archived note options')}
           disabled={busy || forgetting}
           contentClassName="memory-note-menu"
           trigger={
-            <Button variant="ghost" size="icon" title="Archived note options">
+            <Button variant="ghost" size="icon" title={t('Archived note options')}>
               <Ellipsis size={18} aria-hidden="true" />
             </Button>
           }
@@ -660,7 +665,7 @@ function ArchivedDetail({
                 }}
               >
                 <Undo2 size={16} aria-hidden="true" />
-                Restore note
+                {t('Restore note')}
               </ActionMenuItem>
               <ActionMenuItem
                 destructive
@@ -670,7 +675,7 @@ function ArchivedDetail({
                 }}
               >
                 <Trash2 size={16} aria-hidden="true" />
-                Forget note…
+                {t('Forget note…')}
               </ActionMenuItem>
             </>
           )}
@@ -681,7 +686,7 @@ function ArchivedDetail({
       {error && <Notice>{error}</Notice>}
       {forgetting ? (
         <div className="memory-confirm">
-          <p>Forget this archived note?</p>
+          <p>{t('Forget this archived note?')}</p>
           <div className="memory-actions">
             <Button
               variant="destructive"
@@ -689,10 +694,10 @@ function ArchivedDetail({
               disabled={busy}
               onClick={() => void run(onForget)}
             >
-              Forget note
+              {t('Forget note')}
             </Button>
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => setForgetting(false)}>
-              Keep note
+              {t('Keep note')}
             </Button>
           </div>
         </div>
@@ -700,7 +705,7 @@ function ArchivedDetail({
         <div className="memory-actions">
           <Button size="sm" disabled={busy} onClick={() => void run(onRestore)}>
             <Undo2 size={15} aria-hidden="true" />
-            Bring back
+            {t('Bring back')}
           </Button>
         </div>
       )}
@@ -743,10 +748,16 @@ function SkillDetail({
     mode === 'edit'
       ? [
           ...(description.trim() !== skill.description
-            ? [{ label: 'Skill description', before: skill.description, after: description.trim() }]
+            ? [
+                {
+                  label: t('Skill description'),
+                  before: skill.description,
+                  after: description.trim(),
+                },
+              ]
             : []),
           ...(body.trim() !== skill.body
-            ? [{ label: 'Skill steps', before: skill.body, after: body.trim() }]
+            ? [{ label: t('Skill steps'), before: skill.body, after: body.trim() }]
             : []),
         ]
       : [];
@@ -781,7 +792,7 @@ function SkillDetail({
   async function saveDraft() {
     if (busyRef.current) return false;
     if (!description.trim() || !body.trim()) {
-      setError('Add a description and steps before saving.');
+      setError(t('Add a description and steps before saving.'));
       return false;
     }
     if (!dirty) {
@@ -804,9 +815,9 @@ function SkillDetail({
       <Back onBack={onBack} disabled={dirty || busy} />
       <p className="memory-status">
         <MemoryMark stage="skills" />
-        {skill.overlayFor ? `Overlay for ${skill.overlayFor}` : 'Skill'}
+        {skill.overlayFor ? tf('Overlay for {0}', skill.overlayFor) : t('Skill')}
         {skill.version ? ` · v${skill.version}` : ''}
-        {skill.stale ? ' · Needs review' : ''}
+        {skill.stale ? t(' · Needs review') : ''}
       </p>
       {mode === 'edit' ? (
         <form
@@ -835,7 +846,7 @@ function SkillDetail({
             }
           }}
         >
-          <Field label="When to use it">
+          <Field label={t('When to use it')}>
             <input
               className="input"
               value={description}
@@ -845,7 +856,7 @@ function SkillDetail({
               onChange={(event) => setDescription(event.target.value)}
             />
           </Field>
-          <Field label="Steps">
+          <Field label={t('Steps')}>
             <textarea
               className="input memory-skill-body"
               value={body}
@@ -861,10 +872,10 @@ function SkillDetail({
               size="sm"
               disabled={busy || !description.trim() || !body.trim() || !dirty}
             >
-              Save
+              {t('Save')}
             </Button>
             <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={discard}>
-              Cancel
+              {t('Cancel')}
             </Button>
           </div>
         </form>
@@ -878,7 +889,7 @@ function SkillDetail({
       {error && <Notice>{error}</Notice>}
       {mode === 'forget' ? (
         <div className="memory-confirm">
-          <p>Forget this skill?</p>
+          <p>{t('Forget this skill?')}</p>
           <div className="memory-actions">
             <Button
               variant="destructive"
@@ -886,10 +897,10 @@ function SkillDetail({
               disabled={busy}
               onClick={() => void run(onForget)}
             >
-              Forget skill
+              {t('Forget skill')}
             </Button>
             <Button variant="ghost" size="sm" disabled={busy} onClick={discard}>
-              Keep skill
+              {t('Keep skill')}
             </Button>
           </div>
         </div>
@@ -907,10 +918,10 @@ function SkillDetail({
               }}
             >
               <PenLine size={15} aria-hidden="true" />
-              Edit skill
+              {t('Edit skill')}
             </Button>
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => setMode('forget')}>
-              Forget skill
+              {t('Forget skill')}
             </Button>
             {skill.history && skill.history.length > 0 && (
               <Button
@@ -920,7 +931,7 @@ function SkillDetail({
                 onClick={() => void run(() => onRestore(skill.history!.at(-1)!.version))}
               >
                 <Undo2 size={15} aria-hidden="true" />
-                Restore v{skill.history.at(-1)!.version}
+                {tx('Restore v{0}', skill.history.at(-1)!.version)}
               </Button>
             )}
           </div>
@@ -961,20 +972,20 @@ function AddNote({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="memory-dialog" aria-describedby={undefined} data-analytics-private>
-        <DialogTitle>Add a note</DialogTitle>
+        <DialogTitle>{t('Add a note')}</DialogTitle>
         <form className="memory-form" onSubmit={submit}>
           <textarea
             className="input"
             value={text}
             maxLength={noteChars}
             rows={3}
-            placeholder="I prefer an aisle seat"
-            aria-label="Note"
+            placeholder={t('I prefer an aisle seat')}
+            aria-label={t('Note')}
             autoFocus
             onChange={(event) => setText(event.target.value)}
           />
           <div className="memory-dialog-row">
-            <Field label="Kind">
+            <Field label={t('Kind')}>
               <select
                 className="input"
                 value={area}
@@ -987,7 +998,7 @@ function AddNote({
                 ))}
               </select>
             </Field>
-            <Field label="Keep until">
+            <Field label={t('Keep until')}>
               <input
                 className="input"
                 type="date"
@@ -999,7 +1010,7 @@ function AddNote({
           </div>
           {error && <Notice>{error}</Notice>}
           <Button type="submit" disabled={busy || !text.trim()}>
-            Add note
+            {t('Add note')}
           </Button>
         </form>
       </DialogContent>
@@ -1036,7 +1047,7 @@ function ImportNotes({
       answer.current?.focus();
     } catch {
       if (prompt.current) window.getSelection()?.selectAllChildren(prompt.current);
-      setError('Could not copy to the clipboard. The prompt is selected, so copy it yourself.');
+      setError(t('Could not copy to the clipboard. The prompt is selected, so copy it yourself.'));
     }
   }
   function change(event: ChangeEvent<HTMLTextAreaElement>) {
@@ -1078,31 +1089,50 @@ function ImportNotes({
         }}
       >
         <DialogTitle>
-          {!result ? 'Import memory' : result.added ? 'Memory imported' : 'Nothing new to add'}
+          {!result
+            ? t('Import memory')
+            : result.added
+              ? t('Memory imported')
+              : t('Nothing new to add')}
         </DialogTitle>
         <DialogDescription>
           {result
             ? [
                 result.added
-                  ? `Nod now knows ${formatNumber(result.added)} more ${result.added === 1 ? 'thing' : 'things'} about you.`
+                  ? tn(
+                      result.added,
+                      'Nod now knows {0} more thing about you.',
+                      'Nod now knows {0} more things about you.',
+                      formatNumber(result.added),
+                    )
                   : '',
                 result.existing
-                  ? `${formatNumber(result.existing)} ${result.existing === 1 ? 'was' : 'were'} already saved.`
+                  ? tn(
+                      result.existing,
+                      '{0} was already saved.',
+                      '{0} were already saved.',
+                      formatNumber(result.existing),
+                    )
                   : '',
                 result.skipped
-                  ? `${formatNumber(result.skipped)} looked like a password or card number, so Nod left ${result.skipped === 1 ? 'it' : 'them'} out.`
+                  ? tn(
+                      result.skipped,
+                      '{0} looked like a password or card number, so Nod left it out.',
+                      '{0} looked like a password or card number, so Nod left them out.',
+                      formatNumber(result.skipped),
+                    )
                   : '',
               ]
                 .filter(Boolean)
                 .join(' ')
             : reviewing
-              ? 'Remove anything you don’t want Nod to keep.'
-              : 'Copy this prompt into ChatGPT, Claude or Gemini, then paste its answer below.'}
+              ? t('Remove anything you don’t want Nod to keep.')
+              : t('Copy this prompt into ChatGPT, Claude or Gemini, then paste its answer below.')}
         </DialogDescription>
         {result ? (
           <div className="memory-form">
             <Button autoFocus onClick={onFinish}>
-              Continue using Nod
+              {t('Continue using Nod')}
             </Button>
           </div>
         ) : (
@@ -1130,8 +1160,8 @@ function ImportNotes({
                                 variant="ghost"
                                 size="icon"
                                 disabled={busy}
-                                aria-label={`${gone ? 'Keep' : 'Remove'} “${note.text}”`}
-                                title={gone ? 'Keep' : 'Remove'}
+                                aria-label={`${gone ? t('Keep') : t('Remove')} “${note.text}”`}
+                                title={gone ? t('Keep') : t('Remove')}
                                 onClick={() => toggle(note.index)}
                               >
                                 {gone ? (
@@ -1151,7 +1181,7 @@ function ImportNotes({
             ) : (
               <>
                 <div className="memory-import-prompt">
-                  <pre ref={prompt} tabIndex={0} role="region" aria-label="Prompt">
+                  <pre ref={prompt} tabIndex={0} role="region" aria-label={t('Prompt')}>
                     {memoryImportPrompt}
                   </pre>
                   <Button
@@ -1166,7 +1196,7 @@ function ImportNotes({
                     ) : (
                       <Copy size={16} aria-hidden="true" />
                     )}
-                    {copied ? 'Copied' : 'Copy prompt'}
+                    {copied ? t('Copied') : t('Copy prompt')}
                   </Button>
                 </div>
                 <textarea
@@ -1174,8 +1204,8 @@ function ImportNotes({
                   className="input"
                   value={text}
                   rows={4}
-                  placeholder="Paste the answer here"
-                  aria-label="Answer"
+                  placeholder={t('Paste the answer here')}
+                  aria-label={t('Answer')}
                   onChange={change}
                 />
               </>
@@ -1193,15 +1223,15 @@ function ImportNotes({
                       requestAnimationFrame(() => answer.current?.focus());
                     }}
                   >
-                    Back
+                    {t('Back')}
                   </Button>
                 )}
                 <Button type="submit" disabled={busy || !kept.length}>
                   {!kept.length
                     ? reviewing
-                      ? 'Import'
-                      : 'Review notes'
-                    : `${reviewing ? 'Import' : 'Review'} ${noteCount(kept.length)}`}
+                      ? t('Import')
+                      : t('Review notes')
+                    : `${reviewing ? t('Import') : t('Review')} ${noteCount(kept.length)}`}
                 </Button>
               </div>
             )}
@@ -1280,7 +1310,7 @@ export function Memory({
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
       if (!mounted.current || request.signal.aborted)
-        throw new DOMException('Request cancelled.', 'AbortError');
+        throw new DOMException(t('Request cancelled.'), 'AbortError');
       update(() => next);
       return next;
     } finally {
@@ -1385,7 +1415,7 @@ export function Memory({
       </span>
       <span className="memory-row-meta">
         {stage
-          ? item.expires && `Until ${formatCalendarDate(item.expires, format)}`
+          ? item.expires && tf('Until {0}', formatCalendarDate(item.expires, format))
           : stageLabel[item.status]}
       </span>
     </button>
@@ -1410,7 +1440,9 @@ export function Memory({
         ))
       ) : (
         <p className="memory-empty">
-          {search ? 'Nothing here.' : 'Nothing yet. Nod writes one after a task worth repeating.'}
+          {search
+            ? t('Nothing here.')
+            : t('Nothing yet. Nod writes one after a task worth repeating.')}
         </p>
       )
     ) : stage === 'archive' ? (
@@ -1430,7 +1462,7 @@ export function Memory({
           </button>
         ))
       ) : (
-        <p className="memory-empty">Nothing here.</p>
+        <p className="memory-empty">{t('Nothing here.')}</p>
       )
     ) : notes.length ? (
       memoryAreas.map((area) => {
@@ -1445,12 +1477,12 @@ export function Memory({
     ) : (
       <p className="memory-empty">
         {search || stage ? (
-          'Nothing here.'
+          t('Nothing here.')
         ) : (
           <>
-            Nothing yet. Tell Nod something to remember, add a note or{' '}
+            {t('Nothing yet. Tell Nod something to remember, add a note or')}{' '}
             <button type="button" onClick={() => setImporting(true)}>
-              import from another assistant
+              {t('import from another assistant')}
             </button>
             .
           </>
@@ -1549,7 +1581,7 @@ export function Memory({
               disabled={saving > 0}
               onCheckedChange={(saving) => void setting({ saving })}
             />
-            Save new notes
+            {t('Save new notes')}
           </label>
           <label className="memory-setting">
             <Switch
@@ -1558,16 +1590,18 @@ export function Memory({
               onCheckedChange={(sensitive) => void setting({ sensitive })}
             />
             <span className="memory-setting-copy">
-              <span>Include sensitive details</span>
-              <span className="memory-setting-hint">Such as health, religion and politics</span>
+              <span>{t('Include sensitive details')}</span>
+              <span className="memory-setting-hint">
+                {t('Such as health, religion and politics')}
+              </span>
             </span>
           </label>
         </div>
       )}
       {settingError && <Notice>{settingError}</Notice>}
-      {loadError && !view && <Notice>Could not load your memory.</Notice>}
+      {loadError && !view && <Notice>{t('Could not load your memory.')}</Notice>}
       {!view ? (
-        loading && <Loading label="Loading memory…" />
+        loading && <Loading label={t('Loading memory…')} />
       ) : pageMode ? (
         detail
       ) : (
@@ -1577,8 +1611,8 @@ export function Memory({
               className="memory-search"
               type="search"
               value={query}
-              placeholder="Search"
-              aria-label="Search memory"
+              placeholder={t('Search')}
+              aria-label={t('Search memory')}
               disabled={locked}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -1586,19 +1620,19 @@ export function Memory({
               ref={importButton}
               variant="ghost"
               size="sm"
-              aria-label="Import"
-              title="Import"
+              aria-label={t('Import')}
+              title={t('Import')}
               disabled={locked}
               onClick={() => setImporting(true)}
             >
               <Import size={16} aria-hidden="true" />
-              <span className="memory-bar-label">Import</span>
+              <span className="memory-bar-label">{t('Import')}</span>
             </Button>
             <Button
               variant="ghost"
               size="sm"
-              aria-label="Export"
-              title="Export"
+              aria-label={t('Export')}
+              title={t('Export')}
               disabled={locked || exporting}
               onClick={() => {
                 setExporting(true);
@@ -1609,11 +1643,11 @@ export function Memory({
               }}
             >
               <Download size={16} aria-hidden="true" />
-              <span className="memory-bar-label">Export</span>
+              <span className="memory-bar-label">{t('Export')}</span>
             </Button>
             <Button size="sm" disabled={locked} onClick={() => setAdding(true)}>
               <Plus size={16} aria-hidden="true" />
-              Add note
+              {t('Add note')}
             </Button>
           </div>
           <Stages counts={counts} selected={stage} onSelect={filter} disabled={locked} />

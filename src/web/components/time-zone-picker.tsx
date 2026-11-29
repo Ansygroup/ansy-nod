@@ -1,12 +1,13 @@
 import { SearchPicker } from './search-picker';
+import { t } from '../lib/i18n';
 
 const timeZoneLabels = {
-  choose: 'Choose time zone',
-  search: 'Search time zones',
-  placeholder: 'Search city or time zone',
-  clear: 'Clear time zone search',
-  list: 'Time zones',
-  empty: 'No time zones found.',
+  choose: t('Choose time zone'),
+  search: t('Search time zones'),
+  placeholder: t('Search city or time zone'),
+  clear: t('Clear time zone search'),
+  list: t('Time zones'),
+  empty: t('No time zones found.'),
 };
 
 export function TimeZonePicker({

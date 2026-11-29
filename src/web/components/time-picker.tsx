@@ -8,6 +8,7 @@ import {
   usesTwelveHourClock,
   type DateFormat,
 } from '../lib/date-format';
+import { tx, tf, t } from '../lib/i18n';
 
 type Segment = 'hours' | 'minutes';
 type TimePickerProps = {
@@ -159,9 +160,16 @@ export function TimePicker({
     setAnnouncement(
       fullTime
         ? twelveHour
-          ? 'Enter a valid 12-hour time, such as 9:30 AM.'
-          : 'Enter a valid 24-hour time, such as 09:30.'
-        : `${segment === 'hours' ? (twelveHour ? 'Hours must be from 1 to 12' : 'Hours must be from 00 to 23') : 'Minutes must be from 00 to 59'}. Your time is unchanged.`,
+          ? t('Enter a valid 12-hour time, such as 9:30 AM.')
+          : t('Enter a valid 24-hour time, such as 09:30.')
+        : tf(
+            '{0}. Your time is unchanged.',
+            segment === 'hours'
+              ? twelveHour
+                ? 'Hours must be from 1 to 12'
+                : 'Hours must be from 00 to 23'
+              : 'Minutes must be from 00 to 59',
+          ),
     );
     selectAfterRender(segment);
   }
@@ -306,7 +314,7 @@ export function TimePicker({
           {label}
         </label>
         <span className="settings-time-edited" id={editedId}>
-          {changed ? (saved ? `Was ${formatClockTime(saved, format)}` : 'Edited') : ''}
+          {changed ? (saved ? tf('Was {0}', formatClockTime(saved, format)) : t('Edited')) : ''}
         </span>
       </div>
       <div
@@ -328,15 +336,15 @@ export function TimePicker({
             size="sm"
             className="settings-time-period"
             disabled={disabled}
-            aria-label={`${label} period: ${shownPeriod}. Switch to ${shownNextPeriod}`}
-            title={`Switch to ${shownNextPeriod}`}
+            aria-label={tf('{0} period: {1}. Switch to {2}', label, shownPeriod, shownNextPeriod)}
+            title={tf('Switch to {0}', shownNextPeriod)}
             onClick={() => accept(nextPeriodTime)}
           >
             {shownPeriod}
           </Button>
         )}
         <ActionMenu
-          label={`Choose ${label.toLowerCase()} time`}
+          label={tf('Choose {0} time', label.toLowerCase())}
           contentClassName="settings-time-menu"
           open={open}
           onOpenChange={setOpen}
@@ -346,7 +354,7 @@ export function TimePicker({
               variant="ghost"
               size="icon"
               className="settings-time-toggle"
-              title={disabled ? undefined : `Choose ${label.toLowerCase()} time`}
+              title={disabled ? undefined : tf('Choose {0} time', label.toLowerCase())}
               disabled={disabled}
             >
               <ChevronDown size={14} aria-hidden="true" />
@@ -372,10 +380,12 @@ export function TimePicker({
         </ActionMenu>
       </div>
       <span className="sr-only" id={hintId}>
-        {twelveHour
-          ? '12-hour time. Type hours and minutes, then choose AM or PM. '
-          : '24-hour time. Type hours and minutes. '}
-        Up and down change the value; left and right move between hours and minutes.
+        {tx(
+          '{0}Up and down change the value; left and right move between hours and minutes.',
+          twelveHour
+            ? '12-hour time. Type hours and minutes, then choose AM or PM. '
+            : '24-hour time. Type hours and minutes. ',
+        )}
       </span>
       <span className="sr-only" role="status" aria-live="polite">
         {announcement}

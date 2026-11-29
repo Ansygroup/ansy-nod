@@ -4,6 +4,7 @@ import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import { Tabs } from './tabs';
 import { Button, Loading, SearchField } from './ui';
 import { Check, Copy, Maximize2, Minimize2, RefreshCw, X } from './icons';
+import { tx, t, tf } from '../lib/i18n';
 
 type Block = {
   type: string;
@@ -80,11 +81,11 @@ type TraceTurn = {
 type View = 'timeline' | 'prompt' | 'tools' | 'messages' | 'raw';
 
 const views: { value: View; label: string }[] = [
-  { value: 'timeline', label: 'Timeline' },
-  { value: 'prompt', label: 'System prompt' },
-  { value: 'tools', label: 'Tools' },
-  { value: 'messages', label: 'Messages' },
-  { value: 'raw', label: 'Raw' },
+  { value: 'timeline', label: t('Timeline') },
+  { value: 'prompt', label: t('System prompt') },
+  { value: 'tools', label: t('Tools') },
+  { value: 'messages', label: t('Messages') },
+  { value: 'raw', label: t('Raw') },
 ];
 const minimumWidth = 360;
 
@@ -119,8 +120,8 @@ function Copyable({ text, label }: { text: string; label: string }) {
     <Button
       variant="ghost"
       size="icon"
-      aria-label={copied ? 'Copied' : label}
-      title={copied ? 'Copied' : label}
+      aria-label={copied ? t('Copied') : label}
+      title={copied ? t('Copied') : label}
       onClick={() =>
         void navigator.clipboard?.writeText(text).then(
           () => setCopied(true),
@@ -165,7 +166,9 @@ function JsonValue({ value }: { value: unknown }): ReactNode {
             <summary>
               <span className="trace-json-key">{key}</span>
               <span className="trace-json-count">
-                {Array.isArray(item) ? `${item.length} items` : `${Object.keys(item).length} keys`}
+                {Array.isArray(item)
+                  ? tf('{0} items', item.length)
+                  : tf('{0} keys', Object.keys(item).length)}
               </span>
             </summary>
             <JsonValue value={item} />
@@ -220,9 +223,7 @@ function BlockView({ block }: { block: Block }) {
   if (block.type === 'toolCall')
     return (
       <div className="trace-block">
-        <span className="trace-label">
-          tool call · <code>{block.name}</code>
-        </span>
+        <span className="trace-label">{tx('tool call · {0}', <code>{block.name}</code>)}</span>
         <JsonValue value={block.arguments} />
       </div>
     );
@@ -244,7 +245,7 @@ function MessageView({
 }) {
   const role =
     message.role === 'toolResult'
-      ? `tool result · ${message.toolName ?? ''}${message.isError ? ' · error' : ''}`
+      ? tf('tool result · {0}{1}', message.toolName ?? '', message.isError ? t(' · error') : '')
       : message.role;
   const extra =
     message.role === 'system'
@@ -259,7 +260,9 @@ function MessageView({
       <summary>
         <span className="trace-label">{index + 1}</span>
         <span className="trace-message-role">{role}</span>
-        <span className="trace-label">{tokens(Math.round(messageSize(message) / 4))} tokens</span>
+        <span className="trace-label">
+          {tx('{0} tokens', tokens(Math.round(messageSize(message) / 4)))}
+        </span>
       </summary>
       {blocks(message.content).map((block, position) => (
         <BlockView key={position} block={block} />
@@ -288,7 +291,7 @@ function Timeline({
   );
   const span = Math.max(end - start, 1);
   if (!trace.calls.length)
-    return <p className="trace-empty">No model calls recorded for this turn yet.</p>;
+    return <p className="trace-empty">{t('No model calls recorded for this turn yet.')}</p>;
   return (
     <ol className="trace-timeline">
       {trace.calls.map((call, index) => {
@@ -310,10 +313,14 @@ function Timeline({
                 {callLabel(call)} · {call.model}
               </span>
               <span className="trace-call-meta">
-                {seconds(time(call.endedAt) - time(call.startedAt))} ·{' '}
-                {tokens(call.usage.inputTokens)} in · {tokens(call.usage.outputTokens)} out
-                {call.usage.costUsd !== null && ` · $${call.usage.costUsd.toFixed(4)}`}
-                {call.error && ` · ${call.error}`}
+                {tx(
+                  '{0} · {1} in · {2} out{3}{4}',
+                  seconds(time(call.endedAt) - time(call.startedAt)),
+                  tokens(call.usage.inputTokens),
+                  tokens(call.usage.outputTokens),
+                  call.usage.costUsd !== null && ` · $${call.usage.costUsd.toFixed(4)}`,
+                  call.error && ` · ${call.error}`,
+                )}
               </span>
               <span className="trace-track" aria-hidden="true">
                 <span
@@ -348,11 +355,15 @@ function ToolList({ tools }: { tools: TraceTool[] }) {
     <>
       <div className="trace-toolbar">
         <span>
-          {tools.length} tools · {tokens(Math.round(JSON.stringify(tools).length / 4))} tokens
+          {tx(
+            '{0} tools · {1} tokens',
+            tools.length,
+            tokens(Math.round(JSON.stringify(tools).length / 4)),
+          )}
         </span>
         <SearchField
-          aria-label="Filter tools"
-          placeholder="Filter tools"
+          aria-label={t('Filter tools')}
+          placeholder={t('Filter tools')}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onClear={() => setQuery('')}
@@ -362,10 +373,10 @@ function ToolList({ tools }: { tools: TraceTool[] }) {
         <details key={tool.name} className="trace-tool" open>
           <summary>
             <code>{tool.name}</code>
-            <span>{tokens(Math.round(JSON.stringify(tool).length / 4))} tokens</span>
+            <span>{tx('{0} tokens', tokens(Math.round(JSON.stringify(tool).length / 4)))}</span>
           </summary>
           <pre>{tool.description}</pre>
-          <span className="trace-label">input schema</span>
+          <span className="trace-label">{t('input schema')}</span>
           <pre>{json(tool.parameters)}</pre>
         </details>
       ))}
@@ -484,12 +495,12 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
     shown?.turn.startedAt &&
     (shown.turn.finishedAt ? time(shown.turn.finishedAt) : Date.now()) - time(shown.turn.startedAt);
   let body: ReactNode = null;
-  if (!current) body = <p className="trace-empty">No turns in this chat yet.</p>;
+  if (!current) body = <p className="trace-empty">{t('No turns in this chat yet.')}</p>;
   else if (!shown)
     body = error ? (
       <p role="alert">{error}</p>
     ) : loading ? (
-      <Loading label="Loading trace…" />
+      <Loading label={t('Loading trace…')} />
     ) : null;
   else if (view === 'timeline')
     body = (
@@ -504,7 +515,7 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
         />
         {shown.steps.length > 0 && (
           <>
-            <span className="trace-label">turn events</span>
+            <span className="trace-label">{t('turn events')}</span>
             <ol className="trace-steps">
               {shown.steps.map((step) => (
                 <li key={step.id}>
@@ -524,16 +535,20 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
       </>
     );
   else if (!selected)
-    body = <p className="trace-empty">No model calls recorded for this turn yet.</p>;
+    body = <p className="trace-empty">{t('No model calls recorded for this turn yet.')}</p>;
   else if (view === 'prompt')
     body = (
       <>
         <div className="trace-toolbar">
           <span>
-            Call {shown.calls.indexOf(selected) + 1} · {callLabel(selected)} ·{' '}
-            {selected.systemPrompt.length.toLocaleString()} characters
+            {tx(
+              'Call {0} · {1} · {2} characters',
+              shown.calls.indexOf(selected) + 1,
+              callLabel(selected),
+              selected.systemPrompt.length.toLocaleString(),
+            )}
           </span>
-          <Copyable text={selected.systemPrompt} label="Copy system prompt" />
+          <Copyable text={selected.systemPrompt} label={t('Copy system prompt')} />
         </div>
         <pre>{selected.systemPrompt}</pre>
       </>
@@ -544,11 +559,17 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
       <>
         <div className="trace-toolbar">
           <span>
-            Call {shown.calls.indexOf(selected) + 1} · {callLabel(selected)} · {selected.provider} ·{' '}
-            {selected.model} · {selected.messages.length} messages sent
+            {tx(
+              'Call {0} · {1} · {2} · {3} · {4} messages sent',
+              shown.calls.indexOf(selected) + 1,
+              callLabel(selected),
+              selected.provider,
+              selected.model,
+              selected.messages.length,
+            )}
           </span>
           <Button variant="ghost" size="sm" onClick={() => setMessagesOpen(!messagesOpen)}>
-            {messagesOpen ? 'Collapse all' : 'Expand all'}
+            {messagesOpen ? t('Collapse all') : t('Expand all')}
           </Button>
         </div>
         {selected.messages.map((message, index) => (
@@ -575,8 +596,8 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
     body = (
       <>
         <div className="trace-toolbar">
-          <span>Everything stored for this turn</span>
-          <Copyable text={json(shown)} label="Copy raw trace" />
+          <span>{t('Everything stored for this turn')}</span>
+          <Copyable text={json(shown)} label={t('Copy raw trace')} />
         </div>
         <pre>{json(shown)}</pre>
       </>
@@ -586,13 +607,13 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
       ref={root}
       className={`artifact-drawer trace-drawer${expanded ? ' is-expanded' : ''}`}
       style={expanded ? undefined : { width, ['--artifact-width' as string]: `${width}px` }}
-      aria-label="Turn trace"
+      aria-label={t('Turn trace')}
     >
       <div
         className="artifact-drawer-resize"
         role="separator"
         aria-orientation="vertical"
-        aria-label="Resize trace"
+        aria-label={t('Resize trace')}
         aria-valuemin={minimumWidth}
         aria-valuemax={widest(pageWidth)}
         aria-valuenow={width}
@@ -639,17 +660,19 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
       <div className="artifact-drawer-panel">
         <header className="artifact-drawer-header">
           <div className="artifact-drawer-title">
-            <h2>Trace</h2>
+            <h2>{t('Trace')}</h2>
             <select
               className="trace-turn-picker"
-              aria-label="Turn"
+              aria-label={t('Turn')}
               value={follow ? '' : current}
               onChange={(event) => {
                 setFollow(event.target.value === '');
                 setTurnId(event.target.value || recent[0]?.id);
               }}
             >
-              <option value="">Latest turn{recent[0] ? ` · ${recent[0].status}` : ''}</option>
+              <option value="">
+                {tx('Latest turn{0}', recent[0] ? ` · ${recent[0].status}` : '')}
+              </option>
               {recent.map((turn) => (
                 <option key={turn.id} value={turn.id}>
                   {new Date(turn.startedAt).toLocaleTimeString()} · {turn.source} · {turn.status} ·{' '}
@@ -662,8 +685,8 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
             <Button
               variant="ghost"
               size="icon"
-              aria-label={expanded ? 'Exit full screen' : 'Full screen'}
-              title={expanded ? 'Exit full screen' : 'Full screen'}
+              aria-label={expanded ? t('Exit full screen') : t('Full screen')}
+              title={expanded ? t('Exit full screen') : t('Full screen')}
               aria-pressed={expanded}
               onClick={() => setExpanded(!expanded)}
             >
@@ -672,8 +695,8 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Reload trace"
-              title="Reload"
+              aria-label={t('Reload trace')}
+              title={t('Reload')}
               disabled={!current || loading}
               onClick={() => current && void load(current)}
             >
@@ -682,8 +705,8 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Close trace"
-              title="Close"
+              aria-label={t('Close trace')}
+              title={t('Close')}
               onClick={onClose}
             >
               <X size={16} />
@@ -697,22 +720,22 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
               <dd>{duration ? seconds(duration) : '–'}</dd>
             </div>
             <div>
-              <dt>model calls</dt>
+              <dt>{t('model calls')}</dt>
               <dd>{shown.calls.length}</dd>
             </div>
             <div>
-              <dt>tool calls</dt>
+              <dt>{t('tool calls')}</dt>
               <dd>{totals.tools}</dd>
             </div>
             <div>
-              <dt>tokens in</dt>
+              <dt>{t('tokens in')}</dt>
               <dd>
                 {tokens(totals.input)}
-                {totals.cached > 0 && <small> · {tokens(totals.cached)} cached</small>}
+                {totals.cached > 0 && <small> {tx('· {0} cached', tokens(totals.cached))}</small>}
               </dd>
             </div>
             <div>
-              <dt>tokens out</dt>
+              <dt>{t('tokens out')}</dt>
               <dd>{tokens(totals.output)}</dd>
             </div>
             <div>
@@ -724,7 +747,7 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
         <Tabs
           id={id}
           panelId={`${id}-panel`}
-          label="Trace view"
+          label={t('Trace view')}
           items={views}
           value={view}
           onValueChange={setView}

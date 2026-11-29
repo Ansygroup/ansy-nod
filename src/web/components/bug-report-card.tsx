@@ -10,6 +10,7 @@ import { ActionCard } from './action-card';
 import { FeedbackDiagnostics, feedbackReportData } from './feedback-diagnostics';
 import { AlertCircle, Bug, Check, Send } from './icons';
 import { Button } from './ui';
+import { t } from '../lib/i18n';
 
 type Draft = {
   summary: string;
@@ -59,7 +60,7 @@ export function BugReportCard({
   function applyReceipt(value: FeedbackReceipt) {
     setReceipt(value);
     setError(
-      value.status === 'rejected' ? value.message || 'Couldn’t send the report. Try again.' : '',
+      value.status === 'rejected' ? value.message || t('Couldn’t send the report. Try again.') : '',
     );
   }
 
@@ -147,7 +148,7 @@ export function BugReportCard({
           <div className="action-card-note" role="status">
             <p className="action-card-note-title">
               <AlertCircle size={16} aria-hidden="true" />
-              Delivery not confirmed yet
+              {t('Delivery not confirmed yet')}
             </p>
             {sent.message && <p>{sent.message}</p>}
             <button
@@ -165,14 +166,14 @@ export function BugReportCard({
                 }
               }}
             >
-              Check again
+              {t('Check again')}
             </button>
           </div>
         ) : sent?.status === 'partial' ? (
           <div className="action-card-note" role="status">
             <p className="action-card-note-title">
               <AlertCircle size={16} aria-hidden="true" />
-              Sent without the diagnostic report
+              {t('Sent without the diagnostic report')}
             </p>
             {sent.message && <p>{sent.message}</p>}
             {error && (
@@ -187,7 +188,7 @@ export function BugReportCard({
                 target="_blank"
                 rel="noreferrer"
               >
-                View report
+                {t('View report')}
               </a>
             )}
             {sent.canRetryAttachments && (
@@ -212,7 +213,7 @@ export function BugReportCard({
                   }
                 }}
               >
-                Send the report again
+                {t('Send the report again')}
               </button>
             )}
           </div>
@@ -220,7 +221,7 @@ export function BugReportCard({
           <div className="action-card-footer">
             <span className="action-card-status" data-state="done" role="status">
               <Check size={16} aria-hidden="true" />
-              Sent to the Nod team
+              {t('Sent to the Nod team')}
             </span>
             {sent.issueUrl && (
               <a
@@ -229,7 +230,7 @@ export function BugReportCard({
                 target="_blank"
                 rel="noreferrer"
               >
-                View report
+                {t('View report')}
               </a>
             )}
           </div>
@@ -241,11 +242,11 @@ export function BugReportCard({
               </p>
             )}
             {draft && !draft.enabled && (
-              <p className="bug-report-card-note">Sending isn’t enabled in this build.</p>
+              <p className="bug-report-card-note">{t('Sending isn’t enabled in this build.')}</p>
             )}
             <Button type="button" disabled={busy || !draft?.enabled} onClick={() => void send()}>
               <Send size={16} aria-hidden="true" />
-              {busy ? 'Sending…' : 'Send report'}
+              {busy ? t('Sending…') : t('Send report')}
             </Button>
           </div>
         )

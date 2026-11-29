@@ -5,6 +5,7 @@ import { reactionEmoji } from '../../shared/emoji';
 import { reactionName } from '../lib/reactions';
 import { Loading } from './ui';
 import { currentTheme, subscribeTheme } from '../lib/theme';
+import { t } from '../lib/i18n';
 
 const commonReactions = ['👍', '❤️', '😂', '🎉', '😮', '🙏'];
 
@@ -32,7 +33,7 @@ const EmojiCatalog = lazy(async () => {
           height="100%"
           categoryIcons={categoryIcons}
           autoFocusSearch
-          searchPlaceholder="Search emoji"
+          searchPlaceholder={t('Search emoji')}
           previewConfig={{ showPreview: false }}
           categories={[
             { category: Categories.SMILEYS_PEOPLE, name: 'Smileys and people' },
@@ -76,7 +77,7 @@ export default function ReactionPicker({
   }, [expanded]);
   if (expanded)
     return (
-      <Suspense fallback={<Loading label="Loading emoji…" />}>
+      <Suspense fallback={<Loading label={t('Loading emoji…')} />}>
         <EmojiCatalog onSelect={onSelect} />
       </Suspense>
     );
@@ -84,7 +85,7 @@ export default function ReactionPicker({
     <div
       className="chat-reaction-strip"
       role="toolbar"
-      aria-label="Quick reactions"
+      aria-label={t('Quick reactions')}
       ref={strip}
       onKeyDown={(event) => {
         if (
@@ -123,11 +124,11 @@ export default function ReactionPicker({
           </button>
         </Tooltip>
       ))}
-      <Tooltip content="More emoji">
+      <Tooltip content={t('More emoji')}>
         <button
           type="button"
           className="chat-reaction-more"
-          aria-label="More emoji"
+          aria-label={t('More emoji')}
           tabIndex={active === commonReactions.length ? 0 : -1}
           onFocus={() => setActive(commonReactions.length)}
           onClick={onExpand}

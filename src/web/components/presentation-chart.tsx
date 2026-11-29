@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Presentation } from '../../shared/presentation';
+import { tx, t, tf } from '../lib/i18n';
 
 type ChartVisual = Extract<Presentation, { type: 'chart' }>;
 type Series = ChartVisual['series'][number];
@@ -58,7 +59,9 @@ function Reading({
       aria-atomic="true"
     >
       <span className="chart-reading-label">{label}</span>
-      {visual.unit && <span className="chart-reading-unit">Values in {visual.unit}</span>}
+      {visual.unit && (
+        <span className="chart-reading-unit">{tx('Values in {0}', visual.unit)}</span>
+      )}
       <dl>
         {series.map((item) => {
           const point = item.points.find((point) => point.label === label);
@@ -68,7 +71,7 @@ function Reading({
                 <i style={{ background: colours[visual.series.indexOf(item)] }} />
                 {item.label}
               </dt>
-              <dd>{point ? exact(point.value) : 'Not supplied'}</dd>
+              <dd>{point ? exact(point.value) : t('Not supplied')}</dd>
             </div>
           );
         })}
@@ -132,7 +135,7 @@ function CartesianChart({ visual }: { visual: ChartVisual }) {
   return (
     <>
       <div className="chart-header">
-        <div className="chart-legend" aria-label="Chart series">
+        <div className="chart-legend" aria-label={t('Chart series')}>
           {visual.series.map((series, index) =>
             visual.series.length > 1 ? (
               <button
@@ -199,7 +202,11 @@ function CartesianChart({ visual }: { visual: ChartVisual }) {
               viewBox={`0 0 ${width} 224`}
               tabIndex={0}
               role="group"
-              aria-label={`${visual.title}. ${[visual.xLabel, visual.yLabel].filter(Boolean).join('. ')}. Use arrow keys to inspect data points.`}
+              aria-label={tf(
+                '{0}. {1}. Use arrow keys to inspect data points.',
+                visual.title,
+                [visual.xLabel, visual.yLabel].filter(Boolean).join('. '),
+              )}
               aria-describedby={active ? readingId : undefined}
               onFocus={() => setActive(true)}
               onKeyDown={(event) => {
@@ -297,7 +304,7 @@ function CartesianChart({ visual }: { visual: ChartVisual }) {
             </svg>
           </>
         ) : (
-          <div className="chart-bars" aria-label={visual.xLabel || 'Chart categories'}>
+          <div className="chart-bars" aria-label={visual.xLabel || t('Chart categories')}>
             {labels.map((label, index) => (
               <button
                 type="button"
@@ -305,7 +312,7 @@ function CartesianChart({ visual }: { visual: ChartVisual }) {
                 className="chart-bar-row"
                 tabIndex={selected === index ? 0 : -1}
                 aria-pressed={active && selected === index}
-                aria-label={`${label}. ${visible.map((series) => `${series.label}: ${series.points.find((point) => point.label === label)?.value ?? 'not supplied'} ${visual.unit || ''}`).join('. ')}`}
+                aria-label={`${label}. ${visible.map((series) => `${series.label}: ${series.points.find((point) => point.label === label)?.value ?? t('not supplied')} ${visual.unit || ''}`).join('. ')}`}
                 onFocus={(event) => {
                   setSelected(index);
                   setReadingTop(event.currentTarget.offsetTop);
@@ -403,7 +410,7 @@ function CartesianChart({ visual }: { visual: ChartVisual }) {
           <caption>{visual.title}</caption>
           <thead>
             <tr>
-              <th scope="col">{visual.xLabel || 'Category'}</th>
+              <th scope="col">{visual.xLabel || t('Category')}</th>
               {visual.series.map((series) => (
                 <th scope="col" key={series.id}>
                   {series.label}
@@ -418,7 +425,7 @@ function CartesianChart({ visual }: { visual: ChartVisual }) {
                 <th scope="row">{label}</th>
                 {visual.series.map((series) => {
                   const point = series.points.find((point) => point.label === label);
-                  return <td key={series.id}>{point ? exact(point.value) : 'Not supplied'}</td>;
+                  return <td key={series.id}>{point ? exact(point.value) : t('Not supplied')}</td>;
                 })}
               </tr>
             ))}
@@ -473,7 +480,12 @@ function RadialChart({ visual }: { visual: ChartVisual }) {
             className={`presentation-chart chart-radial-plot${current ? ' has-selection' : ''}`}
             viewBox="12 12 216 216"
             role="img"
-            aria-label={`${visual.title}. Total: ${exact(Number(total.toPrecision(15)))} ${visual.unit || ''}. Select a category in the legend to inspect it.`}
+            aria-label={tf(
+              '{0}. Total: {1} {2}. Select a category in the legend to inspect it.',
+              visual.title,
+              exact(Number(total.toPrecision(15))),
+              visual.unit || '',
+            )}
           >
             {points.map((point, index) => {
               const start = angle;
@@ -505,11 +517,11 @@ function RadialChart({ visual }: { visual: ChartVisual }) {
                 {tick(current?.value ?? total)}
                 {percentages ? '%' : ''}
               </strong>
-              <span>{current?.label ?? 'Total'}</span>
+              <span>{current?.label ?? t('Total')}</span>
             </div>
           )}
         </div>
-        <div className="chart-slices" aria-label="Chart categories">
+        <div className="chart-slices" aria-label={t('Chart categories')}>
           {points.map((point, index) => (
             <button
               type="button"

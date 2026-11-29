@@ -6,6 +6,7 @@ import { pageDataCache } from '../lib/page-data-cache';
 import { subscribeAppEvents } from '../lib/app-events';
 import { feedbackClient } from '../lib/feedback-client';
 import { recordFeedbackError } from '../lib/feedback-errors';
+import { t } from '../lib/i18n';
 
 export function useAppState(accountId?: string) {
   const [state, setState] = useState<AppState | null>(null);
@@ -95,7 +96,7 @@ export function useAppState(accountId?: string) {
         if (active.current && !controller.signal.aborted && version === requestVersion.current)
           setError(
             signal.aborted && signal.reason?.name === 'TimeoutError'
-              ? 'The chat update did not finish within 15 seconds.'
+              ? t('The chat update did not finish within 15 seconds.')
               : errorMessage(cause),
           );
       } finally {
@@ -200,7 +201,7 @@ export function useAppState(accountId?: string) {
           }
         } catch {
           recordFeedbackError('error', 'stream message could not be read');
-          setError('An update could not be read. Refresh the page to reconnect.');
+          setError(t('An update could not be read. Refresh the page to reconnect.'));
         }
       },
     });

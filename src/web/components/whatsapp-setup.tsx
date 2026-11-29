@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import type { ChannelLinkStatus, ChannelSetupSummary } from '../../shared/contracts';
 import { api, errorMessage } from '../lib/api';
 import { Button, Checkbox, Notice } from './ui';
+import { tx, t } from '../lib/i18n';
 
 export function WhatsAppSetup({
   setup,
@@ -147,12 +148,15 @@ export function WhatsAppSetup({
           }}
         >
           <p>
-            Scan the code with the phone whose WhatsApp Nod will use. Then write to Nod in{' '}
-            <strong>Message yourself</strong>.
+            {tx(
+              'Scan the code with the phone whose WhatsApp Nod will use. Then write to Nod in {0}.',
+              <strong>{t('Message yourself')}</strong>,
+            )}
           </p>
           <p>
-            WhatsApp doesn’t officially support this connection, so there’s a small risk of account
-            restrictions. Nod only messages you. A separate number keeps your own chats safe.
+            {t(
+              'WhatsApp doesn’t officially support this connection, so there’s a small risk of account restrictions. Nod only messages you. A separate number keeps your own chats safe.',
+            )}
           </p>
           <label className="channel-policy">
             <Checkbox
@@ -162,25 +166,26 @@ export function WhatsAppSetup({
               onChange={(event) => setPolicy(event.target.checked)}
             />
             <span>
-              I understand this risk and have checked the{' '}
-              <a
-                href="https://www.whatsapp.com/legal/terms-of-service"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                WhatsApp terms
-              </a>
-              .
+              {tx(
+                'I understand this risk and have checked the {0}.',
+                <a
+                  href="https://www.whatsapp.com/legal/terms-of-service"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t('WhatsApp terms')}
+                </a>,
+              )}
             </span>
           </label>
           <div className="channel-wizard-actions">
             <Button type="submit" disabled={busy || !ready || !policy}>
-              {busy ? 'Preparing connection…' : 'Show QR code'}
+              {busy ? t('Preparing connection…') : t('Show QR code')}
             </Button>
           </div>
           {onCloud && (
             <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onCloud}>
-              Use Meta Cloud API instead
+              {t('Use Meta Cloud API instead')}
             </Button>
           )}
         </form>
@@ -191,7 +196,7 @@ export function WhatsAppSetup({
               <>
                 <div className="whatsapp-connected-identity">
                   <strong>
-                    {link?.accountName || setup?.accountName || 'Your WhatsApp account'}
+                    {link?.accountName || setup?.accountName || t('Your WhatsApp account')}
                   </strong>
                   {(link?.accountHandle || setup?.accountHandle) && (
                     <span>{link?.accountHandle || setup?.accountHandle}</span>
@@ -205,12 +210,13 @@ export function WhatsAppSetup({
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Open WhatsApp
+                      {t('Open WhatsApp')}
                     </a>
                   ) : (
-                    'Open WhatsApp'
+                    t('Open WhatsApp')
                   )}
-                  , select <strong>Message yourself</strong>, and send Nod a message.
+                  {t(', select')} <strong>{t('Message yourself')}</strong>
+                  {t(', and send Nod a message.')}
                 </p>
                 {phoneUrl && waitingPhone ? (
                   <div className="whatsapp-setup-phone">
@@ -220,17 +226,18 @@ export function WhatsAppSetup({
                         size={152}
                         marginSize={4}
                         level="M"
-                        title="Open WhatsApp on your other phone"
+                        title={t('Open WhatsApp on your other phone')}
                       />
                     </div>
                     <p>
-                      Scan with your other phone and send the message that opens. The code works for
-                      15 minutes.
+                      {t(
+                        'Scan with your other phone and send the message that opens. The code works for 15 minutes.',
+                      )}
                     </p>
                   </div>
                 ) : (
                   <>
-                    {setup?.pairedUser && <p>Also from {setup.pairedUser}.</p>}
+                    {setup?.pairedUser && <p>{tx('Also from {0}.', setup.pairedUser)}</p>}
                     {onPhone && (
                       <Button
                         type="button"
@@ -239,7 +246,7 @@ export function WhatsAppSetup({
                         disabled={busy}
                         onClick={async () => setPhoneUrl(await onPhone())}
                       >
-                        Write from another phone
+                        {t('Write from another phone')}
                       </Button>
                     )}
                   </>
@@ -248,8 +255,10 @@ export function WhatsAppSetup({
             ) : state === 'awaiting_scan' ? (
               <>
                 <p>
-                  In WhatsApp, open <strong>Settings → Linked Devices → Link a Device</strong>, then
-                  scan this code.
+                  {tx(
+                    'In WhatsApp, open {0}, then scan this code.',
+                    <strong>{t('Settings → Linked Devices → Link a Device')}</strong>,
+                  )}
                 </p>
                 {link?.qr && link.expiresAt && Date.parse(link.expiresAt) > Date.now() ? (
                   <div className="whatsapp-setup-qr">
@@ -258,32 +267,32 @@ export function WhatsAppSetup({
                       size={196}
                       marginSize={4}
                       level="M"
-                      title="Link WhatsApp to Nod"
+                      title={t('Link WhatsApp to Nod')}
                     />
                   </div>
                 ) : (
-                  <p>Waiting for a new QR code…</p>
+                  <p>{t('Waiting for a new QR code…')}</p>
                 )}
               </>
             ) : state === 'connecting' || state === 'disconnected' ? (
               <p>
                 {state === 'connecting'
-                  ? 'Connecting to WhatsApp…'
-                  : (link?.error ?? 'WhatsApp is disconnected. Nod is trying to connect again.')}
+                  ? t('Connecting to WhatsApp…')
+                  : (link?.error ?? t('WhatsApp is disconnected. Nod is trying to connect again.'))}
               </p>
             ) : (
               <Notice>
                 {link?.error ??
                   (state === 'expired'
-                    ? 'The QR setup expired. Start again to get a new code.'
+                    ? t('The QR setup expired. Start again to get a new code.')
                     : state === 'logged_out'
-                      ? 'WhatsApp signed out this device. Link the account again.'
-                      : 'WhatsApp could not connect. Check your connection, then try again.')}
+                      ? t('WhatsApp signed out this device. Link the account again.')
+                      : t('WhatsApp could not connect. Check your connection, then try again.'))}
               </Notice>
             )}
           </div>
           {!hasAccount && link?.pairingId && !canRestart && (
-            <p className="whatsapp-setup-hint">Closing this window cancels setup.</p>
+            <p className="whatsapp-setup-hint">{t('Closing this window cancels setup.')}</p>
           )}
           {(hasAccount || canRestart) && (
             <div className="channel-wizard-actions">
@@ -294,12 +303,12 @@ export function WhatsAppSetup({
                   disabled={busy || restarting}
                   onClick={onDisconnect}
                 >
-                  Disconnect
+                  {t('Disconnect')}
                 </Button>
               )}
               {state === 'connected' && (
                 <Button type="button" onClick={onDone}>
-                  Done
+                  {t('Done')}
                 </Button>
               )}
               {canRestart && (
@@ -308,7 +317,7 @@ export function WhatsAppSetup({
                   onClick={() => void restart()}
                   disabled={busy || restarting || !link?.pairingId}
                 >
-                  {restarting ? 'Preparing connection…' : 'Start again'}
+                  {restarting ? t('Preparing connection…') : t('Start again')}
                 </Button>
               )}
             </div>

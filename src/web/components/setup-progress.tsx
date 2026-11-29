@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NodGlyph } from './motion';
 import { desktopRuntimeAvailable } from '../lib/desktop';
+import { tx, t, tf } from '../lib/i18n';
 
 function useUnchanged(value: number | undefined, milliseconds: number) {
   const [unchanged, setUnchanged] = useState<number>();
@@ -21,8 +22,10 @@ function downloadLine(fraction: number, secondsLeft: number | undefined, waiting
   const minutes = Math.round(secondsLeft / 60);
   const hours = Math.floor(minutes / 60);
   const left =
-    hours > 0 ? `${hours} hr${minutes % 60 ? ` ${minutes % 60} min` : ''}` : `${minutes} min`;
-  return `${percent} · About ${left} left`;
+    hours > 0
+      ? tf('{0} hr{1}', hours, minutes % 60 ? ' ' + tf('{0} min', minutes % 60) : '')
+      : tf('{0} min', minutes);
+  return tf('{0} · About {1} left', percent, left);
 }
 
 export function SetupProgress({
@@ -82,14 +85,14 @@ export function SetupProgress({
         </div>
         {error && details && (
           <details className="setup-progress-details" data-analytics-private>
-            <summary>Details</summary>
+            <summary>{t('Details')}</summary>
             <pre>{details}</pre>
           </details>
         )}
         {fraction !== undefined && (
           <progress
             className="setup-progress-download"
-            aria-label="Download progress"
+            aria-label={t('Download progress')}
             aria-valuetext={line}
             max={1}
             value={fraction}
@@ -99,9 +102,10 @@ export function SetupProgress({
       </div>
       <footer className="setup-progress-footer">
         <p className="setup-progress-note">
-          Your workspace, browser and data stay on {local ? 'this computer' : 'your server'}. Your
-          chosen AI providers process requests; browsing and connected apps contact external
-          services.
+          {tx(
+            'Your workspace, browser and data stay on {0}. Your chosen AI providers process requests; browsing and connected apps contact external services.',
+            local ? 'this computer' : 'your server',
+          )}
         </p>
         {footer}
       </footer>

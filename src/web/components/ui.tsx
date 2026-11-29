@@ -6,6 +6,7 @@ import { LoaderCircle, Search, X } from './icons';
 import { cn } from '../lib/utils';
 import { PasswordInput } from './password-input';
 import { Tooltip, type TooltipProps } from './tooltip';
+import { t } from '../lib/i18n';
 
 const buttonVariants = cva('button', {
   variants: {
@@ -116,7 +117,7 @@ export function DialogContent({
         {children}
         <DialogPrimitive.Close
           className="button button-ghost button-icon dialog-close"
-          aria-label="Close"
+          aria-label={t('Close')}
         >
           <X size={16} />
         </DialogPrimitive.Close>
@@ -175,7 +176,7 @@ export function SearchField({
   className,
   inputRef,
   onClear,
-  clearLabel = 'Clear search',
+  clearLabel = t('Clear search'),
   ...props
 }: React.InputHTMLAttributes<HTMLInputElement> & {
   inputRef?: React.Ref<HTMLInputElement>;
@@ -244,7 +245,7 @@ export function Notice({
           variant="ghost"
           size="icon"
           className="notice-dismiss"
-          aria-label="Dismiss notification"
+          aria-label={t('Dismiss notification')}
           onClick={onDismiss}
         >
           <X size={16} aria-hidden="true" />

@@ -39,7 +39,7 @@ import { ScheduleRow } from './schedule';
 import { ScheduleIdeas } from '../components/schedule-ideas';
 import { LiveLine } from '../components/live-line';
 import { WorkModel } from '../components/model-choices';
-import { t } from '../lib/i18n';
+import { t, tx, tf } from '../lib/i18n';
 
 const icons = {
   queued: Clock,
@@ -57,7 +57,7 @@ const showMessage = (messageId: string) =>
 
 function TaskActivity({ id }: { id: string }) {
   const data = usePageData<TaskDetail>(`/api/tasks/${id}`);
-  if (data.error) return <Notice>Could not load activity.</Notice>;
+  if (data.error) return <Notice>{t('Could not load activity.')}</Notice>;
   const rows: Array<TaskDetail['events'][number] & { count: number }> = [];
   for (const event of data.data?.events ?? []) {
     const last = rows.at(-1);
@@ -88,9 +88,9 @@ function TaskActivity({ id }: { id: string }) {
           ) : (
             <span>
               {event.type === 'tool_failed' && (
-                <CircleAlert size={14} aria-label="Failed" className="task-activity-failed" />
+                <CircleAlert size={14} aria-label={t('Failed')} className="task-activity-failed" />
               )}
-              {event.parentRunId ? 'Helper · ' : ''}
+              {event.parentRunId ? t('Helper · ') : ''}
               {event.summary}
               {event.site ? ` · ${event.site}` : ''}
               {event.count > 1 ? ` ×${event.count}` : ''}
@@ -107,17 +107,17 @@ function TaskCommands({ id }: { id: string }) {
   const commands = data.data?.commands ?? [];
   const [selected, setSelected] = useState<string | null>(null);
   return (
-    <section className="task-commands" aria-label="Workspace commands">
+    <section className="task-commands" aria-label={t('Workspace commands')}>
       <p className="task-commands-where">
         <LockKeyhole size={14} aria-hidden="true" />
-        Nod runs these in its isolated workspace. You can view them here.
+        {t('Nod runs these in its isolated workspace. You can view them here.')}
       </p>
       {data.error ? (
         <Notice>{data.error}</Notice>
       ) : !data.data ? (
-        <Loading label="Loading commands…" />
+        <Loading label={t('Loading commands…')} />
       ) : !commands.length ? (
-        <p className="task-preview-meta">No commands yet.</p>
+        <p className="task-preview-meta">{t('No commands yet.')}</p>
       ) : (
         <ol role="list">
           {commands.map((command) => (
@@ -129,7 +129,7 @@ function TaskCommands({ id }: { id: string }) {
                   : undefined
               }
             >
-              {command.helper && <small>Helper</small>}
+              {command.helper && <small>{t('Helper')}</small>}
               <WorkspaceCommandLine command={command} onOpen={() => setSelected(command.id)} />
             </li>
           ))}
@@ -164,7 +164,7 @@ export function TaskCard({ task, live }: { task: Task; live?: Activity }) {
   const startMessage = task.questionMessageId ?? task.messageId;
   const line =
     expanded && task.status === 'needs_you'
-      ? task.now || 'Waiting for your answer'
+      ? task.now || t('Waiting for your answer')
       : taskHeadline(task);
   const showLive = live && (task.status === 'working' || task.status === 'queued') ? live : null;
   return (
@@ -219,7 +219,7 @@ export function TaskCard({ task, live }: { task: Task; live?: Activity }) {
           <div className="task-preview-body">
             <InlineName
               value={task.title}
-              label="task title"
+              label={t('task title')}
               save={async (title) => {
                 await api(`/api/tasks/${task.id}`, {
                   method: 'PATCH',
@@ -267,27 +267,27 @@ export function TaskCard({ task, live }: { task: Task; live?: Activity }) {
               <Clock size={16} aria-hidden="true" />
               <span>
                 {task.closedAt
-                  ? `${task.status === 'cancelled' ? 'Stopped' : 'Finished'} ${formatDateTime(task.closedAt, format)}`
-                  : `Started ${formatDateTime(task.createdAt, format)}`}
+                  ? `${task.status === 'cancelled' ? t('Stopped') : t('Finished')} ${formatDateTime(task.closedAt, format)}`
+                  : tf('Started {0}', formatDateTime(task.createdAt, format))}
               </span>
             </p>
             {!closed(task) && (task.waitingFor.length > 0 || task.nextCheck || task.doneWhen) && (
               <ul className="task-facts">
                 {task.waitingFor.map((wait) => (
                   <li key={`${wait.who}:${wait.via}`}>
-                    <span>Waiting on</span>
+                    <span>{t('Waiting on')}</span>
                     {wait.who} · {wait.via}
                   </li>
                 ))}
                 {task.nextCheck && (
                   <li>
-                    <span>Next check</span>
+                    <span>{t('Next check')}</span>
                     {when(task.nextCheck)}
                   </li>
                 )}
                 {task.doneWhen && (
                   <li>
-                    <span>Done when</span>
+                    <span>{t('Done when')}</span>
                     {task.doneWhen}
                   </li>
                 )}
@@ -295,7 +295,7 @@ export function TaskCard({ task, live }: { task: Task; live?: Activity }) {
             )}
             {!closed(task) && task.work && <WorkModel task={task} />}
             {(task.revision ?? 0) > (task.appliedRevision ?? 0) && !closed(task) && (
-              <p className="task-preview-meta">Owner update queued</p>
+              <p className="task-preview-meta">{t('Owner update queued')}</p>
             )}
             <div className="task-preview-actions">
               {handoffMessage ? (
@@ -308,7 +308,7 @@ export function TaskCard({ task, live }: { task: Task; live?: Activity }) {
                   }}
                 >
                   <Globe2 size={16} aria-hidden="true" />
-                  Open browser
+                  {t('Open browser')}
                 </Button>
               ) : (
                 startMessage && (
@@ -321,7 +321,7 @@ export function TaskCard({ task, live }: { task: Task; live?: Activity }) {
                     }}
                   >
                     <MessageSquare size={16} aria-hidden="true" />
-                    Show in chat
+                    {t('Show in chat')}
                   </Button>
                 )
               )}
@@ -334,7 +334,7 @@ export function TaskCard({ task, live }: { task: Task; live?: Activity }) {
                   setShowActivity(!showActivity);
                 }}
               >
-                {showActivity ? 'Hide activity' : 'Show activity'}
+                {showActivity ? t('Hide activity') : t('Show activity')}
               </Button>
               <Button
                 variant="ghost"
@@ -345,7 +345,7 @@ export function TaskCard({ task, live }: { task: Task; live?: Activity }) {
                   setShowCommands(!showCommands);
                 }}
               >
-                {showCommands ? 'Hide commands' : 'Show commands'}
+                {showCommands ? t('Hide commands') : t('Show commands')}
               </Button>
               {!closed(task) && (
                 <Button
@@ -365,7 +365,7 @@ export function TaskCard({ task, live }: { task: Task; live?: Activity }) {
                     }
                   }}
                 >
-                  {stopping ? 'Stopping…' : 'Stop this task'}
+                  {stopping ? t('Stopping…') : t('Stop this task')}
                 </Button>
               )}
             </div>
@@ -391,9 +391,9 @@ function LoadError({
 }) {
   return (
     <Notice>
-      Could not load {what}.{' '}
+      {t('Could not load')} {what}.{' '}
       <Button variant="ghost" size="sm" disabled={refreshing} onClick={() => void retry()}>
-        {refreshing ? 'Retrying…' : 'Try again'}
+        {refreshing ? t('Retrying…') : t('Try again')}
       </Button>
     </Notice>
   );
@@ -437,7 +437,7 @@ export function Scheduled({
       <header className="page-heading secondary-heading">
         <PageTitle path="/tasks" />
         <div className="secondary-heading-actions">
-          <Button variant="ghost" size="sm" onClick={() => onAsk('Show my rules')}>
+          <Button variant="ghost" size="sm" onClick={() => onAsk(t('Show my rules'))}>
             {t('Rules')}
           </Button>
           {!empty && <NewPlan onAsk={onAsk} />}
@@ -463,7 +463,7 @@ export function Scheduled({
       {finished.length > 0 && (
         <details className="schedule-inactive">
           <summary>
-            Finished <span>{finished.length}</span>
+            {tx('Finished {0}', <span>{finished.length}</span>)}
             <ChevronDown size={16} aria-hidden="true" />
           </summary>
           <div className="saved-plan-list">
@@ -474,7 +474,7 @@ export function Scheduled({
         </details>
       )}
       {!schedules.data ? (
-        schedules.loading && <Pending label="Loading schedules…" />
+        schedules.loading && <Pending label={t('Loading schedules…')} />
       ) : (
         <>
           {upcoming.length ? (
@@ -504,12 +504,12 @@ export function Scheduled({
               <span className="schedule-empty-note">{t('Start with a conversation.')}</span>
             </section>
           ) : (
-            <p className="muted">No upcoming schedules.</p>
+            <p className="muted">{t('No upcoming schedules.')}</p>
           )}
           {inactive.length > 0 && (
             <details className="schedule-inactive" ref={inactiveGroup} open={showInactiveByDefault}>
               <summary>
-                Inactive <span>{inactive.length}</span>
+                {tx('Inactive {0}', <span>{inactive.length}</span>)}
                 <ChevronDown size={16} aria-hidden="true" />
               </summary>
               <div className="schedule-list">

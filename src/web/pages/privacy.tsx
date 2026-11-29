@@ -3,6 +3,7 @@ import Markdown from 'react-markdown';
 import type { PrivacyNoticeResponse } from '../../shared/privacy';
 import { BrandMark } from '../components/brand';
 import { Button, Loading, Notice } from '../components/ui';
+import { t } from '../lib/i18n';
 
 export function Privacy() {
   const [content, setContent] = useState<string | null>(null);
@@ -43,23 +44,23 @@ export function Privacy() {
   return (
     <main className="privacy-page">
       <header className="privacy-header">
-        <a className="privacy-brand" href="/" aria-label="Nod home">
+        <a className="privacy-brand" href="/" aria-label={t('Nod home')}>
           <BrandMark />
-          <span>Nod</span>
+          <span>{t('Nod')}</span>
         </a>
         <a className="privacy-back" href="/">
-          Back to Nod
+          {t('Back to Nod')}
         </a>
       </header>
       <article className="privacy-document">
-        <h1>Privacy</h1>
+        <h1>{t('Privacy')}</h1>
         {loading ? (
-          <Loading label="Loading privacy notice…" />
+          <Loading label={t('Loading privacy notice…')} />
         ) : failed ? (
           <div className="privacy-unavailable">
-            <Notice>The privacy notice could not be loaded.</Notice>
+            <Notice>{t('The privacy notice could not be loaded.')}</Notice>
             <Button variant="outline" onClick={() => setAttempt((value) => value + 1)}>
-              Try again
+              {t('Try again')}
             </Button>
           </div>
         ) : content ? (
@@ -94,7 +95,7 @@ export function Privacy() {
             </Markdown>
           </div>
         ) : (
-          <p className="privacy-empty">A privacy notice has not been published here yet.</p>
+          <p className="privacy-empty">{t('A privacy notice has not been published here yet.')}</p>
         )}
       </article>
     </main>

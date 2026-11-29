@@ -1,13 +1,14 @@
 import { CircleCheck, CircleDashed, LoaderCircle, MessageCircle, CircleAlert } from './icons';
 import type { TurnStatus } from '../../shared/contracts';
+import { t } from '../lib/i18n';
 
 export const statusLabels: Record<TurnStatus, string> = {
-  queued: 'Queued',
-  running: 'Working',
-  waiting: 'Needs your input',
-  succeeded: 'Done',
-  failed: 'Could not finish',
-  cancelled: 'Stopped',
+  queued: t('Queued'),
+  running: t('Working'),
+  waiting: t('Needs your input'),
+  succeeded: t('Done'),
+  failed: t('Could not finish'),
+  cancelled: t('Stopped'),
 };
 
 export function StatusIcon({ status }: { status: TurnStatus }) {

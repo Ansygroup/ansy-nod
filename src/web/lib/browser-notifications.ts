@@ -1,6 +1,7 @@
 import type { Message, Preferences } from '../../shared/contracts';
 import { desktopSettingsAvailable } from './desktop';
 import { captureAnalytics } from './analytics';
+import { t } from './i18n';
 
 const changed = 'nod:browser-notifications';
 const invalidatedChoices = new Set<string>();
@@ -136,7 +137,7 @@ export async function setBrowserNotifications(
   try {
     notification = new window.Notification('Nod', {
       silent: true,
-      body: 'Notifications are on.',
+      body: t('Notifications are on.'),
       icon: new URL('/nod-logo.png', window.location.origin).href,
       tag: key,
     });
@@ -204,7 +205,7 @@ export async function deliverBrowserNotification(
     );
     const notification = new window.Notification('Nod', {
       silent: true,
-      body: 'Nod has a new reply for you.',
+      body: t('Nod has a new reply for you.'),
       icon: new URL('/nod-logo.png', window.location.origin).href,
       tag: key,
     });

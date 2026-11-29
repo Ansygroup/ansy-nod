@@ -10,6 +10,7 @@ import {
 } from '../../shared/presentation';
 import { copyContent } from '../lib/clipboard';
 import { AlertCircle, Check, ChevronDown, Copy, ExternalLink, LockKeyhole, Send } from './icons';
+import { tx, t, tf } from '../lib/i18n';
 
 export interface CardPick {
   chosen: number[];
@@ -35,7 +36,7 @@ export function pickLinks(visual: Presentation) {
 }
 
 export function CardPickSend({
-  placeholder = 'Something else',
+  placeholder = t('Something else'),
   action,
   links,
   children,
@@ -57,7 +58,7 @@ export function CardPickSend({
         rel="noopener noreferrer"
         referrerPolicy="no-referrer"
       >
-        Open on {hostLabel(link)}
+        {tx('Open on {0}', hostLabel(link))}
         <ExternalLink size={14} aria-hidden="true" />
       </a>
     ));
@@ -66,7 +67,7 @@ export function CardPickSend({
       <div className="card-band card-pick-send" data-closed>
         <p className="card-pick-closed">
           <LockKeyhole size={13} aria-hidden="true" />
-          Read only · this choice has closed
+          {t('Read only · this choice has closed')}
         </p>
         {extra}
       </div>
@@ -106,7 +107,7 @@ export function CardPickSend({
               aria-disabled={pick.disabled || undefined}
               onClick={skip}
             >
-              Skip
+              {t('Skip')}
             </button>
             <button
               type="button"
@@ -120,7 +121,7 @@ export function CardPickSend({
                   {action.label}
                 </>
               ) : (
-                'Send'
+                t('Send')
               )}
             </button>
           </>
@@ -434,7 +435,7 @@ function List({ visual }: { visual: Visual<'items'> }) {
               type="button"
               className="card-toggle"
               aria-expanded={open === index}
-              aria-label={open === index ? 'Hide details' : 'Show details'}
+              aria-label={open === index ? t('Hide details') : t('Show details')}
               onClick={() => setOpen(open === index ? null : index)}
             >
               <ChevronDown size={14} aria-hidden="true" />
@@ -498,7 +499,7 @@ function List({ visual }: { visual: Visual<'items'> }) {
                       rel="noopener noreferrer"
                       referrerPolicy="no-referrer"
                     >
-                      Open on {hostLabel(link)}
+                      {tx('Open on {0}', hostLabel(link))}
                       <ExternalLink size={13} aria-hidden="true" />
                     </a>
                   )}
@@ -596,7 +597,7 @@ function Pins({
               key={index}
               type="button"
               className="card-map-pin"
-              aria-label={`Show ${item.title}`}
+              aria-label={tf('Show {0}', item.title)}
               aria-pressed={selected === index}
               style={{
                 left: `${((point.x - map.x * mapTileSize) / width) * 100}%`,
@@ -615,7 +616,7 @@ function Pins({
           rel="noopener noreferrer"
           referrerPolicy="no-referrer"
         >
-          © OpenStreetMap
+          {t('© OpenStreetMap')}
         </a>
       </div>
     );
@@ -645,7 +646,7 @@ function Pins({
             <button
               type="button"
               className="place-pin"
-              aria-label={`Show ${item.title}`}
+              aria-label={tf('Show {0}', item.title)}
               aria-pressed={selected === index}
               onClick={() => onSelect(index)}
             >
@@ -654,7 +655,7 @@ function Pins({
           </div>
         ))}
       </div>
-      <span className="places-map-label">Relative locations</span>
+      <span className="places-map-label">{t('Relative locations')}</span>
     </div>
   );
 }
@@ -758,10 +759,10 @@ function CopyValueButton({ value, label }: { value: string; label: string }) {
   const { state, copy } = useCopyState();
   const statusText =
     state === 'copied'
-      ? `Copied ${label}`
+      ? tf('Copied {0}', label)
       : state === 'failed'
-        ? `Could not copy ${label}`
-        : `Copy ${label}`;
+        ? tf('Could not copy {0}', label)
+        : tf('Copy {0}', label);
   return (
     <button
       type="button"
@@ -769,7 +770,11 @@ function CopyValueButton({ value, label }: { value: string; label: string }) {
       data-copy-state={state === 'idle' ? undefined : state}
       aria-label={statusText}
       title={
-        state === 'copied' ? 'Copied' : state === 'failed' ? 'Could not copy' : `Copy ${label}`
+        state === 'copied'
+          ? t('Copied')
+          : state === 'failed'
+            ? t('Could not copy')
+            : tf('Copy {0}', label)
       }
       onClick={() => copy(value)}
     >
@@ -820,10 +825,10 @@ function FactReference({ reference }: { reference: NonNullable<Visual<'facts'>['
   const { state, copy } = useCopyState();
   const ariaLabel =
     state === 'copied'
-      ? `Copied ${reference.label}`
+      ? tf('Copied {0}', reference.label)
       : state === 'failed'
-        ? `Could not copy ${reference.label}`
-        : `Copy ${reference.label}`;
+        ? tf('Could not copy {0}', reference.label)
+        : tf('Copy {0}', reference.label);
   return (
     <div className="card-band card-reference">
       <div className="card-reference-meta">
@@ -840,17 +845,17 @@ function FactReference({ reference }: { reference: NonNullable<Visual<'facts'>['
         {state === 'copied' ? (
           <>
             <Check size={13} aria-hidden="true" />
-            Copied
+            {t('Copied')}
           </>
         ) : state === 'failed' ? (
           <>
             <Copy size={13} aria-hidden="true" />
-            Could not copy
+            {t('Could not copy')}
           </>
         ) : (
           <>
             <Copy size={13} aria-hidden="true" />
-            Copy
+            {t('Copy')}
           </>
         )}
       </button>
@@ -863,12 +868,12 @@ export function FactAction({ action }: { action?: Visual<'facts'>['action'] }) {
   const appPath = appPagePath(action.url);
   if (appPath) {
     const pageName = Object.hasOwn(appPages, appPath)
-      ? appPages[appPath as keyof typeof appPages]
+      ? t(appPages[appPath as keyof typeof appPages])
       : 'Nod';
     return (
       <div className="card-band card-action-bar">
         <a className="button button-outline button-sm card-action-link" href={appPath}>
-          <span className="card-action-label">{action.label ?? `Open ${pageName}`}</span>
+          <span className="card-action-label">{action.label ?? tf('Open {0}', pageName)}</span>
         </a>
         <span className="card-action-host">{pageName}</span>
       </div>
@@ -884,7 +889,7 @@ export function FactAction({ action }: { action?: Visual<'facts'>['action'] }) {
         rel="noopener noreferrer"
         referrerPolicy="no-referrer"
       >
-        <span className="card-action-label">{action.label ?? `Open on ${host}`}</span>
+        <span className="card-action-label">{action.label ?? tf('Open on {0}', host)}</span>
         <ExternalLink size={13} aria-hidden="true" />
       </a>
       <span className="card-action-host">{host}</span>
@@ -954,7 +959,7 @@ export function Compare({ visual }: { visual: Visual<'compare'> }) {
                         </span>
                         {column.sub && <span className="card-sub">{column.sub}</span>}
                       </span>
-                      {winner === index && <span className="card-pick">Pick</span>}
+                      {winner === index && <span className="card-pick">{t('Pick')}</span>}
                       {pick && (
                         <span className="card-radio" data-on={chosen || undefined}>
                           {chosen && <Check size={12} aria-hidden="true" />}
@@ -995,7 +1000,7 @@ export function Compare({ visual }: { visual: Visual<'compare'> }) {
                       >
                         <span className="card-cell">
                           {row.best === index && (
-                            <Check size={12} className="card-best" aria-label="Better" />
+                            <Check size={12} className="card-best" aria-label={t('Better')} />
                           )}
                           {value}
                         </span>
@@ -1017,12 +1022,16 @@ export function Compare({ visual }: { visual: Visual<'compare'> }) {
   );
 }
 
-const draftStatus = { draft: 'Draft · not sent', sent: 'Sent', scheduled: 'Scheduled' } as const;
+const draftStatus = {
+  draft: 'Draft · not sent',
+  sent: t('Sent'),
+  scheduled: t('Scheduled'),
+} as const;
 
 export function Draft({ visual }: { visual: Visual<'draft'> }) {
   const people = [
-    ['From', visual.from ? [visual.from] : undefined],
-    ['To', visual.to],
+    [t('From'), visual.from ? [visual.from] : undefined],
+    [t('To'), visual.to],
     ['Cc', visual.cc],
   ] as const;
   return (
@@ -1048,7 +1057,7 @@ export function Draft({ visual }: { visual: Visual<'draft'> }) {
         </div>
       )}
       <CardPickSend
-        placeholder="Ask for a change"
+        placeholder={t('Ask for a change')}
         action={{ label: draftSendLabel, icon: <Send size={14} aria-hidden="true" /> }}
       >
         {visual.open && (
@@ -1059,7 +1068,7 @@ export function Draft({ visual }: { visual: Visual<'draft'> }) {
             rel="noopener noreferrer"
             referrerPolicy="no-referrer"
           >
-            Open{visual.via ? ` in ${visual.via}` : ''}
+            {tx('Open{0}', visual.via ? tf(' in {0}', visual.via) : '')}
             <ExternalLink size={14} aria-hidden="true" />
           </a>
         )}

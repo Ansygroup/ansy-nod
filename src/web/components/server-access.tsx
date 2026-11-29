@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { apiResponse, responseError } from '../lib/api';
 import { NodGlyph } from './motion';
 import { Button, Field, Input, Notice } from './ui';
+import { t, tf } from '../lib/i18n';
 
 export function ServerAccess({ onConnected }: { onConnected(): Promise<boolean> }) {
   const [key, setKey] = useState('');
@@ -22,15 +23,19 @@ export function ServerAccess({ onConnected }: { onConnected(): Promise<boolean> 
         const { message } = await responseError(response);
         setError(
           response.status === 401
-            ? 'Check your token and try again.'
-            : `Could not connect (HTTP ${response.status}): ${message.length > 200 ? `${message.slice(0, 199)}…` : message}`,
+            ? t('Check your token and try again.')
+            : tf(
+                'Could not connect (HTTP {0}): {1}',
+                response.status,
+                message.length > 200 ? `${message.slice(0, 199)}…` : message,
+              ),
         );
         return;
       }
       if (!(await onConnected())) throw new Error('The server session could not be opened.');
       setKey('');
     } catch {
-      setError('Could not connect. Try again.');
+      setError(t('Could not connect. Try again.'));
     } finally {
       setBusy(false);
     }
@@ -44,10 +49,10 @@ export function ServerAccess({ onConnected }: { onConnected(): Promise<boolean> 
       >
         <header className="server-access-header">
           <NodGlyph size={72} mode="still" />
-          <h1 id="server-access-title">Connect to Nod</h1>
-          <p>Enter your server’s token to open your assistant.</p>
+          <h1 id="server-access-title">{t('Connect to Nod')}</h1>
+          <p>{t('Enter your server’s token to open your assistant.')}</p>
         </header>
-        <Field label="Authentication token">
+        <Field label={t('Authentication token')}>
           <Input
             type="password"
             autoComplete="current-password"
@@ -60,10 +65,10 @@ export function ServerAccess({ onConnected }: { onConnected(): Promise<boolean> 
         </Field>
         {error && <Notice>{error}</Notice>}
         <Button type="submit" disabled={busy || !key.trim()}>
-          {busy ? 'Connecting…' : 'Connect'}
+          {busy ? t('Connecting…') : t('Connect')}
         </Button>
         <p className="server-access-note">
-          Your chats, files and connected apps stay on this server.
+          {t('Your chats, files and connected apps stay on this server.')}
         </p>
       </form>
     </main>

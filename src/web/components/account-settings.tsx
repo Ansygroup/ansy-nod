@@ -40,7 +40,7 @@ import {
 import { guardNavigation } from '../lib/navigation';
 import { captureAnalytics, type AnalyticsProperties } from '../lib/analytics';
 import { errorMessage } from '../lib/api';
-import { t } from '../lib/i18n';
+import { t, tx, tn } from '../lib/i18n';
 
 export const settingsSections = [
   { id: 'general', label: 'General', path: '/settings', icon: Settings },
@@ -123,7 +123,7 @@ export function AccountSettings({
   const requestExit = useCallback(
     (action: () => void) => {
       if (current.current.busy) {
-        setError('Wait for the current change to finish.');
+        setError(t('Wait for the current change to finish.'));
         return false;
       }
       if (current.current.drafts.some((draft) => draft.changes.length)) {
@@ -299,7 +299,7 @@ export function AccountSettings({
     if (!active.current) return;
     setSaving(false);
     if (!success || current.current.drafts.some((draft) => draft.changes.length)) {
-      setError('Some changes still need attention. Your edits are kept.');
+      setError(t('Some changes still need attention. Your edits are kept.'));
       return;
     }
     setReview(false);
@@ -342,9 +342,9 @@ export function AccountSettings({
                 </h1>
                 {onReplayOnboarding && (
                   <ActionMenu
-                    label="Settings options"
+                    label={t('Settings options')}
                     trigger={
-                      <Button variant="ghost" size="icon" title="Settings options">
+                      <Button variant="ghost" size="icon" title={t('Settings options')}>
                         <Ellipsis size={18} />
                       </Button>
                     }
@@ -357,13 +357,13 @@ export function AccountSettings({
                           requestExit(onReplayOnboarding);
                         }}
                       >
-                        Replay onboarding
+                        {t('Replay onboarding')}
                       </ActionMenuItem>
                     )}
                   </ActionMenu>
                 )}
               </header>
-              <nav aria-label="Settings categories">
+              <nav aria-label={t('Settings categories')}>
                 {settingsSections.map(({ id: key, label, icon: Icon }) => (
                   <button
                     key={key}
@@ -378,7 +378,7 @@ export function AccountSettings({
                     <Icon size={20} aria-hidden="true" />
                     <span>{t(label)}</span>
                     {changed.some((draft) => draft.id.toLowerCase().startsWith(key)) && (
-                      <span className="settings-dirty-dot" aria-label="Unsaved changes" />
+                      <span className="settings-dirty-dot" aria-label={t('Unsaved changes')} />
                     )}
                   </button>
                 ))}
@@ -402,7 +402,7 @@ export function AccountSettings({
                       {native.error}
                       {!native.settings && (
                         <Button variant="ghost" size="sm" onClick={() => void native.refresh()}>
-                          Try again
+                          {t('Try again')}
                         </Button>
                       )}
                     </Notice>
@@ -420,32 +420,33 @@ export function AccountSettings({
                     {desktop ? (
                       <section className="account-region">
                         <div className="account-preference-row">
-                          <span>Notifications</span>
+                          <span>{t('Notifications')}</span>
                           <Switch
                             checked={native.settings?.notifications ?? false}
                             disabled={native.busy || !native.settings}
-                            aria-label="Notifications"
+                            aria-label={t('Notifications')}
                             onCheckedChange={(notifications) =>
                               void native.save({ notifications }).catch(() => {})
                             }
                           />
                         </div>
                         <div className="account-preference-row">
-                          <span>Play a sound</span>
+                          <span>{t('Play a sound')}</span>
                           <Switch
                             checked={native.settings?.notificationSound ?? false}
                             disabled={
                               native.busy || !native.settings || !native.settings.notifications
                             }
-                            aria-label="Play a sound"
+                            aria-label={t('Play a sound')}
                             onCheckedChange={(notificationSound) =>
                               void native.save({ notificationSound }).catch(() => {})
                             }
                           />
                         </div>
                         <p className="field-hint">
-                          If they don’t appear, check your computer’s notification and Focus
-                          settings.
+                          {t(
+                            'If they don’t appear, check your computer’s notification and Focus settings.',
+                          )}
                         </p>
                       </section>
                     ) : (
@@ -502,11 +503,11 @@ export function AccountSettings({
                     />
                     <section className="account-region">
                       <div className="account-preference-row">
-                        <span>Share usage data</span>
+                        <span>{t('Share usage data')}</span>
                         <Switch
                           checked={account.usageData}
                           disabled={account.saving}
-                          aria-label="Share usage data"
+                          aria-label={t('Share usage data')}
                           onCheckedChange={(usageData) => {
                             setPrivacyError('');
                             void account.onUsageData(usageData).catch((cause) => {
@@ -516,18 +517,19 @@ export function AccountSettings({
                         />
                       </div>
                       <p className="field-hint">
-                        Share how you use Nod, including your onboarding answers and your email if
-                        you gave it, without your messages or screen recordings.
+                        {t(
+                          'Share how you use Nod, including your onboarding answers and your email if you gave it, without your messages or screen recordings.',
+                        )}
                       </p>
                     </section>
                     {account.traces !== undefined && (
                       <section className="account-region">
                         <div className="account-preference-row">
-                          <span>Share conversation traces</span>
+                          <span>{t('Share conversation traces')}</span>
                           <Switch
                             checked={account.traces}
                             disabled={account.saving}
-                            aria-label="Share conversation traces"
+                            aria-label={t('Share conversation traces')}
                             onCheckedChange={(traces) => {
                               setPrivacyError('');
                               void account.onTraces(traces).catch((cause) => {
@@ -536,9 +538,9 @@ export function AccountSettings({
                             }}
                           />
                         </div>
-                        <p className="field-hint">Help improve replies.</p>
+                        <p className="field-hint">{t('Help improve replies.')}</p>
                         <p className="field-hint">
-                          Kept for 14 days. Never used to train AI models.
+                          {t('Kept for 14 days. Never used to train AI models.')}
                         </p>
                       </section>
                     )}
@@ -546,7 +548,7 @@ export function AccountSettings({
                     {desktopRuntimeAvailable() && (
                       <section className="account-region">
                         <div className="account-preference-row">
-                          <span>Remove all data</span>
+                          <span>{t('Remove all data')}</span>
                           <Button
                             variant="destructive"
                             disabled={busy}
@@ -564,11 +566,11 @@ export function AccountSettings({
                               })
                             }
                           >
-                            Remove all data
+                            {t('Remove all data')}
                           </Button>
                         </div>
                         <p className="field-hint">
-                          Erase the data on this computer and start setup again.
+                          {t('Erase the data on this computer and start setup again.')}
                         </p>
                       </section>
                     )}
@@ -592,17 +594,17 @@ export function AccountSettings({
                           setReview(true);
                         }}
                       >
-                        {changes.length} unsaved {changes.length === 1 ? 'change' : 'changes'}
+                        {tn(changes.length, '{0} unsaved change', '{0} unsaved changes')}
                       </Button>
                     )}
                   </div>
                   {changes.length > 0 && (
                     <div className="settings-save-actions">
                       <Button variant="ghost" disabled={busy} onClick={() => discardAll(false)}>
-                        Discard
+                        {t('Discard')}
                       </Button>
                       <Button disabled={busy} onClick={() => void saveAll(false)}>
-                        {saving ? 'Saving…' : 'Save changes'}
+                        {saving ? t('Saving…') : t('Save changes')}
                       </Button>
                     </div>
                   )}
@@ -629,21 +631,21 @@ export function AccountSettings({
           }}
         >
           <DialogTitle ref={reviewTitle} tabIndex={-1}>
-            {exitAction.current ? 'Save your changes?' : 'Unsaved changes'}
+            {exitAction.current ? t('Save your changes?') : t('Unsaved changes')}
           </DialogTitle>
           <DialogDescription>
             {exitAction.current
-              ? 'Review your edits before leaving Settings.'
-              : 'These changes haven’t been saved.'}
+              ? t('Review your edits before leaving Settings.')
+              : t('These changes haven’t been saved.')}
           </DialogDescription>
           <dl className="settings-change-list">
             {changes.map((change, index) => (
               <div key={`${change.label}-${index}`}>
                 <dt>{change.label}</dt>
                 <dd>
-                  <span>{change.before || 'Not set'}</span>
+                  <span>{change.before || t('Not set')}</span>
                   <ArrowUpRight size={14} aria-hidden="true" />
-                  <strong>{change.after || 'Not set'}</strong>
+                  <strong>{change.after || t('Not set')}</strong>
                 </dd>
               </div>
             ))}
@@ -658,17 +660,21 @@ export function AccountSettings({
                 exitAction.current = null;
               }}
             >
-              Keep editing
+              {t('Keep editing')}
             </Button>
             <Button
               variant="secondary"
               disabled={busy}
               onClick={() => discardAll(Boolean(exitAction.current))}
             >
-              Discard
+              {t('Discard')}
             </Button>
             <Button disabled={busy} onClick={() => void saveAll(Boolean(exitAction.current))}>
-              {saving ? 'Saving…' : exitAction.current ? 'Save and continue' : 'Save changes'}
+              {saving
+                ? t('Saving…')
+                : exitAction.current
+                  ? t('Save and continue')
+                  : t('Save changes')}
             </Button>
           </div>
         </DialogContent>

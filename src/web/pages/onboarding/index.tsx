@@ -25,6 +25,7 @@ import { Privacy } from './steps/privacy';
 import { About } from './steps/about';
 import { Join } from './steps/join';
 import { OnboardingFrame } from './frame';
+import { t } from '../../lib/i18n';
 
 export type StepProps = {
   arrived: 'forward' | 'back';
@@ -279,13 +280,13 @@ export function Onboarding({
     retry();
   }
 
-  if (finishing && !completionFailed) return <SetupProgress title="Getting ready…" />;
+  if (finishing && !completionFailed) return <SetupProgress title={t('Getting ready…')} />;
 
   if (finishing) {
     return (
       <SetupProgress
-        title="Setup needs another try."
-        description="Your progress is saved."
+        title={t('Setup needs another try.')}
+        description={t('Your progress is saved.')}
         error={error}
       >
         {missing ? (
@@ -299,11 +300,11 @@ export function Onboarding({
               setPosition({ step: missing, arrived: 'back' });
             }}
           >
-            {missing === 'brain' ? 'Connect an AI provider' : 'Connect Gmail'}
+            {missing === 'brain' ? t('Connect an AI provider') : t('Connect Gmail')}
           </Button>
         ) : (
           <Button variant="outline" onClick={retry}>
-            Try again
+            {t('Try again')}
           </Button>
         )}
       </SetupProgress>
@@ -323,7 +324,7 @@ export function Onboarding({
           onNext={next}
           onBack={() => void go(-1)}
           onSkip={skipped}
-          nextLabel={!desktop && step === 'join' ? 'Start chatting' : undefined}
+          nextLabel={!desktop && step === 'join' ? t('Start chatting') : undefined}
           usageShared={usageShared}
           updatesEmail={updatesEmail}
           traces={

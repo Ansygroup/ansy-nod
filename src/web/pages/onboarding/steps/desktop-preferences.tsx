@@ -6,6 +6,7 @@ import { analyticsForCurrentSession } from '../../../lib/analytics';
 import { errorMessage } from '../../../lib/api';
 import { desktopSetup, completeDesktopPreferences } from '../../../lib/desktop';
 import { Messages } from '../motion';
+import { t } from '../../../lib/i18n';
 
 export function DesktopPreferencesSetup({
   onReady,
@@ -60,7 +61,7 @@ export function DesktopPreferencesSetup({
                 setRetry((value) => value + 1);
               }}
             >
-              Try again
+              {t('Try again')}
             </Button>
           </Notice>
         )}

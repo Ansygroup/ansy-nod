@@ -66,6 +66,7 @@ import {
   subscribeDesktopStatus,
   desktopStatus,
 } from './lib/desktop';
+import { t } from './lib/i18n';
 
 function replayingOnboarding(path: string) {
   return (import.meta.env?.DEV === true || desktopSettingsAvailable()) && path === '/onboarding';
@@ -215,7 +216,7 @@ function Workspace({
       className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''} ${entering ? 'shell-entering' : ''} ${settingsPage(path) ? 'settings-open' : ''}`}
     >
       <a href="#workspace" className="skip-link">
-        Skip to content
+        {t('Skip to content')}
       </a>
       {desktopSettingsAvailable() && <DesktopToolbar actionsRef={setToolbarActions} />}
       {!settingsPage(path) && (
@@ -281,7 +282,7 @@ function Workspace({
                 <div className="initial-loading">
                   <Notice>{error}</Notice>
                   <Button variant="outline" onClick={() => void refresh()}>
-                    Try again
+                    {t('Try again')}
                   </Button>
                 </div>
               ) : (
@@ -308,16 +309,16 @@ function Workspace({
               !preparedWorkId(path) &&
               !sidebarItems.some((item) => item.path === path) && (
                 <div className="empty-state">
-                  <h1>This page isn’t here.</h1>
+                  <h1>{t('This page isn’t here.')}</h1>
                   <Button variant="outline" onClick={() => navigate('/')}>
                     <ArrowLeft size={16} />
-                    Back to chat
+                    {t('Back to chat')}
                   </Button>
                 </div>
               )}
             {state && (error || !connected) && (
               <div className="connection-notice">
-                <Notice kind={error ? 'error' : 'info'}>{error || 'Reconnecting…'}</Notice>
+                <Notice kind={error ? 'error' : 'info'}>{error || t('Reconnecting…')}</Notice>
               </div>
             )}
           </main>
@@ -558,9 +559,9 @@ function AuthenticatedApp({
     <>
       {!allowed ? (
         <main className="empty-state">
-          <h1>This page isn’t here.</h1>
+          <h1>{t('This page isn’t here.')}</h1>
           <Button variant="outline" onClick={() => navigate('/')}>
-            Back to chat
+            {t('Back to chat')}
           </Button>
         </main>
       ) : path === '/browser' ? (
@@ -732,16 +733,16 @@ function AccountApp({
     else
       return (
         <main className="empty-state">
-          <p>Open Nod in the desktop app.</p>
+          <p>{t('Open Nod in the desktop app.')}</p>
         </main>
       );
-  if (sessionState.loading) return <SetupProgress title="Opening Nod…" />;
+  if (sessionState.loading) return <SetupProgress title={t('Opening Nod…')} />;
   if (!session?.user || !session.settings)
     return (
       <main className="initial-loading">
-        <Notice>{sessionState.error || 'Nod could not be opened.'}</Notice>
+        <Notice>{sessionState.error || t('Nod could not be opened.')}</Notice>
         <Button variant="outline" onClick={() => void sessionState.refresh()}>
-          Try again
+          {t('Try again')}
         </Button>
       </main>
     );
@@ -791,7 +792,7 @@ export function App({ sessionState }: { sessionState: ReturnType<typeof useSessi
     <>
       {desktopSettingsAvailable() && <div className="desktop-titlebar" aria-hidden="true" />}
       {updating ? (
-        <SetupProgress title="Updating Nod…" description="Nod reopens when it’s done." />
+        <SetupProgress title={t('Updating Nod…')} description={t('Nod reopens when it’s done.')} />
       ) : /^\/privacy\/?$/.test(path) ? (
         <Privacy />
       ) : (

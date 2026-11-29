@@ -31,6 +31,7 @@ import {
 import { SlidesView } from './attachment-slides';
 import { Button, Skeleton } from './ui';
 import { Tabs } from './tabs';
+import { tx, t, tf, tn } from '../lib/i18n';
 
 type DataKind =
   | 'markdown'
@@ -63,7 +64,7 @@ const numberLike = /^[-+(]?[$€£¥]?\s?\d[\d,.\s]*%?\)?(?:\s?[$€£¥]|\s?[A-
 
 export function PreviewUnavailable({
   item,
-  message = 'Preview unavailable',
+  message = t('Preview unavailable'),
 }: {
   item: ImagePreview;
   message?: string;
@@ -76,7 +77,7 @@ export function PreviewUnavailable({
         <Button variant="outline" size="sm" asChild>
           <a href={item.downloadUrl} download={item.name}>
             <Download size={16} aria-hidden="true" />
-            Download
+            {t('Download')}
           </a>
         </Button>
       )}
@@ -86,7 +87,7 @@ export function PreviewUnavailable({
 
 export function PreviewLoading() {
   return (
-    <div className="artifact-loading" role="status" aria-label="Loading preview">
+    <div className="artifact-loading" role="status" aria-label={t('Loading preview')}>
       {[72, 88, 64, 80, 46].map((width) => (
         <Skeleton key={width} style={{ width: `${width}%` }} />
       ))}
@@ -103,7 +104,7 @@ function SpreadsheetLink({ href }: { href: string }) {
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label={`Open ${host}`}
+        aria-label={tf('Open {0}', host)}
       >
         {host}
         <ExternalLink size={16} aria-hidden="true" />
@@ -210,7 +211,7 @@ function SheetView({ sheets, onDetail }: { sheets: Sheet[]; onDetail(detail: str
   useEffect(
     () =>
       onDetail(
-        `${formatNumber(total)} ${total === 1 ? 'row' : 'rows'} · ${formatNumber(sheet.columns)} ${sheet.columns === 1 ? 'column' : 'columns'}`,
+        `${tn(total, '{0} row', '{0} rows', formatNumber(total))} · ${tn(sheet.columns, '{0} column', '{0} columns', formatNumber(sheet.columns))}`,
       ),
     [onDetail, total, sheet.columns],
   );
@@ -229,7 +230,7 @@ function SheetView({ sheets, onDetail }: { sheets: Sheet[]; onDetail(detail: str
           <table>
             <thead>
               <tr>
-                <th aria-label="Row number" />
+                <th aria-label={t('Row number')} />
                 {headings.map((heading, index) => (
                   <th key={index} scope="col" className={numeric[index] ? 'is-number' : undefined}>
                     {heading}
@@ -260,7 +261,7 @@ function SheetView({ sheets, onDetail }: { sheets: Sheet[]; onDetail(detail: str
             </tbody>
           </table>
           {total > rows.length && (
-            <p className="artifact-sheet-limit">Showing the first {rows.length} rows.</p>
+            <p className="artifact-sheet-limit">{tx('Showing the first {0} rows.', rows.length)}</p>
           )}
         </div>
       ) : (
@@ -271,7 +272,7 @@ function SheetView({ sheets, onDetail }: { sheets: Sheet[]; onDetail(detail: str
           aria-labelledby={multiple ? `${tabsId}-${selected}` : undefined}
           tabIndex={multiple ? 0 : undefined}
         >
-          <span role="status">This sheet is empty.</span>
+          <span role="status">{t('This sheet is empty.')}</span>
         </div>
       )}
       {multiple && (
@@ -280,7 +281,7 @@ function SheetView({ sheets, onDetail }: { sheets: Sheet[]; onDetail(detail: str
           panelId={`${tabsId}-content`}
           className="artifact-sheet-tabs"
           size="compact"
-          label="Sheets"
+          label={t('Sheets')}
           value={String(selected)}
           items={sheets.map((item, index) => ({ value: String(index), label: item.name }))}
           onValueChange={(value) => setSelected(Number(value))}
@@ -440,7 +441,7 @@ function MarkdownView({ text }: { text: string }) {
                 <span>{children}</span>
               );
             },
-            img: ({ alt }) => <span>{alt || 'Image'}</span>,
+            img: ({ alt }) => <span>{alt || t('Image')}</span>,
             pre: ({ children }) => {
               const code = children as ReactElement<{ className?: string; children?: ReactNode }>;
               const language = /language-([\w+-]+)/.exec(code?.props?.className ?? '')?.[1];
@@ -486,7 +487,7 @@ function DocumentView({
       .then(({ html, words }) => {
         if (!active) return;
         setHtml(html);
-        onDetail(`${formatNumber(words)} ${words === 1 ? 'word' : 'words'}`);
+        onDetail(tn(words, '{0} word', '{0} words', formatNumber(words)));
       })
       .catch(() => {
         if (active) onError();
@@ -598,13 +599,13 @@ export default function AttachmentData({
   useEffect(() => {
     if (content?.kind === 'archive') {
       const files = content.entries.filter((entry) => !entry.folder);
-      onDetail(`${formatNumber(files.length)} ${files.length === 1 ? 'file' : 'files'}`);
+      onDetail(tn(files.length, '{0} file', '{0} files', formatNumber(files.length)));
     } else if (source !== null && (kind === 'text' || mode === 'code')) {
       const lines = source.replace(/\r?\n$/, '').split('\n').length;
-      onDetail(`${formatNumber(lines)} ${lines === 1 ? 'line' : 'lines'}`);
+      onDetail(tn(lines, '{0} line', '{0} lines', formatNumber(lines)));
     } else if (source !== null && kind === 'markdown') {
       const words = source.split(/\s+/).filter(Boolean).length;
-      onDetail(`${formatNumber(words)} ${words === 1 ? 'word' : 'words'}`);
+      onDetail(tn(words, '{0} word', '{0} words', formatNumber(words)));
     } else if (kind === 'html') onDetail('');
   }, [content, source, kind, mode, onDetail]);
   const frame = useMemo(
@@ -617,9 +618,9 @@ export default function AttachmentData({
         item={item}
         message={
           left
-            ? 'This page tried to open a website'
+            ? t('This page tried to open a website')
             : item.size > limits[kind]
-              ? 'This file is too large to preview'
+              ? t('This file is too large to preview')
               : undefined
         }
       />
@@ -642,14 +643,14 @@ export default function AttachmentData({
     return content.entries.length ? (
       <ArchiveView entries={content.entries} />
     ) : (
-      <PreviewUnavailable item={item} message="This archive is empty" />
+      <PreviewUnavailable item={item} message={t('This archive is empty')} />
     );
   if (source === null) return <PreviewLoading />;
   if (!source.trim())
     return (
       <div className="artifact-empty" role="status">
         <FileText size={32} aria-hidden="true" />
-        This file is empty.
+        {t('This file is empty.')}
       </div>
     );
   if (kind === 'n8n-workflow' && mode === 'preview')

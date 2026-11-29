@@ -4,6 +4,7 @@ import { desktopRendererReady } from '../lib/desktop';
 import { captureAnalytics } from '../lib/analytics';
 import { recordFeedbackError } from '../lib/feedback-errors';
 import { FeedbackDialog } from './feedback';
+import { t } from '../lib/i18n';
 
 class AppBoundary extends Component<
   { children: ReactNode; ownerId: string | null },
@@ -23,13 +24,13 @@ class AppBoundary extends Component<
     if (this.state.failed)
       return (
         <main className="empty-state">
-          <h1>Let’s try that again.</h1>
-          <p>The workspace could not be displayed.</p>
+          <h1>{t('Let’s try that again.')}</h1>
+          <p>{t('The workspace could not be displayed.')}</p>
           <button
             className="button button-primary button-default"
             onClick={() => window.location.reload()}
           >
-            Reload Nod
+            {t('Reload Nod')}
           </button>
           {this.props.ownerId && (
             <>
@@ -38,7 +39,7 @@ class AppBoundary extends Component<
                 className="button button-outline button-default"
                 onClick={() => this.setState({ feedbackOpen: true })}
               >
-                Report bug
+                {t('Report bug')}
               </button>
               <FeedbackDialog
                 ownerId={this.props.ownerId}

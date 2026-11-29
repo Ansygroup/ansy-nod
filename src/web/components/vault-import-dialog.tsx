@@ -4,9 +4,10 @@ import { parsePasswordCsv, type ImportedLogin } from '../../shared/password-impo
 import { api, errorMessage } from '../lib/api';
 import { formatNumber } from '../lib/date-format';
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Notice } from './ui';
+import { tx, t, tn } from '../lib/i18n';
 
 function logins(count: number) {
-  return count === 1 ? '1 login' : `${formatNumber(count)} logins`;
+  return tn(count, '1 login', '{0} logins', formatNumber(count));
 }
 
 export function VaultImportDialog({
@@ -80,23 +81,25 @@ export function VaultImportDialog({
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="vault-dialog">
-        <DialogTitle>Import passwords</DialogTitle>
+        <DialogTitle>{t('Import passwords')}</DialogTitle>
         {result ? (
           <>
             <DialogDescription>
-              {[
-                `Imported ${logins(result.imported)}`,
-                result.existing ? `${formatNumber(result.existing)} already saved` : '',
-                result.skipped + unreadable
-                  ? `${formatNumber(result.skipped + unreadable)} skipped`
-                  : '',
-                result.authenticatorKeys
-                  ? `${formatNumber(result.authenticatorKeys)} with authenticator codes`
-                  : '',
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-              . Now delete the exported file. It isn’t encrypted.
+              {tx(
+                '{0}. Now delete the exported file. It isn’t encrypted.',
+                [
+                  `Imported ${logins(result.imported)}`,
+                  result.existing ? `${formatNumber(result.existing)} already saved` : '',
+                  result.skipped + unreadable
+                    ? `${formatNumber(result.skipped + unreadable)} skipped`
+                    : '',
+                  result.authenticatorKeys
+                    ? `${formatNumber(result.authenticatorKeys)} with authenticator codes`
+                    : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+              )}
             </DialogDescription>
             <form
               onSubmit={(event) => {
@@ -105,14 +108,16 @@ export function VaultImportDialog({
               }}
             >
               <Button type="submit" autoFocus>
-                Done
+                {t('Done')}
               </Button>
             </form>
           </>
         ) : (
           <>
             <DialogDescription>
-              Export a CSV from Chrome, 1Password or another password manager and choose it here.
+              {t(
+                'Export a CSV from Chrome, 1Password or another password manager and choose it here.',
+              )}
             </DialogDescription>
             <form
               onSubmit={(event) => {
@@ -122,7 +127,7 @@ export function VaultImportDialog({
             >
               <Button asChild variant="outline">
                 <label className="vault-import-file">
-                  {file ? file.name : 'Choose file'}
+                  {file ? file.name : t('Choose file')}
                   <input
                     type="file"
                     accept=".csv,text/csv"
@@ -136,7 +141,12 @@ export function VaultImportDialog({
                     file.logins.length ? logins(file.logins.length) : 'No logins in this file',
                     file.unreadable ? `${formatNumber(file.unreadable)} can’t be read` : '',
                     file.unusableKeys
-                      ? `${formatNumber(file.unusableKeys)} authenticator ${file.unusableKeys === 1 ? 'key' : 'keys'} Nod can’t use`
+                      ? tn(
+                          file.unusableKeys,
+                          '{0} authenticator key Nod can’t use',
+                          '{0} authenticator keys Nod can’t use',
+                          formatNumber(file.unusableKeys),
+                        )
                       : '',
                   ]
                     .filter(Boolean)
@@ -145,7 +155,7 @@ export function VaultImportDialog({
               )}
               {error && <Notice>{error}</Notice>}
               <Button type="submit" disabled={!file?.logins.length || busy}>
-                Import
+                {t('Import')}
               </Button>
             </form>
           </>

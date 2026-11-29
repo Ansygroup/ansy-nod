@@ -4,6 +4,7 @@ import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist';
 import { localPreviewUrl, ownedArtifactUrl } from '../lib/attachment-url';
 import { Button } from './ui';
 import { PreviewLoading } from './attachment-data';
+import { t, tf, tn } from '../lib/i18n';
 
 export type PreviewPdfDocument = Pick<PDFDocumentProxy, 'numPages' | 'getPage'>;
 export type PreviewPdfLoading = {
@@ -154,7 +155,7 @@ export function PdfPage({
     >
       {loading && visible && (
         <span className="attachment-pdf-loading" role="status">
-          Loading page…
+          {t('Loading page…')}
         </span>
       )}
       <canvas
@@ -163,7 +164,7 @@ export function PdfPage({
         width={0}
         height={0}
         role="img"
-        aria-label={`PDF page ${number}`}
+        aria-label={tf('PDF page {0}', number)}
         hidden={!visible || loading}
         style={{ width: displayWidth, height: displayHeight }}
       />
@@ -208,7 +209,7 @@ export default function PdfPreview({
         const pdf = await loading.promise;
         if (controller.signal.aborted) return;
         setDocument(pdf);
-        onDetail(`${pdf.numPages} ${pdf.numPages === 1 ? 'page' : 'pages'}`);
+        onDetail(tn(pdf.numPages, '{0} page', '{0} pages'));
       } catch {
         if (!controller.signal.aborted) setFailed(true);
       }
@@ -243,15 +244,15 @@ export default function PdfPreview({
     setFit(value);
     setZoom(1);
   }
-  if (!safe) return <div role="status">Preview unavailable</div>;
+  if (!safe) return <div role="status">{t('Preview unavailable')}</div>;
   return (
     <div className="attachment-pdf-preview">
       {failed ? (
         <div className="artifact-empty" role="status">
           <FileText size={32} aria-hidden="true" />
-          <span>PDF preview unavailable</span>
+          <span>{t('PDF preview unavailable')}</span>
           <Button variant="outline" size="sm" onClick={() => setAttempt((value) => value + 1)}>
-            Try again
+            {t('Try again')}
           </Button>
         </div>
       ) : document ? (
@@ -261,7 +262,7 @@ export default function PdfPreview({
             ref={scroll}
             tabIndex={0}
             role="region"
-            aria-label="PDF document"
+            aria-label={t('PDF document')}
             data-artifact-scroll=""
           >
             <div className="attachment-pdf-pages">
@@ -279,14 +280,14 @@ export default function PdfPreview({
               ))}
             </div>
           </div>
-          <div className="artifact-zoom" role="group" aria-label="PDF view">
+          <div className="artifact-zoom" role="group" aria-label={t('PDF view')}>
             <Button
               variant="ghost"
               size="sm"
               aria-pressed={fit === 'page' && zoom === 1}
               onClick={() => fitTo('page')}
             >
-              Fit page
+              {t('Fit page')}
             </Button>
             <Button
               variant="ghost"
@@ -294,13 +295,13 @@ export default function PdfPreview({
               aria-pressed={fit === 'width' && zoom === 1}
               onClick={() => fitTo('width')}
             >
-              Fit width
+              {t('Fit width')}
             </Button>
             <span className="artifact-zoom-divider" aria-hidden="true" />
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Zoom out"
+              aria-label={t('Zoom out')}
               disabled={zoom <= 0.25}
               onClick={() => setZoom((value) => Math.max(0.25, value - 0.25))}
             >
@@ -310,7 +311,7 @@ export default function PdfPreview({
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Zoom in"
+              aria-label={t('Zoom in')}
               disabled={zoom >= 4}
               onClick={() => setZoom((value) => Math.min(4, value + 0.25))}
             >

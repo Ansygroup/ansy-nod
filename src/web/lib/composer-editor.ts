@@ -8,6 +8,7 @@ import TaskItem from '@tiptap/extension-task-item';
 import { Fragment, Slice } from '@tiptap/pm/model';
 import { AllSelection, Plugin, TextSelection } from '@tiptap/pm/state';
 import { safeMessageLink } from './message-links';
+import { t } from './i18n';
 
 const touchKeyboardQuery = '(hover: none) and (pointer: coarse)';
 
@@ -93,7 +94,7 @@ export function createComposerExtensions(callbacks: {
     TableKit.configure({ table: { resizable: false } }),
     TaskList,
     TaskItem.configure({ nested: true }),
-    Placeholder.configure({ placeholder: callbacks.placeholder ?? 'Message Nod…' }),
+    Placeholder.configure({ placeholder: callbacks.placeholder ?? t('Message Nod…') }),
     Extension.create({
       name: 'chatInput',
       priority: 1000,
