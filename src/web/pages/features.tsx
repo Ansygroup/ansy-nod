@@ -237,6 +237,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'مكتبة الأيقونات',
   },
   {
+    name: 'Agent memory',
+    command: 'node scripts/memory-note.mjs add "يفضل القهوة سادة"',
+    description: 'Persistent memory notes: add, search, forget user facts; idea from Apache-2.0 mem0.',
+    arabic: 'ذاكرة الوكيل',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
