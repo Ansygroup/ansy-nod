@@ -2,9 +2,9 @@
 // Watch product prices: record price checks, see the trend, get told when a target is hit.
 // Fully offline, stores to $NOD_DATA_ROOT/price-watch.json (or --file).
 // Usage:
-//   price-watch.mjs add "منتج" --target 900 [--url URL]
-//   price-watch.mjs check "منتج" --price 850
-//   price-watch.mjs list | history "منتج" | remove "منتج" [--json]
+//   Add:    price-watch.mjs add "منتج" --target 900 [--url URL]
+//   Check:  price-watch.mjs check "منتج" --price 850
+//   Other:  price-watch.mjs list | history "منتج" | remove "منتج" [--json]
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
