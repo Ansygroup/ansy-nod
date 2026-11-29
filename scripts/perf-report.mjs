@@ -43,6 +43,14 @@ if (existsSync(tsx)) {
 }
 rmSync(probe, { force: true });
 
-const failed = dep.code || lazy.code || bench.code;
+let web = { code: 0, out: "skipped (pass --web to include)" };
+if (process.argv.includes("--web")) {
+  console.log("== web bundle");
+  const build = run([join(root, "node_modules/vite/bin/vite.js"), "build"]);
+  web = build.code ? build : run([join(root, "scripts/web-budget.mjs")]);
+  console.log(web.out);
+}
+
+const failed = dep.code || lazy.code || bench.code || web.code;
 console.log(failed ? "perf-report: FAIL" : "perf-report: OK");
 process.exit(failed ? 1 : 0);
