@@ -86,6 +86,17 @@ Nod installs each tool as its own Linux user, in a folder only that user can ope
 
 Nothing comes from the workspace user's files or settings. A program that the model writes or replaces in the workspace never receives the token. You can still pass workspace files as arguments, and the CLI returns text.
 
+## API Anything
+
+The bundled API Anything app runs [api-anything](https://github.com/goodnight000/api-anything) 0.5.0, an MIT-licensed CLI that reads public website data as structured results. Nod limits it before any command runs:
+
+- Only `sites`, `ops` and `call` are allowed. Writes, sign-in, learning, setup, search, sharing, publishing and other commands are refused, and so are call options such as `--allow-writes` and `--force`.
+- Every call runs with `--max-tier 1`, so it uses plain HTTP requests and never a browser.
+- Calls to sites whose terms restrict automated access are refused, including Amazon, LinkedIn, Instagram, X, Google and YouTube services.
+- It stays local-only. The commands that contact the shared api-anything catalog are refused, and each run starts from an empty home folder, so no setting, session or result is kept between calls.
+
+A refused command returns the reason and runs nothing. Results are untrusted website text. Follow the terms of every site you read.
+
 ## Send and receive files
 
 To attach a workspace file to a Composio action, Nod passes `{workspaceFile, mimeType, name?}`. The server reads and checks the files and uploads them to Composio only when the action runs. If the trust check asks you first, nothing is uploaded until you say yes, and declining sends nothing. Each file can be up to 15 MB, and files in one action can total 90 MB. Your yes covers the exact files Nod showed you: if one is changed or deleted before the action runs, nothing is sent and Nod has to ask again.
