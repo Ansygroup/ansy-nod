@@ -158,7 +158,7 @@
 .n8n-canvas-controls {
   position: absolute;
   bottom: 12px;
-  left: 12px;
+  inset-inline-start: 12px;
   display: flex;
   gap: 8px;
 }
@@ -176,7 +176,7 @@
 .n8n-canvas-details {
   position: absolute;
   top: 12px;
-  right: 12px;
+  inset-inline-end: 12px;
   display: flex;
   flex-direction: column;
   width: min(360px, calc(100% - 24px));

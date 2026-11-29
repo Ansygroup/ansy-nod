@@ -32,7 +32,9 @@
 }
 
 @theme {
-  --font-sans: 'Geist', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans:
+    'Geist', 'IBM Plex Sans Arabic', 'Noto Sans Arabic', system-ui, -apple-system,
+    BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'Geist Mono', 'SFMono-Regular', Consolas, monospace;
   --radius-lg: 0.75rem;
 }
@@ -120,7 +122,7 @@ body {
   display: flex;
   align-items: center;
   gap: var(--chat-action-gap);
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .desktop-toolbar button {
   -webkit-app-region: no-drag;
@@ -226,7 +228,7 @@ a svg {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .select-trigger > span {
@@ -246,7 +248,7 @@ a svg {
 }
 .search-field > svg {
   position: absolute;
-  left: 16px;
+  inset-inline-start: 16px;
   color: var(--muted-foreground);
   pointer-events: none;
 }
@@ -260,7 +262,7 @@ a svg {
 }
 .search-field > .button {
   position: absolute;
-  right: 4px;
+  inset-inline-end: 4px;
 }
 .menu {
   padding: 4px;
@@ -284,7 +286,7 @@ a svg {
   color: var(--foreground);
   font-size: var(--text-control);
   line-height: 1.4;
-  text-align: left;
+  text-align: start;
   text-decoration: none;
   cursor: pointer;
 }
@@ -398,12 +400,12 @@ input[type='range']:disabled {
 }
 .notice-dismissible {
   position: relative;
-  padding-right: 48px;
+  padding-inline-end: 48px;
 }
 .notice-dismiss {
   position: absolute;
   top: 50%;
-  right: 5px;
+  inset-inline-end: 5px;
   transform: translateY(-50%);
 }
 .notice-actions {
@@ -448,7 +450,7 @@ input[type='range']:disabled {
 }
 .skip-link {
   position: fixed;
-  left: 10px;
+  inset-inline-start: 10px;
   top: -80px;
   z-index: 99;
   background: var(--surface);
@@ -555,7 +557,7 @@ input[type='range']:disabled {
   gap: 12px;
   border: 0;
   background: transparent;
-  text-align: left;
+  text-align: start;
   padding: 8px 22px;
   min-height: 40px;
   border-radius: var(--radius-full);
@@ -767,7 +769,7 @@ input[type='range']:disabled {
   min-width: 0;
 }
 .browser-handoff-state {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--muted-foreground);
   font-size: var(--text-control);
   font-weight: 400;
@@ -887,7 +889,7 @@ input[type='range']:disabled {
     flex-basis: 100%;
   }
   .browser-handoff-actions:last-child {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
   .browser-handoff-expanded {
     max-width: calc(100vw - 16px);
@@ -946,7 +948,7 @@ input[type='range']:disabled {
 .message-text ul,
 .message-text ol {
   margin: 8px 0 12px;
-  padding-left: 24px;
+  padding-inline-start: 24px;
 }
 .message-text ul {
   list-style: disc;
@@ -955,7 +957,7 @@ input[type='range']:disabled {
   list-style: decimal;
 }
 .message-text li {
-  padding-left: 0;
+  padding-inline-start: 0;
   margin: 4px 0;
 }
 .message-text li > p {
@@ -973,7 +975,7 @@ input[type='range']:disabled {
 .message-text a svg {
   display: inline;
   vertical-align: middle;
-  margin-left: 4px;
+  margin-inline-start: 4px;
 }
 .message-text .setup-phrase {
   font-weight: 500;
@@ -1001,7 +1003,7 @@ input[type='range']:disabled {
   font-size: var(--text-control);
   font-weight: 500;
   text-decoration: none;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   transition: background 140ms;
 }
@@ -1042,8 +1044,8 @@ input[type='range']:disabled {
   font-weight: 500;
 }
 .message-text blockquote {
-  border-left: 3px solid var(--border);
-  padding-left: 12px;
+  border-inline-start: 3px solid var(--border);
+  padding-inline-start: 12px;
   margin: 12px 0;
   color: var(--muted-foreground);
 }
@@ -1081,7 +1083,7 @@ input[type='range']:disabled {
 .message-text td {
   padding: 8px 12px;
   border: 1px solid var(--border);
-  text-align: left;
+  text-align: start;
 }
 .message-text th {
   background: var(--surface-subtle);
@@ -1180,7 +1182,7 @@ input[type='range']:disabled {
   gap: 8px;
   margin: 8px 0 2px;
   padding: 0 0 0 12px;
-  border-left: 1px solid var(--border);
+  border-inline-start: 1px solid var(--border);
   list-style: none;
   color: var(--muted-foreground);
   font-size: var(--text-control);
@@ -1321,7 +1323,7 @@ input[type='range']:disabled {
 }
 .jump-latest {
   position: absolute;
-  left: 50%;
+  inset-inline-start: 50%;
   bottom: 100%;
   translate: -50% 0;
   height: 32px;
@@ -1349,8 +1351,8 @@ input[type='range']:disabled {
 }
 .chat-bottom-fade {
   position: absolute;
-  left: 0;
-  right: 0;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
   bottom: calc(100% - 16px);
   height: 48px;
   background: linear-gradient(
@@ -1463,7 +1465,7 @@ input[type='range']:disabled {
 }
 .dialog-close {
   position: absolute;
-  right: 14px;
+  inset-inline-end: 14px;
   top: 14px;
 }
 .dialog-heading {
@@ -1572,7 +1574,7 @@ input[type='range']:disabled {
 }
 .connection-notice {
   position: absolute;
-  right: 20px;
+  inset-inline-end: 20px;
   top: 12px;
   z-index: 10;
   max-width: 350px;
@@ -1683,7 +1685,7 @@ input[type='range']:disabled {
     padding: calc(4px + env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 4px
       max(8px, env(safe-area-inset-left));
     background: var(--sidebar);
-    border-right: 0;
+    border-inline-end: 0;
   }
   .app-shell .sidebar > .sidebar-header,
   .app-shell .main-nav,
@@ -1701,7 +1703,7 @@ input[type='range']:disabled {
     display: flex;
     align-items: center;
     gap: var(--chat-action-gap);
-    margin-left: auto;
+    margin-inline-start: auto;
   }
   .mobile-chat-link,
   .mobile-menu-trigger {
@@ -1783,7 +1785,7 @@ input[type='range']:disabled {
   }
   .mobile-sheet .mobile-section > .chat-unread-badge {
     position: static;
-    margin-left: auto;
+    margin-inline-start: auto;
   }
   .mobile-section:active {
     background: var(--hover);
@@ -1816,7 +1818,7 @@ input[type='range']:disabled {
     color: var(--foreground);
     font-size: var(--text-body);
     font-weight: 500;
-    text-align: left;
+    text-align: start;
   }
   .mobile-sheet-actions > button > svg {
     color: var(--text-secondary);
@@ -2040,7 +2042,7 @@ input[type='range']:disabled {
   display: grid;
   gap: 24px;
   width: min(100%, 400px);
-  text-align: left;
+  text-align: start;
 }
 
 .server-access-header {

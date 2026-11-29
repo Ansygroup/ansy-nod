@@ -4,7 +4,7 @@ import { App } from './app';
 import { AppRoot } from './components/app-boundary';
 import { initializeTheme } from './lib/theme';
 import { initializeFocusVisibility } from './lib/focus';
-import { configureAnalytics } from './lib/analytics-client';
+import { applyLanguage } from './lib/i18n';
 import { claimAccess, sessionStore } from './lib/session';
 import { recordFeedbackError } from './lib/feedback-errors';
 import './components/dialog.css';
@@ -64,8 +64,10 @@ import './components/sidebar-unread.css';
 import './components/sidebar-toggle.css';
 import './components/action-menu.css';
 import './components/tooltip.css';
+import './rtl.css';
 
 initializeTheme();
+applyLanguage();
 initializeFocusVisibility();
 window.addEventListener('error', (event) =>
   recordFeedbackError('error', event.error ?? event.message),
@@ -73,9 +75,13 @@ window.addEventListener('error', (event) =>
 window.addEventListener('unhandledrejection', (event) =>
   recordFeedbackError('rejection', event.reason),
 );
+let analyticsClient: Promise<typeof import('./lib/analytics-client')> | undefined;
 sessionStore.subscribe(() => {
   const { session } = sessionStore.getSnapshot();
-  configureAnalytics(session?.user ? session.analytics : undefined);
+  const configuration = session?.user ? session.analytics : undefined;
+  if (!analyticsClient && !configuration?.enabled) return;
+  analyticsClient ??= import('./lib/analytics-client');
+  void analyticsClient.then(({ configureAnalytics }) => configureAnalytics(configuration));
 });
 
 if (window.location.pathname === '/trust')

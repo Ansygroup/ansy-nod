@@ -107,7 +107,7 @@
 }
 .settings-time-control > .action-menu-root {
   flex: none;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .settings-time-control .settings-time-toggle.button {
   width: 32px;

@@ -40,6 +40,7 @@ import {
 import { guardNavigation } from '../lib/navigation';
 import { captureAnalytics, type AnalyticsProperties } from '../lib/analytics';
 import { errorMessage } from '../lib/api';
+import { t } from '../lib/i18n';
 
 export const settingsSections = [
   { id: 'general', label: 'General', path: '/settings', icon: Settings },
@@ -337,7 +338,7 @@ export function AccountSettings({
             <aside className="settings-sidebar">
               <header>
                 <h1 id={`${id}-heading`} ref={title} tabIndex={-1}>
-                  Settings
+                  {t('Settings')}
                 </h1>
                 {onReplayOnboarding && (
                   <ActionMenu
@@ -375,7 +376,7 @@ export function AccountSettings({
                     }}
                   >
                     <Icon size={20} aria-hidden="true" />
-                    <span>{label}</span>
+                    <span>{t(label)}</span>
                     {changed.some((draft) => draft.id.toLowerCase().startsWith(key)) && (
                       <span className="settings-dirty-dot" aria-label="Unsaved changes" />
                     )}
@@ -386,11 +387,11 @@ export function AccountSettings({
                 className="settings-back"
                 variant="ghost"
                 onClick={() => requestExit(() => onOpenChange(false))}
-                title="Back"
+                title={t('Back')}
                 shortcut="Esc"
               >
                 <ArrowLeft size={18} aria-hidden="true" />
-                Back
+                {t('Back')}
               </Button>
             </aside>
             <div className="settings-main">
@@ -408,13 +409,13 @@ export function AccountSettings({
                   )}
                   <section className="settings-category" aria-labelledby={`${id}-general`}>
                     <h2 id={`${id}-general`} tabIndex={-1}>
-                      General
+                      {t('General')}
                     </h2>
                     <GeneralPreferences account={account} native={native} desktop={desktop} />
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-notifications`}>
                     <h2 id={`${id}-notifications`} tabIndex={-1}>
-                      Notifications
+                      {t('Notifications')}
                     </h2>
                     {desktop ? (
                       <section className="account-region">
@@ -454,13 +455,13 @@ export function AccountSettings({
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-models`}>
                     <h2 id={`${id}-models`} tabIndex={-1}>
-                      Models
+                      {t('Models')}
                     </h2>
                     <ModelSettings />
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-voice`}>
                     <h2 id={`${id}-voice`} tabIndex={-1}>
-                      Voice & audio
+                      {t('Voice & audio')}
                     </h2>
                     <VoiceSettings onBusyChange={setVoiceBusy} />
                   </section>
@@ -469,7 +470,7 @@ export function AccountSettings({
                     aria-labelledby={`${id}-memory`}
                   >
                     <h2 id={`${id}-memory`} tabIndex={-1}>
-                      Memory
+                      {t('Memory')}
                     </h2>
                     <Memory
                       onDone={() => requestExit(() => onOpenChange(false))}
@@ -483,7 +484,7 @@ export function AccountSettings({
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-computer`}>
                     <h2 id={`${id}-computer`} tabIndex={-1}>
-                      Computer use
+                      {t('Computer use')}
                     </h2>
                     <ComputerUseSettings />
                   </section>
@@ -492,7 +493,7 @@ export function AccountSettings({
                     aria-labelledby={`${id}-privacy`}
                   >
                     <h2 id={`${id}-privacy`} tabIndex={-1}>
-                      Privacy & data
+                      {t('Privacy & data')}
                     </h2>
                     <DataSharing
                       className="settings-data-sharing"

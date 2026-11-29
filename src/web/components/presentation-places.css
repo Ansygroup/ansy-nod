@@ -56,7 +56,7 @@
 .places-map-label {
   position: absolute;
   bottom: 10px;
-  left: 12px;
+  inset-inline-start: 12px;
   color: var(--muted-foreground);
   font-size: 10px;
 }
@@ -141,7 +141,7 @@
   padding: 12px;
   border: 0;
   border-radius: var(--control-radius);
-  text-align: left;
+  text-align: start;
   color: var(--foreground);
   background: transparent;
   cursor: pointer;

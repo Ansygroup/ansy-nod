@@ -12,7 +12,7 @@
 }
 .ob-join-card {
   width: min(492px, calc(100% - 44px));
-  margin-left: 44px;
+  margin-inline-start: 44px;
   padding: 14px 16px 16px;
   border: 1px solid var(--border);
   border-radius: var(--card-radius);
@@ -60,7 +60,7 @@
 .ob .ob-join-consent-note {
   width: calc(100% - 44px);
   margin: -12px 0 0 44px;
-  padding-left: 16px;
+  padding-inline-start: 16px;
   color: var(--muted-foreground);
   font-size: 11px;
   line-height: 1.45;
@@ -73,7 +73,7 @@
   color: var(--error);
 }
 .ob-join-retry {
-  margin-left: 8px;
+  margin-inline-start: 8px;
   padding: 0;
   border: 0;
   background: none;
@@ -85,7 +85,7 @@
 }
 .ob-join-community {
   width: min(492px, calc(100% - 44px));
-  margin-left: 44px;
+  margin-inline-start: 44px;
 }
 .ob-join-links {
   display: grid;
@@ -113,7 +113,7 @@
   .ob-join-card,
   .ob-join-community {
     width: 100%;
-    margin-left: 0;
+    margin-inline-start: 0;
   }
   .ob-join-form > .input {
     min-height: 44px;

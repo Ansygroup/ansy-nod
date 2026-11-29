@@ -184,8 +184,8 @@
 .voice-choice-menu .voice-refresh-option {
   margin-top: 5px;
   border-top: 1px solid var(--border);
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
   min-height: 40px;
   font-size: 12px;
   color: var(--muted-foreground);
@@ -256,7 +256,7 @@
     flex-wrap: wrap;
   }
   .voice-spoken-row .voice-reply-options {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
 }
 @media (pointer: coarse) {

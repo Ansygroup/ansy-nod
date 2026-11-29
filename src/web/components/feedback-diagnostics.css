@@ -23,7 +23,7 @@
 }
 .feedback-diagnostics-review {
   flex-shrink: 0;
-  margin-right: -8px;
+  margin-inline-end: -8px;
 }
 .feedback-diagnostics-disclosure,
 .feedback-diagnostics-snapshot,
@@ -62,13 +62,13 @@
 }
 .feedback-diagnostics-message {
   min-width: 0;
-  padding-left: 12px;
-  border-left: 2px solid var(--border);
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--border);
   font-size: var(--text-control);
   line-height: 1.6;
 }
 .feedback-diagnostics-message[data-role='user'] {
-  border-left-color: var(--primary);
+  border-inline-start-color: var(--primary);
 }
 .feedback-diagnostics-message strong {
   display: block;
@@ -193,7 +193,7 @@
 .feedback-diagnostics-download {
   position: absolute;
   top: 10px;
-  right: 12px;
+  inset-inline-end: 12px;
 }
 .feedback-diagnostics :is(summary, [role='tab'], [role='tabpanel']):focus-visible {
   outline: 2px solid var(--ring);
@@ -223,7 +223,7 @@
     padding: 16px 12px;
   }
   .feedback-diagnostics-disclosure {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
   .feedback-diagnostics-full > summary {
     padding-inline: 0;
@@ -231,7 +231,7 @@
   }
   .feedback-diagnostics-download {
     top: 4px;
-    right: 8px;
+    inset-inline-end: 8px;
     min-width: 44px;
     min-height: 44px;
   }

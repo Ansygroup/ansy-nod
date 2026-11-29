@@ -32,6 +32,13 @@ import {
   useBrowserRegion,
   usesTwelveHourClock,
 } from '../lib/date-format';
+import {
+  languageSetting,
+  setLanguageSetting,
+  t,
+  uiLanguage,
+  type UiLanguageSetting,
+} from '../lib/i18n';
 
 const quietKeys = ['quietHoursEnabled', 'quietStart', 'quietEnd', 'proactivePaused'] as const;
 const clocks: Array<{ value: HourCycle; label: string }> = [
@@ -234,20 +241,26 @@ export function GeneralPreferences({
       }
     }
   }
+  const [language, setLanguage] = useState<UiLanguageSetting>(languageSetting);
+  const languageOptions: { value: UiLanguageSetting; label: string }[] = [
+    { value: 'auto', label: t('Automatic') },
+    { value: 'en', label: 'English' },
+    { value: 'ar', label: 'العربية' },
+  ];
   const theme = desktop ? native.settings?.theme : account.theme;
   const themeBusy = desktop ? native.busy || !native.settings : account.saving;
   const region = data ? (localeRegion(data.locale) ?? 'auto') : 'auto';
-  const names = new Intl.DisplayNames(['en'], { type: 'region' });
+  const names = new Intl.DisplayNames([uiLanguage()], { type: 'region' });
   const regionOptions = [
     {
       value: 'auto',
-      label: `Automatic (${names.of(detected) ?? detected})`,
+      label: `${t('Automatic')} (${names.of(detected) ?? detected})`,
       keywords: `location ${detected}`,
     },
     ...[...new Set([region, detected, ...regions])]
       .filter((value) => value !== 'auto')
       .map((value) => ({ value, label: names.of(value) ?? value, keywords: value }))
-      .sort((a, b) => a.label.localeCompare(b.label, 'en')),
+      .sort((a, b) => a.label.localeCompare(b.label, uiLanguage())),
   ];
   const format = data ? dateFormatFrom(data) : null;
   const zones = format
@@ -256,11 +269,11 @@ export function GeneralPreferences({
   return (
     <>
       <section className="account-region" aria-labelledby={`${id}-appearance`}>
-        <h3 id={`${id}-appearance`}>Appearance</h3>
-        <div className="account-theme-previews" role="group" aria-label="Theme">
+        <h3 id={`${id}-appearance`}>{t('Appearance')}</h3>
+        <div className="account-theme-previews" role="group" aria-label={t('Theme')}>
           {(['system', 'light', 'dark'] as AccountTheme[]).map((value) => {
             const Icon = value === 'system' ? Monitor : value === 'light' ? Sun : Moon;
-            const label = value[0].toUpperCase() + value.slice(1);
+            const label = t(value[0].toUpperCase() + value.slice(1));
             return (
               <button
                 key={value}
@@ -290,10 +303,35 @@ export function GeneralPreferences({
           })}
         </div>
         {desktop && desktopZoomAvailable() && <FontSizeControls />}
+        <div className="account-preference-row">
+          <span id={`${id}-language`}>{t('Language')}</span>
+          <div className="settings-segmented" role="group" aria-labelledby={`${id}-language`}>
+            {languageOptions.map((option) => (
+              <Button
+                key={option.value}
+                type="button"
+                size="sm"
+                variant="ghost"
+                lang={option.value === 'auto' ? undefined : option.value}
+                aria-pressed={language === option.value}
+                onClick={() => {
+                  if (language === option.value) return;
+                  setLanguage(option.value);
+                  setLanguageSetting(option.value);
+                }}
+              >
+                {option.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <p className="field-hint">
+          {t('Interface language. Chat replies follow the language you write in.')}
+        </p>
       </section>
       <section className="account-region" aria-labelledby={`${id}-date`}>
         <header className="settings-subheading">
-          <h3 id={`${id}-date`}>Date & time</h3>
+          <h3 id={`${id}-date`}>{t('Date & time')}</h3>
           {format && (
             <time
               className="settings-date-example"
@@ -308,7 +346,7 @@ export function GeneralPreferences({
         {data && format ? (
           <>
             <div className="account-preference-row">
-              <label id={`${id}-region`}>Region</label>
+              <label id={`${id}-region`}>{t('Region')}</label>
               <SearchPicker
                 value={region}
                 options={regionOptions}
@@ -321,9 +359,9 @@ export function GeneralPreferences({
                 }}
               />
             </div>
-            <p className="field-hint">Date and number formatting.</p>
+            <p className="field-hint">{t('Date and number formatting.')}</p>
             <div className="account-preference-row">
-              <span id={`${id}-clock`}>Clock</span>
+              <span id={`${id}-clock`}>{t('Clock')}</span>
               <div className="settings-segmented" role="group" aria-labelledby={`${id}-clock`}>
                 {clocks.map((option) => (
                   <Button
@@ -337,13 +375,13 @@ export function GeneralPreferences({
                       if (data.hourCycle !== option.value) void save({ hourCycle: option.value });
                     }}
                   >
-                    {option.label}
+                    {t(option.label)}
                   </Button>
                 ))}
               </div>
             </div>
             <div className="account-preference-row">
-              <span id={`${id}-zone`}>Time zone</span>
+              <span id={`${id}-zone`}>{t('Time zone')}</span>
               <TimeZonePicker
                 value={format.timeZone}
                 zones={zones}
@@ -354,7 +392,7 @@ export function GeneralPreferences({
                 }}
               />
             </div>
-            <p className="field-hint">Used for schedules and quiet hours.</p>
+            <p className="field-hint">{t('Used for schedules and quiet hours.')}</p>
           </>
         ) : loading ? (
           <Loading />

@@ -100,7 +100,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
@@ -132,14 +132,14 @@
 }
 .schedule-row-model {
   min-width: 0;
-  margin-left: -12px;
+  margin-inline-start: -12px;
 }
 .schedule-row-model .model-picker-trigger {
   max-width: 100%;
   color: var(--text-secondary);
 }
 .schedule-row-run {
-  margin-right: -8px;
+  margin-inline-end: -8px;
   color: var(--muted-foreground);
 }
 .schedule-row-chevron {
@@ -171,7 +171,7 @@
   gap: 8px;
 }
 .schedule-row-actions > :last-child {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .schedule-ideas {
   display: grid;
@@ -216,7 +216,7 @@
   .schedule-row-run {
     grid-area: run;
     justify-self: end;
-    margin-right: 0;
+    margin-inline-end: 0;
   }
   .schedule-row-chevron {
     display: none;
@@ -284,7 +284,7 @@
   color: var(--text-secondary);
   font: inherit;
   font-size: var(--text-control);
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .schedule-run-line:hover {
@@ -343,7 +343,7 @@
 }
 .schedule-run-detail > .schedule-run-files {
   justify-self: start;
-  margin-left: -12px;
+  margin-inline-start: -12px;
 }
 .task-status {
   display: inline-flex;
@@ -389,7 +389,7 @@
   overflow-wrap: anywhere;
 }
 .task-facts > li > span {
-  margin-right: 8px;
+  margin-inline-end: 8px;
   color: var(--muted-foreground);
 }
 
@@ -424,7 +424,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .task-preview-head:focus-visible {
@@ -469,7 +469,7 @@
 }
 .task-preview-line svg {
   display: inline-block;
-  margin-right: 4px;
+  margin-inline-end: 4px;
   vertical-align: -2px;
 }
 .task-preview-top > .task-preview-chevron {
@@ -585,7 +585,7 @@
   max-height: 20rem;
   overflow: auto;
   margin: 0;
-  padding-left: 0;
+  padding-inline-start: 0;
   list-style: none;
   font-size: var(--text-control);
 }
@@ -593,16 +593,16 @@
   margin: 0.35rem 0;
 }
 .task-activity [data-kind='tool'] {
-  padding-left: 0.75rem;
+  padding-inline-start: 0.75rem;
   color: var(--text-secondary);
 }
 .task-activity-failed {
-  margin-right: 4px;
+  margin-inline-end: 4px;
   vertical-align: -2px;
   color: var(--error);
 }
 .task-activity [data-helper='true'] {
-  padding-left: 1.5rem;
+  padding-inline-start: 1.5rem;
 }
 @media (max-width: 640px) {
   .tasks-page .task-preview-head,

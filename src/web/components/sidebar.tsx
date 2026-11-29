@@ -11,6 +11,7 @@ import {
   shortcutLabel,
   sidebarItems,
 } from '../lib/navigation';
+import { inlineEnd, t } from '../lib/i18n';
 
 export function Sidebar({
   path,
@@ -42,7 +43,7 @@ export function Sidebar({
           : 'Checking unread messages'
         : `${unreadCount} unread ${unreadCount === 1 ? 'message' : 'messages'}`;
   const chatLabel = [
-    'Chat',
+    t('Chat'),
     unreadCount || unreadPending ? unreadLabel : null,
     presence === 'waiting' ? 'waiting for you' : presence === 'working' ? 'Nod is working' : null,
   ]
@@ -199,7 +200,7 @@ export function Sidebar({
     };
   }, [mac, desktop]);
   return (
-    <aside className="sidebar" aria-label="Sidebar">
+    <aside className="sidebar" aria-label={t('Sidebar')}>
       <div className="sidebar-header">
         <a
           href="/"
@@ -215,7 +216,7 @@ export function Sidebar({
           <span>Nod</span>
         </a>
       </div>
-      <nav className="main-nav" aria-label="Main navigation" id="sidebar-navigation">
+      <nav className="main-nav" aria-label={t('Main navigation')} id="sidebar-navigation">
         <ul
           onKeyDown={(event) => {
             if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
@@ -241,10 +242,15 @@ export function Sidebar({
             const label = desktop ? shortcutLabel(item.key, mac) : undefined;
             return (
               <li key={item.path}>
-                <Tooltip content={item.label} shortcut={label} side="right" forceOpen={hints}>
+                <Tooltip
+                  content={t(item.label)}
+                  shortcut={label}
+                  side={inlineEnd()}
+                  forceOpen={hints}
+                >
                   <a
                     href={item.path}
-                    aria-label={item.path === '/' ? chatLabel : item.label}
+                    aria-label={item.path === '/' ? chatLabel : t(item.label)}
                     aria-current={path === item.path ? 'page' : undefined}
                     aria-keyshortcuts={
                       desktop ? `${mac ? 'Meta' : 'Control'}+${item.key}` : undefined
@@ -268,7 +274,7 @@ export function Sidebar({
                       {item.path === '/' && unreadBadge}
                       {item.path === '/' && statusDot}
                     </span>
-                    <span className="nav-label">{item.label}</span>
+                    <span className="nav-label">{t(item.label)}</span>
                   </a>
                 </Tooltip>
               </li>
@@ -307,7 +313,7 @@ export function Sidebar({
           type="button"
           ref={mobileTrigger}
           className="mobile-menu-trigger"
-          aria-label="Navigation menu"
+          aria-label={t('Navigation menu')}
           aria-haspopup="dialog"
           aria-expanded={mobileMenuOpen}
           onClick={() => setMobileMenuOpen(true)}
@@ -317,14 +323,14 @@ export function Sidebar({
         <dialog
           ref={mobileSheet}
           className="mobile-sheet"
-          aria-label="Navigation menu"
+          aria-label={t('Navigation menu')}
           onClose={closeMobileMenu}
           onClick={(event) => {
             if (event.target === event.currentTarget) closeMobileMenu();
           }}
         >
           <div className="mobile-sheet-body" tabIndex={-1}>
-            <nav className="mobile-sections" aria-label="Sections">
+            <nav className="mobile-sections" aria-label={t('Sections')}>
               {sidebarItems.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -332,7 +338,7 @@ export function Sidebar({
                     key={item.path}
                     href={item.path}
                     className="mobile-section"
-                    aria-label={item.path === '/' ? chatLabel : item.label}
+                    aria-label={item.path === '/' ? chatLabel : t(item.label)}
                     aria-current={path === item.path ? 'page' : undefined}
                     onClick={(event) => {
                       if (
@@ -351,7 +357,7 @@ export function Sidebar({
                     <span className="nav-icon">
                       <Icon size={20} solid={path === item.path} aria-hidden="true" />
                     </span>
-                    <span>{item.label}</span>
+                    <span>{t(item.label)}</span>
                     {item.path === '/' && unreadBadge}
                   </a>
                 );
@@ -369,7 +375,7 @@ export function Sidebar({
                   }}
                 >
                   <Settings size={20} aria-hidden="true" />
-                  <span>Settings</span>
+                  <span>{t('Settings')}</span>
                 </button>
               </div>
             )}
@@ -378,7 +384,7 @@ export function Sidebar({
       </div>
       <div className="sidebar-bottom">
         {!account && (
-          <Tooltip content={themeLabel} side="right">
+          <Tooltip content={themeLabel} side={inlineEnd()}>
             <button
               type="button"
               className="nav-link theme-toggle"
@@ -386,27 +392,29 @@ export function Sidebar({
               onClick={toggleTheme}
             >
               <ThemeIcon size={20} aria-hidden="true" />
-              <span className="nav-label">{theme === 'dark' ? 'Light theme' : 'Dark theme'}</span>
+              <span className="nav-label">
+                {t(theme === 'dark' ? 'Light theme' : 'Dark theme')}
+              </span>
             </button>
           </Tooltip>
         )}
         {account && (
           <Tooltip
-            content="Settings"
+            content={t('Settings')}
             shortcut={desktop ? shortcutLabel(',', mac) : undefined}
-            side="right"
+            side={inlineEnd()}
             forceOpen={hints}
           >
             <button
               type="button"
               className={`nav-link ${path.startsWith('/settings') ? 'nav-link-active' : ''}`}
-              aria-label="Settings"
+              aria-label={t('Settings')}
               aria-current={path.startsWith('/settings') ? 'page' : undefined}
               aria-keyshortcuts={desktop ? `${mac ? 'Meta' : 'Control'}+,` : undefined}
               onClick={(event) => account.onSettings('General', event.currentTarget)}
             >
               <Settings size={20} solid={path.startsWith('/settings')} aria-hidden="true" />
-              <span className="nav-label">Settings</span>
+              <span className="nav-label">{t('Settings')}</span>
             </button>
           </Tooltip>
         )}

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Bug, X } from './icons';
 import { BrandMark } from './brand';
 import { Button } from './ui';
+import { t } from '../lib/i18n';
 
 export function FeedbackLauncher({
   onFeedback,
@@ -86,7 +87,7 @@ export function FeedbackLauncher({
         onClick={onFeedback}
       >
         <Bug size={16} aria-hidden="true" />
-        Report bug
+        {t('Report bug')}
       </Button>
       {onDismissDiscovery &&
         createPortal(

@@ -3,6 +3,7 @@ import type { Connection } from '../../shared/contracts';
 import { integrationServices } from '../../shared/integrations';
 import { usePageData } from '../hooks/use-page-data';
 import { ServiceLogo } from './service-logo';
+import { t } from '../lib/i18n';
 
 type Idea = { title: string; when: string; app?: string };
 
@@ -65,7 +66,7 @@ export function ScheduleIdeas({ first, onAsk }: { first: boolean; onAsk(text: st
   return (
     <section className="schedule-ideas" aria-labelledby="schedule-ideas-title">
       <h2 id="schedule-ideas-title">
-        {first ? 'Or start from an idea' : 'Ideas for another schedule'}
+        {t(first ? 'Or start from an idea' : 'Ideas for another schedule')}
       </h2>
       <div className="task-cards">
         {shown.map((idea) => {

@@ -39,6 +39,7 @@ import { ScheduleRow } from './schedule';
 import { ScheduleIdeas } from '../components/schedule-ideas';
 import { LiveLine } from '../components/live-line';
 import { WorkModel } from '../components/model-choices';
+import { t } from '../lib/i18n';
 
 const icons = {
   queued: Clock,
@@ -437,7 +438,7 @@ export function Scheduled({
         <PageTitle path="/tasks" />
         <div className="secondary-heading-actions">
           <Button variant="ghost" size="sm" onClick={() => onAsk('Show my rules')}>
-            Rules
+            {t('Rules')}
           </Button>
           {!empty && <NewPlan onAsk={onAsk} />}
         </div>
@@ -493,13 +494,14 @@ export function Scheduled({
               <span className="schedule-empty-icon" aria-hidden="true">
                 <CalendarClock size={32} />
               </span>
-              <h2 id="schedule-empty-title">Your first schedule</h2>
+              <h2 id="schedule-empty-title">{t('Your first schedule')}</h2>
               <p>
-                Set up a reminder, a regular summary or a check-in. Nod will help you work out what
-                to do and when.
+                {t(
+                  'Set up a reminder, a regular summary or a check-in. Nod will help you work out what to do and when.',
+                )}
               </p>
               <NewPlan onAsk={onAsk} />
-              <span className="schedule-empty-note">Start with a conversation.</span>
+              <span className="schedule-empty-note">{t('Start with a conversation.')}</span>
             </section>
           ) : (
             <p className="muted">No upcoming schedules.</p>

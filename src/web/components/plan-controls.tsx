@@ -32,6 +32,7 @@ import {
   scheduleWeekDays,
   type ScheduleFrequency,
 } from '../lib/schedules';
+import { t } from '../lib/i18n';
 
 async function patchSchedule(id: string, body: Record<string, unknown>) {
   const saved = await api<Schedule>(`${schedulesPath}/${encodeURIComponent(id)}`, {
@@ -950,7 +951,7 @@ export function NewPlan({ onAsk }: { onAsk(text: string): void }) {
       }
     >
       <Plus size={16} aria-hidden="true" />
-      New schedule
+      {t('New schedule')}
     </Button>
   );
 }
