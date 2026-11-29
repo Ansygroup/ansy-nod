@@ -30,7 +30,9 @@
     "eval:voice": "tsx scripts/voice-eval.ts",
     "eval:capability": "tsx evals/src/cli.ts",
     "typecheck": "bun check --no-script",
-    "generate:app-schemas": "tsx scripts/app-schemas.ts"
+    "generate:app-schemas": "tsx scripts/app-schemas.ts",
+    "perf": "node scripts/perf-report.mjs",
+    "test:shell": "bash scripts/test-parallel.sh"
   },
   "dependencies": {
     "@audio/decode-mp3": "1.3.1",
