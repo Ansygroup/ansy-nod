@@ -225,6 +225,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'دليل هندسة البرومبت',
   },
   {
+    name: 'Design standard',
+    command: 'node scripts/design-check.mjs check --dir site/',
+    description: 'Premium website-design standard with an automated checker for budgets and accessibility basics.',
+    arabic: 'معيار التصميم المميز',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
