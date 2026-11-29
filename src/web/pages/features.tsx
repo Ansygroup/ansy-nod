@@ -91,6 +91,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'ترجمة سريعة عربي وإنجليزي',
   },
   {
+    name: 'HN top',
+    command: 'node scripts/hn-top.mjs --n 10',
+    description: 'Top Hacker News stories with scores and links, via the official free HN API.',
+    arabic: 'أهم أخبار التقنية',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
