@@ -55,6 +55,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     description: 'Free offline speech: whisper.cpp for speech-to-text and piper for text-to-speech.',
   },
   {
+    name: 'Pomodoro',
+    command: 'node scripts/pomodoro.mjs --work 25 --break 5',
+    description: 'Focus session planner with work/break cycles and clock times. Fully offline.',
+    arabic: 'مؤقت تركيز بومودورو',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
