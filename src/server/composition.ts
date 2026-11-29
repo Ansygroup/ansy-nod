@@ -107,6 +107,7 @@ import {
 } from '../providers/openrouter/speech.ts';
 import { createPreferencesStore, isQuietTime } from './preferences.ts';
 import { registerSpeechSettings } from './speech-settings.ts';
+import { registerReceptionistDemo } from './receptionist-demo.ts';
 import { createImageAnalysis } from './images.ts';
 import { createPiModelBackend } from '../providers/pi/models.ts';
 import { createModelService, endpointAddress, modelKeyCredential } from './models.ts';
@@ -254,6 +255,7 @@ export interface ApplicationAdapters {
   speech: SpeechProvider;
   localSpeech?: LocalSpeechControls;
   speechInputFormat?: (voice: string | null) => 'wav' | undefined;
+  receptionistDemo?: boolean;
   integrations: IntegrationProvider;
   observations?: ObservationProvider[];
   keyStore: CredentialKeyStore;
@@ -559,6 +561,7 @@ export function createDefaultAdapters(
       available: computer?.available,
     }),
     localSpeech,
+    receptionistDemo: env.NOD_RECEPTIONIST_DEMO === 'on',
     speechInputFormat: (voice) => {
       const { connections, selection } = models.view();
       const selected = connections
@@ -3495,6 +3498,11 @@ async function initializeApplication(
     preferences: speechPreferences,
     local: adapters.localSpeech,
     inputFormat: adapters.speechInputFormat,
+  });
+  registerReceptionistDemo(app, {
+    enabled: adapters.receptionistDemo === true,
+    review,
+    speech,
   });
   registerLinkOpened(app);
   vault.registerRoutes(app);

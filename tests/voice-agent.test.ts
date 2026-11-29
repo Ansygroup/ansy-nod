@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import Fastify from 'fastify';
 import { createLoopbackTelephony } from '../src/providers/telephony/loopback.ts';
 import { outboundCallDecision } from '../src/server/calls.ts';
 import { businessFactsSchema, receptionistReply } from '../src/server/receptionist.ts';
+import { registerReceptionistDemo } from '../src/server/receptionist-demo.ts';
 
 const facts = businessFactsSchema.parse({
   name: 'Sample Harbor Dental',
@@ -106,4 +108,62 @@ test('loopback telephony reaches only its echo line and echoes audio until hangu
   assert.deepEqual(received, [1, 2, 3]);
   assert.equal(call.state(), 'ended');
   assert.throws(() => call.send(new Uint8Array([4])), /ended/);
+});
+
+function demoApp(
+  enabled: boolean,
+  review = answering({ topic: 'unknown', answer: null, factKeys: [] }),
+) {
+  const spoken: string[] = [];
+  const app = Fastify();
+  registerReceptionistDemo(app, {
+    enabled,
+    review,
+    facts,
+    speech: {
+      configured: true,
+      transcriptionConfigured: false,
+      transcribe: async () => '',
+      synthesize: async (text) => {
+        spoken.push(text);
+        return { bytes: Buffer.from('RIFF'), mimeType: 'audio/wav', fileName: 'reply.wav' };
+      },
+    },
+  });
+  return { app, spoken };
+}
+
+test('receptionist demo stays off unless enabled', async () => {
+  const { app, spoken } = await demoApp(false);
+  const view = await app.inject({ method: 'GET', url: '/api/receptionist-demo' });
+  assert.equal(view.json().enabled, false);
+  for (const url of ['/api/receptionist-demo/ask', '/api/receptionist-demo/speak']) {
+    const response = await app.inject({ method: 'POST', url, payload: { text: 'Hello' } });
+    assert.equal(response.statusCode, 404);
+  }
+  assert.deepEqual(spoken, []);
+});
+
+test('receptionist demo speaks only replies it gave', async () => {
+  const { app, spoken } = await demoApp(true);
+  const asked = await app.inject({
+    method: 'POST',
+    url: '/api/receptionist-demo/ask',
+    payload: { text: 'Do you do braces?' },
+  });
+  const answer = asked.json();
+  assert.equal(answer.handoff, true);
+  const refused = await app.inject({
+    method: 'POST',
+    url: '/api/receptionist-demo/speak',
+    payload: { text: 'Your appointment is free today.' },
+  });
+  assert.equal(refused.statusCode, 400);
+  const played = await app.inject({
+    method: 'POST',
+    url: '/api/receptionist-demo/speak',
+    payload: { text: answer.text },
+  });
+  assert.equal(played.statusCode, 200);
+  assert.deepEqual(spoken, [answer.text]);
 });
