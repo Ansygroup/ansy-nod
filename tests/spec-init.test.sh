@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+D=$(cd "$(dirname "$0")/.." && pwd)
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+out=$(node "$D/scripts/spec-init.mjs" new "ميزة-تجريبية" --dir "$T")
+echo "$out" | grep -q "اتعملت المواصفة" || { echo FAIL new: "$out"; exit 1; }
+node "$D/scripts/spec-init.mjs" check --dir "$T/ميزة-تجريبية" | grep -q "عدّت كل الفحوص" || { echo FAIL check; exit 1; }
+mkdir "$T/ناقصة"
+node "$D/scripts/spec-init.mjs" check --dir "$T/ناقصة" | grep -q "ينقصها" || { echo FAIL missing; exit 1; }
+echo "spec-init tests: OK"

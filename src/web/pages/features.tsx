@@ -255,6 +255,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'بحث المستندات المحلي',
   },
   {
+    name: 'Spec kit',
+    command: 'node scripts/spec-init.mjs new "ميزة-جديدة"',
+    description: 'Spec-driven development scaffolds (spec, plan, tasks) with a checker; idea from MIT spec-kit.',
+    arabic: 'بناء الميزات بالمواصفات',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',

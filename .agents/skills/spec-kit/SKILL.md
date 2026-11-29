@@ -1,0 +1,13 @@
+---
+id: spec-kit
+type: skill
+aliases: [مواصفة الميزة]
+---
+# spec-kit
+
+Spec-driven development for every new Nod feature: spec (goal, story, acceptance criteria) → plan (steps, files, risks) → tasks (checkboxes) → implement. Idea adapted from github/spec-kit (MIT, https://github.com/github/spec-kit, 153k+ stars); templates are small dependency-free originals.
+
+## Usage
+- `node scripts/spec-init.mjs new "اسم-الميزة" [--dir specs]` — scaffold spec.md, plan.md, tasks.md in Arabic.
+- `node scripts/spec-init.mjs check --dir specs/اسم-الميزة [--json]` — verify the folder is complete before building.
+- Workflow: fill the spec first, get the acceptance criteria right, then implement against tasks.md. No feature without a spec folder.
