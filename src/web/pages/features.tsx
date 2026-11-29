@@ -285,6 +285,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'عروض تقديمية من ماركداون',
   },
   {
+    name: 'Changelog',
+    command: 'node scripts/changelog-gen.mjs --since HEAD~10',
+    description: 'Group git history into a changelog by change type; idea from ISC conventional-changelog.',
+    arabic: 'سجل التغييرات',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
