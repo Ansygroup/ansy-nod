@@ -273,6 +273,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'تقييم فرص العملاء',
   },
   {
+    name: 'Link check',
+    command: 'node scripts/link-check.mjs check --dir site/',
+    description: 'Find and verify links in pages, report broken ones; idea from Apache-2.0 lychee.',
+    arabic: 'فحص الروابط المكسورة',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
