@@ -66,7 +66,7 @@ import type { MemoryCurator } from '../ports/memory-curator.ts';
 import type { DecisionModel, ModelReview } from '../ports/decisions.ts';
 import { createDecisionModel, createOpenRouterDecisionCatalog } from '../providers/decisions.ts';
 import type { SpeechProvider, LocalSpeechControls } from '../ports/speech.ts';
-import { createLocalSpeechProvider } from '../providers/local-speech/index.ts';
+import { SpeechProviderError } from '../ports/speech.ts';
 import type { MessagingTransport } from '../ports/messaging.ts';
 import type { ChannelSetupVerifier } from '../ports/channel-settings.ts';
 import type { LinkPreviewProvider } from '../ports/link-preview.ts';
@@ -77,7 +77,6 @@ import { createOtlpTelemetry } from '../providers/otlp/telemetry.ts';
 import type { UsageTelemetry } from '../ports/provider-usage.ts';
 import { agentModels, defaultEffort, defaultModel } from '../shared/model-defaults.ts';
 import { createChatSdkTransport } from '../providers/chat-sdk/index.ts';
-import { createWhatsAppLinkedTransport } from '../providers/chat-sdk/whatsapp.ts';
 import { combineMessagingTransports } from '../providers/chat-sdk/combined.ts';
 import { createChatSdkSetupVerifier } from '../providers/chat-sdk/settings.ts';
 import { createContainerBrowserComputer } from '../providers/container-browser/index.ts';
@@ -280,7 +279,7 @@ export interface ApplicationAdapters {
   messagingSetup?: {
     verifier: ChannelSetupVerifier;
     managed?: ReturnType<typeof managedChannelEnvironment>;
-    create(environment: Record<string, string>): MessagingTransport;
+    create(environment: Record<string, string>): Promise<MessagingTransport>;
   };
   model: {
     provider: string;
@@ -375,7 +374,24 @@ export function createDefaultAdapters(
     bootstrap,
     changed: refresh,
   });
-  const localSpeech = createLocalSpeechProvider({ cacheDir: join(dataRoot, 'speech') });
+  // The GPL local-speech provider was removed in this fork; local voices are
+  // unavailable, so the provider below is a disabled placeholder.
+  const localSpeech: SpeechProvider & LocalSpeechControls = {
+    id: 'local',
+    configured: false,
+    transcriptionConfigured: false,
+    voices: [],
+    defaultVoice: undefined,
+    synthesize: () =>
+      Promise.reject(new SpeechProviderError('Local speech is not available in this build.')),
+    transcribe: () =>
+      Promise.reject(new SpeechProviderError('Local transcription is not available in this build.')),
+    prepare: () => Promise.resolve(),
+    prepareTranscription: () => Promise.resolve(),
+    status: () => ({ state: 'not_downloaded' }),
+    transcriptionStatus: () => ({ state: 'not_downloaded' }),
+    close: () => Promise.resolve(),
+  };
   const voicePreferences = createPreferencesStore(pool, ownerId);
   const openAISpeech = createOpenAISpeechProvider({
     connection: () => models.apiCredential('openai'),
@@ -670,7 +686,7 @@ export function createDefaultAdapters(
     messagingSetup: {
       verifier: createChatSdkSetupVerifier(),
       managed: managedChannelEnvironment(env),
-      create: (environment) => {
+      create: async (environment) => {
         const configured = { ...env, ...environment };
         const mode =
           environment.WHATSAPP_MODE ??
@@ -683,6 +699,10 @@ export function createDefaultAdapters(
           !['linked', 'bot', 'self-chat'].includes(mode ?? '')
         )
           return createChatSdkTransport(pool, configured);
+        // lazy-load-ok: baileys loads only when WhatsApp linked mode is configured
+        const { createWhatsAppLinkedTransport } = await import(
+          '../providers/chat-sdk/whatsapp.ts'
+        );
         return combineMessagingTransports(
           createChatSdkTransport(pool, { ...configured, WHATSAPP_ENABLED: 'false' }),
           createWhatsAppLinkedTransport({
@@ -3511,7 +3531,7 @@ async function initializeApplication(
           (await channels?.cancelPairing(pairingId, restart)) ?? false,
         apply: async (environment) => {
           if (!channels) throw new Error('Messaging is not ready.');
-          await channels.replaceTransport(setup.create(environment));
+          await channels.replaceTransport(await setup.create(environment));
         },
         observed: () => {
           const consent = analytics.consent(ownerId);
@@ -3540,7 +3560,7 @@ async function initializeApplication(
       channelSettings.registerRoutes(app);
     }
     const messaging = setup
-      ? setup.create(await channelSettings!.environment())
+      ? await setup.create(await channelSettings!.environment())
       : adapters.messaging!;
     channels = await createChannels(pool, {
       admission,

@@ -1337,7 +1337,7 @@ test(
       },
       messagingSetup: {
         verifier,
-        create: (environment) => {
+        create: async (environment) => {
           applied.push(environment);
           if (environment.WHATSAPP_MODE === 'linked') {
             type Factory = NonNullable<
