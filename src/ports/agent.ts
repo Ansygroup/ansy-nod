@@ -13,6 +13,7 @@ import type {
 } from '../shared/contracts.ts';
 import type { ProactiveIssue } from '../shared/proactivity.ts';
 import type { ModelSelection } from '../shared/models.ts';
+import type { TurnUsage } from '../shared/turn-usage.ts';
 import type { MemoryBrief } from './memory-recall.ts';
 
 export interface ModelUsageObservation {
@@ -397,6 +398,7 @@ export interface AgentSession {
   readsImages?: boolean;
   readsAudio?: boolean;
   compactContext?: boolean;
+  turnUsage?(): TurnUsage;
   prompt(
     text: string,
     images: AgentImage[],

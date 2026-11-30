@@ -38,6 +38,7 @@ import {
 import { createPiModelRuntime } from './models.ts';
 import { createTurnFallback, modelKey, truncationFinishTurn } from './fallback.ts';
 import { modelContext } from './context.ts';
+import { createTurnUsageTracker } from '../../shared/turn-usage.ts';
 import { createContextOutput, toolOutputReference } from './context-output.ts';
 import { audioContext, audioEntries, audioMessage, readsNativeAudio } from './audio.ts';
 import { modelFailure, piModelTrace, recordPiModelCall } from './traces.ts';
@@ -510,6 +511,9 @@ export function createPiAgent(options: {
       }
       if (!access && !options.apiKey)
         throw new Error('Configure the selected model provider to enable the assistant.');
+      const turnUsage = createTurnUsageTracker(input.turnId);
+      const report = input.onEvent;
+      input = { ...input, onEvent: (event) => report(turnUsage.record(event)) };
       let billing = (_provider: string, _model: string) => access?.method;
       if (chain.some((item) => item.method === 'subscription')) {
         const observe = input.onEvent;
@@ -1491,6 +1495,7 @@ export function createPiAgent(options: {
         readsImages: model.input.includes('image'),
         readsAudio: readsNativeAudio(model) && Boolean(input.readAudio),
         compactContext: budget.compact,
+        turnUsage: () => turnUsage.totals(),
         async prompt(text, images, audio, stablePrefixes) {
           cached.stable = stablePrefixes;
           const owner = input.ownerContext;
