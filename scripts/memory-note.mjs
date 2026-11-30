@@ -4,8 +4,8 @@
 // (https://github.com/mem0ai/mem0, 69k+ stars); the store here is a small
 // Dependency-free implementation, not copied code.
 // Usage:
-//   Add:    memory-note.mjs add "يفضل القهوة سادة" [--tags قهوة,تفضيلات]
-//   Search: memory-note.mjs search "قهوة" [--json]
+//   Add:    memory-note.mjs add "black coffee" [--tags coffee,prefs]
+//   Search: memory-note.mjs search "coffee" [--json]
 //   Other:  memory-note.mjs list [--json] | memory-note.mjs forget ID
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -36,13 +36,13 @@ if (cmd === "add") {
   const note = { id: (db.notes.at(-1)?.id ?? 0) + 1, text, tags, at: new Date().toISOString().slice(0, 10) };
   db.notes.push(note);
   save();
-  console.log(`اتحفظت الملاحظة #${note.id}`);
+  console.log(`Saved note #${note.id}`);
 } else if (cmd === "search") {
   const q = (args[1] || "").toLowerCase();
   if (!q) { console.error('usage: search "query" [--json]'); process.exit(1); }
   const hits = db.notes.filter((n) => n.text.toLowerCase().includes(q) || n.tags.some((t) => t.toLowerCase().includes(q)));
   if (argv.includes("--json")) { console.log(JSON.stringify(hits, null, 2)); process.exit(0); }
-  if (hits.length === 0) { console.log("مفيش ملاحظات مطابقة"); process.exit(0); }
+  if (hits.length === 0) { console.log("No matching notes"); process.exit(0); }
   for (const n of hits) console.log(`#${n.id} (${n.at}) ${n.text}${n.tags.length ? ` [${n.tags.join(", ")}]` : ""}`);
 } else if (cmd === "list") {
   if (argv.includes("--json")) { console.log(JSON.stringify(db.notes, null, 2)); process.exit(0); }
@@ -51,9 +51,9 @@ if (cmd === "add") {
   const id = Number(args[1]);
   const before = db.notes.length;
   db.notes = db.notes.filter((n) => n.id !== id);
-  if (db.notes.length === before) { console.error(`مفيش ملاحظة #${args[1]}`); process.exit(1); }
+  if (db.notes.length === before) { console.error(`No note #${args[1]}`); process.exit(1); }
   save();
-  console.log(`اتنسيت الملاحظة #${id}`);
+  console.log(`Forgot note #${id}`);
 } else {
   console.error("commands: add | search | list | forget");
   process.exit(1);

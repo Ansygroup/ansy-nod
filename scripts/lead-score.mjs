@@ -14,14 +14,14 @@ for (let i = 0; i < argv.length; i++) {
 }
 
 const WEIGHTS = [
-  ["outdated", 20, "موقع قديم أو تصميم ضعيف"],
-  ["mobile", 15, "تجربة هاتف سيئة"],
-  ["seo", 20, "ضعف SEO والظهور المحلي"],
-  ["services", 15, "خدمات مربحة ومناسبة للبيع"],
-  ["conversion", 20, "غياب الموقع أو ضعف التحويل"],
-  ["contact", 10, "بيانات تواصل متاحة"],
+  ["outdated", 20, "Outdated website or weak design"],
+  ["mobile", 15, "Poor mobile experience"],
+  ["seo", 20, "Weak SEO and local visibility"],
+  ["services", 15, "Profitable, sellable services"],
+  ["conversion", 20, "Missing site or weak conversion"],
+  ["contact", 10, "Contact info available"],
 ];
-const classify = (s) => s >= 80 ? "فرصة عالية" : s >= 60 ? "فرصة متوسطة" : s >= 40 ? "يحتاج رعاية" : "أولوية منخفضة";
+const classify = (s) => s >= 80 ? "High-potential lead" : s >= 60 ? "Medium-potential lead" : s >= 40 ? "Needs nurturing" : "Low priority";
 
 if (args[0] !== "score") { console.error("usage: score --outdated 0..1 --mobile 0..1 --seo 0..1 --services 0..1 --conversion 0..1 --contact 0..1 [--json]"); process.exit(1); }
 const breakdown = WEIGHTS.map(([key, weight, ar]) => {
@@ -31,6 +31,6 @@ const breakdown = WEIGHTS.map(([key, weight, ar]) => {
 const total = breakdown.reduce((n, b) => n + b.points, 0);
 const result = { score: total, class: classify(total), breakdown };
 if (argv.includes("--json")) { console.log(JSON.stringify(result, null, 2)); process.exit(0); }
-console.log(`النتيجة: ${total}/100 — ${result.class}`);
+console.log(`Score: ${total}/100 — ${result.class}`);
 for (const b of breakdown) console.log(`- ${b.ar}: ${b.points}/${b.weight}`);
-console.log("ملاحظة: ضعف الموقع لا يعني استعدادًا للشراء — النتيجة للترتيب فقط.");
+console.log("Note: a weak website does not mean readiness to buy — the score is for ranking only.");

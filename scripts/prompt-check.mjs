@@ -18,12 +18,12 @@ for (let i = 0; i < argv.length; i++) {
 const cmd = args[0];
 
 const RULES = [
-  { id: "role", ar: "فيه دور محدد", test: (t) => /### الدور ###|أنت (محلل|محرر|كاتب|مترجم|خبير|مساعد)/.test(t) },
-  { id: "task", ar: "فيه مهمة بفعل واضح", test: (t) => /### المهمة ###|^(اكتب|لخّص|ترجم|صنّف|راجع|استخرج)/m.test(t) },
-  { id: "constraints", ar: "فيه قيود (طول، نبرة، لغة)", test: (t) => /### القيود ###|الطول:|النبرة:/.test(t) },
-  { id: "format", ar: "فيه شكل مخرجات محدد", test: (t) => /### الشكل ###|JSON|قائمة|جدول|عناوين/.test(t) },
-  { id: "example", ar: "فيه مثال على المطلوب", test: (t) => /### مثال ###|مثال:/.test(t) },
-  { id: "no-vague", ar: "بدون عبارات مبهمة", test: (t) => !/بشكل جيد|بطريقة مناسبة|إلخ\./.test(t) },
+  { id: "role", ar: "Has a defined role", test: (t) => /### الدور ###|أنت (محلل|محرر|كاتب|مترجم|خبير|مساعد)/.test(t) },
+  { id: "task", ar: "Has a task with a clear verb", test: (t) => /### المهمة ###|^(اكتب|لخّص|ترجم|صنّف|راجع|استخرج)/m.test(t) },
+  { id: "constraints", ar: "Has constraints (length, tone, language)", test: (t) => /### القيود ###|الطول:|النبرة:/.test(t) },
+  { id: "format", ar: "Has a defined output format", test: (t) => /### الشكل ###|JSON|قائمة|جدول|عناوين/.test(t) },
+  { id: "example", ar: "Has an example of the expected output", test: (t) => /### مثال ###|مثال:/.test(t) },
+  { id: "no-vague", ar: "No vague phrases", test: (t) => !/بشكل جيد|بطريقة مناسبة|إلخ\./.test(t) },
 ];
 
 if (cmd === "rules") {
@@ -37,8 +37,8 @@ if (cmd === "rules") {
   const results = RULES.map((r) => ({ id: r.id, ar: r.ar, pass: r.test(text) }));
   const failed = results.filter((r) => !r.pass);
   if (argv.includes("--json")) { console.log(JSON.stringify({ ok: failed.length === 0, results }, null, 2)); process.exit(0); }
-  if (failed.length === 0) { console.log("البرومبت عدّى كل القواعد ✓"); process.exit(0); }
-  console.log("ينقصه:");
+  if (failed.length === 0) { console.log("Prompt passed all rules ✓"); process.exit(0); }
+  console.log("Missing:");
   for (const f of failed) console.log(`- ${f.ar}`);
   process.exit(1);
 } else {

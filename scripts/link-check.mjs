@@ -39,7 +39,7 @@ for (const f of walk(dir)) {
 
 if (cmd === "scan") {
   if (argv.includes("--json")) { console.log(JSON.stringify(Object.fromEntries(links), null, 2)); process.exit(0); }
-  console.log(`${links.size} رابط`);
+  console.log(`${links.size} links`);
   for (const [url, files] of links) console.log(`${url} (${files.length})`);
 } else if (cmd === "check") {
   let statusMap = null;
@@ -61,8 +61,8 @@ if (cmd === "scan") {
   }
   const broken = results.filter((r) => !r.ok);
   if (argv.includes("--json")) { console.log(JSON.stringify({ total: results.length, broken }, null, 2)); process.exit(0); }
-  if (broken.length === 0) { console.log(`كل الروابط سليمة (${results.length}) ✓`); process.exit(0); }
-  console.log(`روابط مكسورة (${broken.length}/${results.length}):`);
+  if (broken.length === 0) { console.log(`All links OK (${results.length}) ✓`); process.exit(0); }
+  console.log(`Broken links (${broken.length}/${results.length}):`);
   for (const b of broken) console.log(`- ${b.url} (HTTP ${b.status})`);
   process.exit(1);
 } else {

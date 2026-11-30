@@ -18,11 +18,11 @@ for (let i = 0; i < argv.length; i++) {
 const cmd = args[0];
 
 const RUBRIC = [
-  { id: "has-heading", ar: "فيه عنوان واضح", test: (t) => /^#{1,3}\s|\S.*\n=+|^【.+】/m.test(t) || t.split("\n")[0].trim().length > 0 && t.split("\n")[0].trim().length <= 80 },
-  { id: "min-words", ar: "الطول كافي", test: (t, o) => t.split(/\s+/).filter(Boolean).length >= (Number(o["--min-words"]) || 50) },
-  { id: "has-sources", ar: "فيه مصدر أو مرجع واحد على الأقل", test: (t) => /https?:\/\/|المصدر|source:/i.test(t) },
-  { id: "no-filler", ar: "بدون حشو", test: (t) => !/بشكل كبير|في الحقيقة،|جدًا جدًا|very very|basically/i.test(t) },
-  { id: "short-paragraphs", ar: "الفقرات قصيرة", test: (t) => Math.max(...t.split(/\n{2,}/).map((p) => p.length)) <= 1200 },
+  { id: "has-heading", ar: "Has a clear heading", test: (t) => /^#{1,3}\s|\S.*\n=+|^【.+】/m.test(t) || t.split("\n")[0].trim().length > 0 && t.split("\n")[0].trim().length <= 80 },
+  { id: "min-words", ar: "Length is sufficient", test: (t, o) => t.split(/\s+/).filter(Boolean).length >= (Number(o["--min-words"]) || 50) },
+  { id: "has-sources", ar: "Has at least one source or reference", test: (t) => /https?:\/\/|المصدر|source:/i.test(t) },
+  { id: "no-filler", ar: "No filler", test: (t) => !/بشكل كبير|في الحقيقة،|جدًا جدًا|very very|basically/i.test(t) },
+  { id: "short-paragraphs", ar: "Paragraphs are short", test: (t) => Math.max(...t.split(/\n{2,}/).map((p) => p.length)) <= 1200 },
 ];
 
 if (cmd === "rubric") {
@@ -36,8 +36,8 @@ if (cmd === "rubric") {
   const results = RUBRIC.map((r) => ({ id: r.id, ar: r.ar, pass: r.test(text, opts) }));
   const failed = results.filter((r) => !r.pass);
   if (argv.includes("--json")) { console.log(JSON.stringify({ ok: failed.length === 0, results }, null, 2)); process.exit(0); }
-  if (failed.length === 0) { console.log("المسودة عدّت كل الفحوص ✓"); process.exit(0); }
-  console.log("يحتاج تعديل:");
+  if (failed.length === 0) { console.log("Draft passed all checks ✓"); process.exit(0); }
+  console.log("Needs edits:");
   for (const f of failed) console.log(`- ${f.ar}`);
   process.exit(1);
 } else {

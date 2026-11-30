@@ -25,7 +25,7 @@ const readRows = () =>
 if (cmd === "add") {
   const amount = Number(words[0]);
   if (!Number.isFinite(amount) || amount <= 0) { console.error('usage: expenses.mjs add AMOUNT [CATEGORY] [NOTE...]'); process.exit(1); }
-  const row = { at: new Date().toISOString(), amount, currency, category: words[1] || "عام", note: words.slice(2).join(" ") };
+  const row = { at: new Date().toISOString(), amount, currency, category: words[1] || "general", note: words.slice(2).join(" ") };
   appendFileSync(file, JSON.stringify(row) + "\n");
   console.log(`added: ${amount} ${currency} (${row.category})`);
 } else if (cmd === "list") {

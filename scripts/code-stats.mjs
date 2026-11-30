@@ -52,7 +52,7 @@ if (argv.includes("--json")) {
   console.log(JSON.stringify({ total, languages: Object.fromEntries(rows) }, null, 2));
   process.exit(0);
 }
-console.log(`## إحصائيات الكود في ${root}`);
+console.log(`## Code stats for ${root}`);
 for (const [lang, s] of rows)
-  console.log(`- ${lang}: ${s.files} ملف، ${s.lines} سطر (${s.comment} تعليق، ${s.blank} فارغ)`);
-console.log(`- الإجمالي: ${total.files} ملف، ${total.lines} سطر`);
+  console.log(`- ${lang}: ${s.files} files, ${s.lines} lines (${s.comment} comments, ${s.blank} blank)`);
+console.log(`- Total: ${total.files} files, ${total.lines} lines`);

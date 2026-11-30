@@ -36,7 +36,7 @@ const scored = docs.map((d) => {
 }).filter((r) => r.score > 0).sort((a, b) => b.score - a.score);
 
 if (argv.includes("--json")) { console.log(JSON.stringify(scored.map(({ file, score }) => ({ file, score: Number(score.toFixed(2)) })), null, 2)); process.exit(0); }
-if (scored.length === 0) { console.log("مفيش نتائج"); process.exit(0); }
+if (scored.length === 0) { console.log("No results"); process.exit(0); }
 for (const r of scored) {
   const i = r.text.toLowerCase().indexOf(qTokens[0]);
   const snippet = r.text.slice(Math.max(0, i - 30), i + 50).replace(/\n/g, " ");

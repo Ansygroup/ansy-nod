@@ -27,17 +27,17 @@ const spacingOk = pxValues.filter((v) => v >= 8).every((v) => v % 8 === 0 || v %
 const fontSizes = (css.match(/font-size:\s*(\d+(?:\.\d+)?)px/g) || []).length;
 
 const RULES = [
-  { id: "single-h1", ar: "عنوان h1 واحد في الصفحة", pass: h1s === 1 },
-  { id: "heading-order", ar: "ترتيب العناوين سليم (h1 قبل h2 قبل h3)", pass: (() => { const order = [...html.matchAll(/<h([1-3])[\s>]/gi)].map((m) => Number(m[1])); return order.every((v, i) => i === 0 || v <= order[i - 1] + 1); })() },
-  { id: "spacing-grid", ar: "المسافات على شبكة 4/8px", pass: spacingOk },
-  { id: "has-font-size", ar: "أحجام الخطوط معرفة صراحة", pass: fontSizes > 0 },
-  { id: "focus-styles", ar: "فيه أنماط :focus للوصول", pass: /:focus/.test(css) },
-  { id: "img-dimensions", ar: "الصور لها أبعاد محددة", pass: (() => { const imgs = [...html.matchAll(/<img[^>]*>/gi)].map((m) => m[0]); return imgs.every((t) => /width=/.test(t) && /height=/.test(t)); })() },
-  { id: "no-inline-styles", ar: "بدون أنماط inline كثيرة", pass: (html.match(/style="/gi) || []).length <= 2 },
+  { id: "single-h1", ar: "Single h1 on the page", pass: h1s === 1 },
+  { id: "heading-order", ar: "Heading order valid (h1 before h2 before h3)", pass: (() => { const order = [...html.matchAll(/<h([1-3])[\s>]/gi)].map((m) => Number(m[1])); return order.every((v, i) => i === 0 || v <= order[i - 1] + 1); })() },
+  { id: "spacing-grid", ar: "Spacing on a 4/8px grid", pass: spacingOk },
+  { id: "has-font-size", ar: "Font sizes defined explicitly", pass: fontSizes > 0 },
+  { id: "focus-styles", ar: "Has :focus styles for accessibility", pass: /:focus/.test(css) },
+  { id: "img-dimensions", ar: "Images have explicit dimensions", pass: (() => { const imgs = [...html.matchAll(/<img[^>]*>/gi)].map((m) => m[0]); return imgs.every((t) => /width=/.test(t) && /height=/.test(t)); })() },
+  { id: "no-inline-styles", ar: "No heavy inline styles", pass: (html.match(/style="/gi) || []).length <= 2 },
 ];
 const failed = RULES.filter((r) => !r.pass);
 if (argv.includes("--json")) { console.log(JSON.stringify({ ok: failed.length === 0, results: RULES }, null, 2)); process.exit(0); }
-if (failed.length === 0) { console.log("المراجعة التصميمية عدّت كل الفحوص ✓"); process.exit(0); }
-console.log("ملاحظات المراجعة:");
+if (failed.length === 0) { console.log("Design review passed all checks ✓"); process.exit(0); }
+console.log("Review notes:");
 for (const f of failed) console.log(`- ${f.ar}`);
 process.exit(1);

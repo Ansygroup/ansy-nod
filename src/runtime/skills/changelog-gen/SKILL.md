@@ -9,4 +9,4 @@ Generate a changelog from git history, grouped by change type (features, fixes, 
 ## Usage
 - `node scripts/changelog-gen.mjs [--since REF] [--json]` — from git log.
 - `node scripts/changelog-gen.mjs --file LOGFILE [--json]` — offline from "hash subject" lines.
-- Conventional prefixes (feat:, fix:) group automatically; anything else lands in "أخرى".
+- Conventional prefixes (feat:, fix:) group automatically; anything else lands in "Other".

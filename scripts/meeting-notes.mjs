@@ -55,10 +55,10 @@ if (argv.includes("--json")) {
   console.log(JSON.stringify({ speakers: [...speakers], topics, decisions: decisions.map(fmt), actions: actions.map(fmt) }, null, 2));
   process.exit(0);
 }
-const out = ["## ملخص الاجتماع", `- المشاركون: ${speakers.size ? [...speakers].join("، ") : "غير محدد"}`, `- عدد المداخلات: ${utterances.length}`];
-if (topics.length) out.push(`- أبرز المواضيع: ${topics.join("، ")}`);
-out.push("", "## قرارات");
-out.push(...(decisions.length ? decisions.map((u) => `- ${fmt(u)}`) : ["- لا قرارات مسجلة"]));
-out.push("", "## مهام متابعة");
-out.push(...(actions.length ? actions.map((u) => `- ${fmt(u)}`) : ["- لا مهام مسجلة"]));
+const out = ["## Meeting summary", `- Participants: ${speakers.size ? [...speakers].join(", ") : "unknown"}`, `- Utterances: ${utterances.length}`];
+if (topics.length) out.push(`- Top topics: ${topics.join(", ")}`);
+out.push("", "## Decisions");
+out.push(...(decisions.length ? decisions.map((u) => `- ${fmt(u)}`) : ["- No decisions recorded"]));
+out.push("", "## Action items");
+out.push(...(actions.length ? actions.map((u) => `- ${fmt(u)}`) : ["- No action items"]));
 console.log(out.join("\n"));

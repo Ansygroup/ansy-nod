@@ -2,7 +2,7 @@
 // Build a simple static HTML slideshow from a markdown deck (slides split by
 // "---" lines). Idea adapted from Slidev (MIT, https://github.com/slidevjs/slidev,
 // 49k+ stars); the renderer here is a small dependency-free implementation.
-// Usage: slides-build.mjs --file deck.md --out deck.html [--rtl] [--title "عنوان"]
+// Usage: slides-build.mjs --file deck.md --out deck.html [--rtl] [--title "title"]
 import { readFileSync, writeFileSync } from "node:fs";
 
 const argv = process.argv.slice(2);
@@ -11,10 +11,10 @@ for (let i = 0; i < argv.length; i++) {
   if (argv[i].startsWith("--")) opts[argv[i]] = argv[++i];
 }
 const file = opts["--file"], out = opts["--out"];
-if (!file || !out) { console.error('usage: slides-build.mjs --file deck.md --out deck.html [--rtl] [--title "عنوان"]'); process.exit(1); }
+if (!file || !out) { console.error('usage: slides-build.mjs --file deck.md --out deck.html [--rtl] [--title "title"]'); process.exit(1); }
 
 const rtl = argv.includes("--rtl");
-const title = opts["--title"] || "عرض تقديمي";
+const title = opts["--title"] || "Presentation";
 const md = readFileSync(file, "utf8");
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const renderSlide = (m) => esc(m.trim())
@@ -54,4 +54,4 @@ show(0);
 </script>
 </body></html>`;
 writeFileSync(out, html);
-console.log(`اتبنى العرض: ${total} شريحة في ${out}`);
+console.log(`Built deck: ${total} slides in ${out}`);

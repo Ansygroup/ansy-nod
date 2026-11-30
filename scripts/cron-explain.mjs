@@ -17,8 +17,8 @@ if (!expr) {
 
 const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 const DOW = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
-const MON_AR = ["", "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
-const DOW_AR = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+const MON_AR = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const DOW_AR = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 // Expand one cron field into a sorted set of numbers.
 function parseField(field, min, max, names) {
@@ -57,35 +57,34 @@ const doms = parseField(fDom, 1, 31);
 const mons = parseField(fMon, 1, 12, MON);
 const dows = parseField(fDow, 0, 7, DOW);
 
-const AR_NUM = (n) => String(n);
 function descMinute() {
-  if (fMin === "*") return "كل دقيقة";
-  if (fMin.startsWith("*/")) return `كل ${AR_NUM(fMin.slice(2))} دقيقة`;
-  if (fMin.includes(",")) return `في الدقائق ${mins.join("، ")}`;
-  if (fMin.includes("-")) return `كل دقيقة من ${mins[0]} إلى ${mins[mins.length - 1]}`;
-  return `في الدقيقة ${mins[0]}`;
+  if (fMin === "*") return "every minute";
+  if (fMin.startsWith("*/")) return `every ${fMin.slice(2)} minutes`;
+  if (fMin.includes(",")) return `at minutes ${mins.join(", ")}`;
+  if (fMin.includes("-")) return `every minute from ${mins[0]} to ${mins[mins.length - 1]}`;
+  return `at minute ${mins[0]}`;
 }
 function descHour() {
-  if (fHour === "*") return "من كل ساعة";
-  if (fHour.startsWith("*/")) return `كل ${AR_NUM(fHour.slice(2))} ساعة`;
-  if (fHour.includes(",")) return `في الساعات ${hours.join("، ")}`;
-  if (fHour.includes("-")) return `كل ساعة من ${hours[0]} إلى ${hours[hours.length - 1]}`;
-  return `في الساعة ${hours[0]}`;
+  if (fHour === "*") return "of every hour";
+  if (fHour.startsWith("*/")) return `every ${fHour.slice(2)} hours`;
+  if (fHour.includes(",")) return `at hours ${hours.join(", ")}`;
+  if (fHour.includes("-")) return `every hour from ${hours[0]} to ${hours[hours.length - 1]}`;
+  return `at hour ${hours[0]}`;
 }
 function descDom() {
   if (fDom === "*") return null;
-  return `يوم ${doms.join(" و")} من الشهر`;
+  return `on day ${doms.join(" and ")} of the month`;
 }
 function descMon() {
   if (fMon === "*") return null;
-  return `في ${mons.map((m) => MON_AR[m]).join(" و")}`;
+  return `in ${mons.map((m) => MON_AR[m]).join(" and ")}`;
 }
 function descDow() {
   if (fDow === "*") return null;
-  return `أيام ${dows.map((d) => DOW_AR[d]).join(" و")}`;
+  return `on ${dows.map((d) => DOW_AR[d]).join(" and ")}`;
 }
 const parts = [descMinute(), descHour(), descDom(), descMon(), descDow()].filter(Boolean);
-const human = `يعمل ${parts.join("، ")}`;
+const human = `Runs ${parts.join(", ")}`;
 
 // Find the next run times by stepping minute by minute (fast enough for years).
 function nextRuns(n) {
@@ -113,10 +112,10 @@ if (argv.includes("--json")) {
   console.log(JSON.stringify({ expression: expr, human, fields: { mins, hours, doms, mons, dows }, next: n ? nextRuns(n).map((d) => d.toISOString()) : [] }, null, 2));
   process.exit(0);
 }
-const out = [`## شرح الجدولة`, `- التعبير: ${expr}`, `- المعنى: ${human}`];
+const out = [`## Schedule explanation`, `- Expression: ${expr}`, `- Meaning: ${human}`];
 const n = Number(getOpt("--next", "0"));
 if (n > 0) {
-  out.push("", "## المواعيد القادمة");
+  out.push("", "## Upcoming runs");
   for (const d of nextRuns(n)) out.push(`- ${d.toISOString().replace("T", " ").slice(0, 16)} (${DOW_AR[d.getDay()]})`);
 }
 console.log(out.join("\n"));

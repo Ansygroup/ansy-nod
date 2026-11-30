@@ -18,9 +18,9 @@ for (let i = 0; i < argv.length; i++) {
 const cmd = args[0];
 
 const TEMPLATES = {
-  "spec.md": (name) => `# المواصفة: ${name}\n\n## الهدف\n[جملة واحدة: ماذا تفعل الميزة ولمن]\n\n## القصة\n[المستخدم يفعل ماذا ويحصل على ماذا]\n\n## معايير القبول\n- [ ] المعيار الأول\n- [ ] المعيار الثاني\n\n## خارج النطاق\n[ما لا تفعله الميزة]\n`,
-  "plan.md": () => `# الخطة\n\n## الخطوات\n1. [خطوة]\n2. [خطوة]\n\n## الملفات المتأثرة\n- \n\n## المخاطر\n- \n`,
-  "tasks.md": () => `# المهام\n\n- [ ] مهمة 1\n- [ ] مهمة 2\n- [ ] تيست\n`,
+  "spec.md": (name) => `# Spec: ${name}\n\n## Goal\n[one sentence: what the feature does and for whom]\n\n## Story\n[what the user does and gets]\n\n## Acceptance criteria\n- [ ] First criterion\n- [ ] Second criterion\n\n## Out of scope\n[what the feature does not do]\n`,
+  "plan.md": () => `# Plan\n\n## Steps\n1. [step]\n2. [step]\n\n## Affected files\n- \n\n## Risks\n- \n`,
+  "tasks.md": () => `# Tasks\n\n- [ ] Task 1\n- [ ] Task 2\n- [ ] Test\n`,
 };
 
 if (cmd === "new") {
@@ -29,24 +29,24 @@ if (cmd === "new") {
   const dir = join(opts["--dir"] || "specs", name);
   mkdirSync(dir, { recursive: true });
   for (const [file, tpl] of Object.entries(TEMPLATES)) writeFileSync(join(dir, file), tpl(name));
-  console.log(`اتعملت المواصفة في ${dir}: spec.md، plan.md، tasks.md`);
+  console.log(`Created spec in ${dir}: spec.md, plan.md, tasks.md`);
 } else if (cmd === "check") {
   const dir = opts["--dir"];
   if (!dir || !existsSync(dir)) { console.error('usage: check --dir specs/feature-name'); process.exit(1); }
   const results = [];
-  for (const file of Object.keys(TEMPLATES)) results.push({ id: `has-${file}`, ar: `فيه ${file}`, pass: existsSync(join(dir, file)) });
+  for (const file of Object.keys(TEMPLATES)) results.push({ id: `has-${file}`, ar: `Has ${file}`, pass: existsSync(join(dir, file)) });
   if (existsSync(join(dir, "tasks.md"))) {
     const tasks = readFileSync(join(dir, "tasks.md"), "utf8");
-    results.push({ id: "tasks-checkboxes", ar: "المهام على شكل checkboxes", pass: /- \[ \]/.test(tasks) });
+    results.push({ id: "tasks-checkboxes", ar: "Tasks are checkboxes", pass: /- \[ \]/.test(tasks) });
   }
   if (existsSync(join(dir, "spec.md"))) {
     const spec = readFileSync(join(dir, "spec.md"), "utf8");
-    results.push({ id: "spec-goal", ar: "المواصفة فيها هدف", pass: /## الهدف\n\[?[^\]\n]{5,}/.test(spec) });
+    results.push({ id: "spec-goal", ar: "Spec has a goal", pass: /## Goal\n\[?[^\]\n]{5,}/.test(spec) });
   }
   const failed = results.filter((r) => !r.pass);
   if (argv.includes("--json")) { console.log(JSON.stringify({ ok: failed.length === 0, results }, null, 2)); process.exit(0); }
-  if (failed.length === 0) { console.log("المواصفة عدّت كل الفحوص ✓"); process.exit(0); }
-  console.log("ينقصها:");
+  if (failed.length === 0) { console.log("Spec passed all checks ✓"); process.exit(0); }
+  console.log("Missing:");
   for (const f of failed) console.log(`- ${f.ar}`);
   process.exit(1);
 } else {

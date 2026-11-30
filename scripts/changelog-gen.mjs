@@ -21,7 +21,7 @@ if (opts["--file"]) {
   const range = opts["--since"] ? `${opts["--since"]}..HEAD` : "HEAD";
   lines = execSync(`git log --oneline ${range}`, { encoding: "utf8" }).trim().split("\n");
 }
-const GROUPS = [["feat", "ميزات"], ["fix", "إصلاحات"], ["docs", "توثيق"], ["test", "اختبارات"], ["perf", "أداء"], ["chore", "صيانة"]];
+const GROUPS = [["feat", "Features"], ["fix", "Fixes"], ["docs", "Docs"], ["test", "Tests"], ["perf", "Performance"], ["chore", "Chore"]];
 const groups = Object.fromEntries(GROUPS.map(([k]) => [k, []]));
 groups.other = [];
 for (const line of lines) {
@@ -37,7 +37,7 @@ for (const [key, ar] of GROUPS) {
   for (const item of groups[key]) out.push(`- ${item}`);
 }
 if (groups.other.length > 0) {
-  out.push("## أخرى");
+  out.push("## Other");
   for (const item of groups.other) out.push(`- ${item}`);
 }
-console.log(out.join("\n") || "مفيش تغييرات");
+console.log(out.join("\n") || "No changes");
