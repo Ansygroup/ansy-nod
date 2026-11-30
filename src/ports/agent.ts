@@ -197,7 +197,9 @@ export interface RuntimeContext {
     replyToMessageId?: string | null,
     presentation?: Presentation,
     handoff?: boolean,
+    options?: { retryable?: boolean },
   ): Promise<void>;
+  recordToolResult?(tool: string, output: string): void;
   reactToMessage?(
     messageId: string,
     reaction: MessageReaction | null,

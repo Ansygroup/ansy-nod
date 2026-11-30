@@ -407,6 +407,7 @@ export function createAgentRuntime(dependencies: {
       replyToMessageId?: string | null,
       presentation?: Presentation,
       handoff?: boolean,
+      retryable = false,
     ): Promise<ReplyDelivery> => {
       signal.throwIfAborted();
       const trimmed = stripToolMarkup(text);
@@ -418,8 +419,9 @@ export function createAgentRuntime(dependencies: {
         (sameTarget && restates(trimmed, lastReply) && (!visual || visual === lastPresentation))
       )
         return { delivered: false, presentation: outcome };
-      if (handoff) await context.reply(trimmed, id, replyToMessageId, presentation, true);
-      else await context.reply(trimmed, id, replyToMessageId, presentation);
+      const options = retryable ? { retryable: true } : undefined;
+      if (handoff) await context.reply(trimmed, id, replyToMessageId, presentation, true, options);
+      else await context.reply(trimmed, id, replyToMessageId, presentation, undefined, options);
       lastPresentation = visual;
       lastReplyTo = replyToMessageId;
       if (id) persistedStreams.add(id);
@@ -732,6 +734,14 @@ export function createAgentRuntime(dependencies: {
             ? output
             : textResult(output);
           result = toolResult;
+          if (!nested && !reportingTools.has(name))
+            context.recordToolResult?.(
+              name,
+              fullOutput ??
+                result.content
+                  .flatMap((part) => (part.type === 'text' ? [part.text] : []))
+                  .join('\n'),
+            );
           if (!stopped)
             await context.emit(
               'tool_complete',
@@ -1105,7 +1115,7 @@ export function createAgentRuntime(dependencies: {
           partial?: boolean,
         ) => {
           const chat = !context.taskContext && !handoff;
-          const delivery = await reply(text, id, replyToMessageId, presentation, handoff);
+          const delivery = await reply(text, id, replyToMessageId, presentation, handoff, true);
           if (delivery.delivered && chat && !partial) {
             spoke = true;
           }
