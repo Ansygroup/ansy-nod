@@ -38,6 +38,7 @@ import {
 import { createPiModelRuntime } from './models.ts';
 import { createTurnFallback, modelKey, truncationFinishTurn } from './fallback.ts';
 import { modelContext } from './context.ts';
+import { earlierResultCharacters, fitFixedOverhead } from './compression.ts';
 import { createTurnUsageTracker } from '../../shared/turn-usage.ts';
 import { createContextOutput, toolOutputReference } from './context-output.ts';
 import { audioContext, audioEntries, audioMessage, readsNativeAudio } from './audio.ts';
@@ -407,9 +408,7 @@ function recentImages(pi: ExtensionAPI) {
   });
 }
 
-const keptResultCharacters = 2000;
-
-function earlierResults(started: number) {
+function earlierResults(started: number, keptResultCharacters: number) {
   const prune = <T extends { role: string }>(messages: T[]) =>
     messages.map((message) => {
       if (message.role !== 'toolResult') return message;
@@ -914,7 +913,7 @@ export function createPiAgent(options: {
                   }),
               ]
             : []),
-          earlierResults(requestStart(manager)),
+          earlierResults(requestStart(manager), earlierResultCharacters(model.contextWindow)),
           recentImages,
           draft2020Tools,
           audioContext(manager, readsNativeAudio(model) && Boolean(input.readAudio)),
@@ -1189,6 +1188,15 @@ export function createPiAgent(options: {
         settingsManager: settings,
       });
       if (budget.compact) session.setActiveToolsByName(compactTools);
+      const activeTools = session.getActiveToolNames();
+      const contextBudget = fitFixedOverhead(
+        model.contextWindow,
+        budget.compaction,
+        session.systemPrompt,
+        session.getAllTools().filter((tool) => activeTools.includes(tool.name)),
+        ['nod_tool_search', 'send_message', 'apps'],
+      );
+      if (contextBudget.dropped.length) session.setActiveToolsByName(contextBudget.kept);
       if (disposed) {
         session.dispose();
         throw new Error('The agent service has stopped.');
@@ -1495,6 +1503,7 @@ export function createPiAgent(options: {
         readsImages: model.input.includes('image'),
         readsAudio: readsNativeAudio(model) && Boolean(input.readAudio),
         compactContext: budget.compact,
+        contextBudget,
         turnUsage: () => turnUsage.totals(),
         async prompt(text, images, audio, stablePrefixes) {
           cached.stable = stablePrefixes;

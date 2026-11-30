@@ -398,6 +398,14 @@ export interface AgentSession {
   readsImages?: boolean;
   readsAudio?: boolean;
   compactContext?: boolean;
+  contextBudget?: {
+    budget: number;
+    before: number;
+    after: number;
+    kept: string[];
+    dropped: string[];
+    fits: boolean;
+  };
   turnUsage?(): TurnUsage;
   prompt(
     text: string,
