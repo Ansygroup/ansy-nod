@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+D=$(cd "$(dirname "$0")/.." && pwd)
+grep -q "export function CommandPalette" "$D/src/web/components/command-palette.tsx" || { echo FAIL component; exit 1; }
+grep -q "metaKey || event.ctrlKey" "$D/src/web/components/command-palette.tsx" || { echo FAIL hotkey; exit 1; }
+grep -q "Escape" "$D/src/web/components/command-palette.tsx" || { echo FAIL escape; exit 1; }
+grep -q "export const features" "$D/src/web/pages/features.tsx" || { echo FAIL features-export; exit 1; }
+grep -q "CommandPalette" "$D/src/web/app.tsx" || { echo FAIL app-mount; exit 1; }
+grep -q "palette-overlay" "$D/src/web/components/command-palette.css" || { echo FAIL css; exit 1; }
+echo "command-palette tests: OK"

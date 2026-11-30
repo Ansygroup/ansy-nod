@@ -75,7 +75,7 @@ function LivePreview({ title, data }: { title: string; data: LiveData }) {
   );
 }
 
-const features: { name: string; command: string; description: string }[] = [
+export const features: { name: string; command: string; description: string }[] = [
   {
     name: 'Daily briefing',
     command: 'node scripts/daily-briefing.mjs --city Cairo',
