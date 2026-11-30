@@ -282,6 +282,11 @@ const features: { name: string; command: string; description: string }[] = [
     description: 'Count lines of code by language with a summary report; idea from MIT/Apache tokei.',
   },
   {
+    name: 'JSON fix',
+    command: 'node scripts/json-fix.mjs --file broken.json',
+    description: 'Repair malformed JSON from model output instead of retrying; idea from ISC jsonrepair.',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
