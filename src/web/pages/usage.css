@@ -197,6 +197,25 @@
   padding: 4px 0 4px 26px;
   border-left: 1px solid var(--border);
 }
+.usage-turn {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--border);
+}
+.usage-turn-summary {
+  margin: 0;
+  font-size: var(--text-control);
+  font-variant-numeric: tabular-nums;
+}
+.usage-turn-models {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted-foreground);
+  font-size: var(--text-control);
+}
 .usage-log-rows {
   position: relative;
   width: 100%;

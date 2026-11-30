@@ -38,6 +38,7 @@ import { StatementValue } from '../components/statement-value';
 import { Button, Input, Loading, Notice } from '../components/ui';
 import { VaultUse } from '../components/vault-activity';
 import { money } from '../lib/money';
+import { TurnUsageSummary } from '../components/turn-usage-summary';
 import { WorkspaceCommandDialog, WorkspaceCommandLine } from '../components/workspace-command';
 
 const day = 86_400_000;
@@ -530,6 +531,13 @@ function TrustLog({
       : pages.get(Math.floor(index / stepPage))?.[index % stepPage];
   return (
     <div className="usage-log" id={`usage-log-${entry.id}`}>
+      {entry.turnUsage && (
+        <TurnUsageSummary
+          usage={entry.turnUsage}
+          budget={entry.contextBudget}
+          showCosts={showCosts}
+        />
+      )}
       {first.error ? (
         <Notice>{first.error}</Notice>
       ) : !first.data ? (

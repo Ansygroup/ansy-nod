@@ -100,7 +100,7 @@ Each Pi session also keeps a usage summary for its current turn, which the sessi
 | `estimateUsd` | The API-price estimate of requests covered by a plan, such as a ChatGPT plan. It is never a charge. |
 | `unpriced`    | The number of requests with no recorded cost or estimate. Usage shows these as **No price**.        |
 
-Token counts cover input, output, cache reads and cache writes, and failed requests are counted separately. The summary is kept in memory and is not saved. `model_usage` stays the only cost ledger, and Usage still reads from it. No screen shows the turn summary yet.
+Token counts cover input, output, cache reads and cache writes, and failed requests are counted separately. When the turn ends, the runtime saves the summary, plus the context budget, as one `turn_usage` turn event. `model_usage` stays the only cost ledger: Usage totals still read from it, and the saved summary is never added to them. When you open a request log in Usage, one line at the top shows the turn's tokens and cost labels. It lists models only when more than one was used, names any backup hop, and notes unloaded tools. With a ChatGPT plan selected, the line shows tokens and "Plan usage, not charged" with no amounts. The line is hidden when nothing was used, and turns from before this change have no line.
 
 ## Keeping the context small
 
