@@ -22,14 +22,39 @@ if (fixture) {
   html = await res.text();
 }
 const title = (html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] ?? "").trim();
-const text = html
-  .replace(/<script[\s\S]*?<\/script>/gi, " ")
-  .replace(/<style[\s\S]*?<\/style>/gi, " ")
-  .replace(/<[^>]+>/g, " ")
-  .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;|&quot;/g, "'")
-  .replace(/\s+/g, " ")
-  .trim();
-const sentences = text.match(/[^.!?؟]{20,}[.!?؟]/g)?.slice(0, count) ?? [text.slice(0, 300)];
+
+// Readability-lite extraction (idea from kepano/defuddle, MIT): keep the main
+// Content block, drop boilerplate, skip junk sentences. Dependency-free.
+const BLOCK = /<(article|main)[^>]*>([\s\S]*?)<\/\1>/i;
+function textOf(fragment) {
+  return fragment
+    .replace(/<(script|style|noscript|svg|nav|header|footer|aside|form|head)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+(class|id)=["'][^"']*(nav|menu|footer|header|sidebar|comment|cookie|banner|promo|social|share|ad-)["'][\s\S]*?<\/[^>]+>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;|&quot;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+let main = html.match(BLOCK)?.[2];
+if (!main) {
+  // Fall back to the largest div/section by text length.
+  let best = "";
+  for (const m of html.matchAll(/<(div|section)[^>]*>([\s\S]*?)<\/\1>/gi)) {
+    if (textOf(m[2]).length > textOf(best).length) best = m[2];
+  }
+  main = best || html;
+}
+const text = textOf(main) || textOf(html);
+const JUNK = /cookie|subscribe|sign up|newsletter|accept all|privacy policy|all rights reserved/i;
+const all = text.match(/[^.!?؟]{20,}[.!?؟]/g) ?? [];
+const good = all.filter((s) => !JUNK.test(s));
+const pool = (good.length ? good : all).map((s, i) => ({ s: s.trim(), i }));
+const scored = pool
+  .map((entry) => ({ ...entry, score: Math.min(entry.s.length, 200) + (entry.i === 0 ? 40 : 0) }))
+  .sort((a, b) => b.score - a.score)
+  .slice(0, count)
+  .sort((a, b) => a.i - b.i);
+const sentences = scored.length ? scored.map((entry) => entry.s) : [text.slice(0, 300)];
 if (json) { console.log(JSON.stringify({ url, title, summary: sentences }, null, 2)); process.exit(0); }
 if (title) console.log(title);
 console.log("");
