@@ -32,6 +32,7 @@ const PreparedWork = lazyPage(() => import('./pages/prepared').then((m) => ({ de
 const BrowserWindow = lazyPage(() => import('./pages/browser').then((m) => ({ default: m.BrowserWindow as AnyComponent })));
 const Privacy = lazyPage(() => import('./pages/privacy').then((m) => ({ default: m.Privacy as AnyComponent })));
 const Features = lazyPage(() => import('./pages/features').then((m) => ({ default: m.Features as AnyComponent })));
+import { features as featureList } from './pages/features';
 const Onboarding = lazyPage(() => import('./pages/onboarding').then((m) => ({ default: m.Onboarding as AnyComponent })));
 import { SetupProgress } from './components/setup-progress';
 import { ServerAccess } from './components/server-access';
@@ -40,6 +41,7 @@ import { DesktopToolbar } from './components/desktop-toolbar';
 import { ComputerNotice } from './components/computer-notice';
 import { DesktopUpdateToast } from './components/desktop-update-toast';
 import { SidebarToggle } from './components/sidebar-toggle';
+import { CommandPalette, type PaletteAction } from './components/command-palette';
 import { FeedbackDialog } from './components/feedback';
 import { createFeedbackCapture } from './lib/feedback-capture';
 import { navigate, replaceNavigation, sidebarItems, subscribeNavigation } from './lib/navigation';
@@ -323,6 +325,27 @@ function Workspace({
           </main>
         </div>
       </div>
+      <CommandPalette
+        actions={[
+          ...sidebarItems.map(
+            (item): PaletteAction => ({
+              id: `nav-${item.path}`,
+              label: `Go to ${item.label}`,
+              hint: item.key,
+              run: () => navigate(item.path),
+            }),
+          ),
+          ...featureList.map(
+            (feature): PaletteAction => ({
+              id: `feature-${feature.name}`,
+              label: feature.name,
+              keywords: feature.description,
+              hint: 'run',
+              run: () => askInChat(`Run ${feature.command}`),
+            }),
+          ),
+        ]}
+      />
     </div>
   );
 }

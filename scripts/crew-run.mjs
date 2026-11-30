@@ -33,18 +33,18 @@ if (!Array.isArray(crew.roles) || crew.roles.length === 0) { console.error("crew
 if (cmd === "plan") {
   const topic = args[1];
   if (!topic) { console.error('usage: plan "topic" [--crew NAME]'); process.exit(1); }
-  const steps = crew.roles.map((r, i) => ({ step: i + 1, role: r.role, goal: r.goal, input: i === 0 ? topic : `مخرجات الخطوة ${i}` }));
+  const steps = crew.roles.map((r, i) => ({ step: i + 1, role: r.role, goal: r.goal, input: i === 0 ? topic : `output of step ${i}` }));
   if (json) { console.log(JSON.stringify({ crew: crew.name, topic, steps }, null, 2)); process.exit(0); }
-  console.log(`طاقم "${crew.name}" للموضوع: ${topic}`);
-  for (const s of steps) console.log(`${s.step}. ${s.role} — ${s.goal} (المدخل: ${s.input})`);
+  console.log(`Crew "${crew.name}" on topic: ${topic}`);
+  for (const s of steps) console.log(`${s.step}. ${s.role} — ${s.goal} (input: ${s.input})`);
 } else if (cmd === "step") {
   const role = opts["--role"], input = opts["--input"] ?? "";
   const r = crew.roles.find((x) => x.role === role);
   if (!r) { console.error(`role "${role}" not in crew "${crew.name}"`); process.exit(1); }
   if (json) { console.log(JSON.stringify({ crew: crew.name, ...r, input }, null, 2)); process.exit(0); }
-  console.log(`دور: ${r.role} — الهدف: ${r.goal}`);
-  console.log(`التعليمات: ${r.instruction}`);
-  if (input) console.log(`المدخل:\n${input}`);
+  console.log(`Role: ${r.role} — goal: ${r.goal}`);
+  console.log(`Instructions: ${r.instruction}`);
+  if (input) console.log(`Input:\n${input}`);
 } else {
   console.error("commands: plan | step");
   process.exit(1);
