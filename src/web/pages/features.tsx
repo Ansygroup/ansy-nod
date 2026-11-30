@@ -315,6 +315,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'أوراق الغش',
   },
   {
+    name: 'Code stats',
+    command: 'node scripts/code-stats.mjs .',
+    description: 'Count lines of code by language with an Arabic report; idea from MIT/Apache tokei.',
+    arabic: 'إحصائيات الكود',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
