@@ -28,10 +28,14 @@ import { threadIdentity } from '../../ports/thread-identity.ts';
 import { runProcess, serviceEnvironment } from '../process.ts';
 import { createBrowserProxy, browserUrl } from './network.ts';
 import { credentialFields } from './credentials.ts';
-import { createLiveActivity, liveStreamEnvironment } from './live-activity.ts';
-import { liveEventFromAction, type LivePoint } from '../../shared/browser-live.ts';
+import { createLiveActivity } from './live-activity.ts';
+import {
+  liveBrowserDefaults,
+  liveEventFromAction,
+  type LivePoint,
+} from '../../shared/browser-live.ts';
 import { openDevtools } from './devtools.ts';
-import { pacedFrames } from './live-pacing.ts';
+import { pacedFrames, screencastSocket } from './live-pacing.ts';
 import { watchBrowser } from './browser-watch.ts';
 import {
   createScreenStore,
@@ -624,7 +628,6 @@ export function createAgentBrowserComputer(options: {
         cwd: runtimeRoot,
         env: {
           ...serviceEnvironment(),
-          ...liveStreamEnvironment(),
           ...(timeZone && { TZ: timeZone }),
         },
         signal,
@@ -770,7 +773,6 @@ export function createAgentBrowserComputer(options: {
       cwd: runtimeRoot,
       env: {
         ...serviceEnvironment(),
-        ...liveStreamEnvironment(),
         ...(timeZone && { TZ: timeZone }),
       },
       signal: options.signal,
@@ -2351,8 +2353,19 @@ export function createAgentBrowserComputer(options: {
         masked = Date.now();
     };
     try {
+      const limits = {
+        quality: liveBrowserDefaults.quality,
+        maxWidth: liveBrowserDefaults.maxWidth,
+        maxHeight: liveBrowserDefaults.maxHeight,
+      };
       for await (const { frame, ack } of pacedFrames({
-        connect: () => new WebSocket(`ws://127.0.0.1:${port}/?pacing=ack&maxFps=${maxFps}`),
+        connect: () =>
+          devtools
+            ? screencastSocket((onFrame) => devtools.liveScreencast(limits, onFrame), maxFps)
+            : new WebSocket(`ws://127.0.0.1:${port}/?pacing=ack&maxFps=${maxFps}`),
+        probe: devtools
+          ? async () => ({ type: 'frame' as const, seq: 0, ...(await devtools.liveFrame(limits)) })
+          : undefined,
         signal,
         adaptive: Boolean(options.maskPasswords),
         activity: options.maskPasswords ? live.subscribe(threadIdentity(id), signal) : undefined,

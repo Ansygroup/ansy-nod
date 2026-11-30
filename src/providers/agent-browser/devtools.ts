@@ -89,6 +89,18 @@ const liveMaskStyle =
 const liveMaskScript = (on: boolean) =>
   `(() => { const old = document.getElementById('__nod-live-mask'); if (!${on}) { old?.remove(); return ''; } if (old?.textContent === ${JSON.stringify(liveMaskStyle)}) return ''; old?.remove(); const style = document.createElement('style'); style.id = '__nod-live-mask'; style.textContent = ${JSON.stringify(liveMaskStyle)}; (document.head ?? document.documentElement).append(style); return ''; })()`;
 
+export interface LiveFrameLimits {
+  quality: number;
+  maxWidth: number;
+  maxHeight: number;
+}
+
+export interface ScreencastFrame {
+  data: string;
+  sessionId: number;
+  metadata: { deviceWidth: number; deviceHeight: number; pageScaleFactor: number };
+}
+
 export async function openDevtools(url: string, targetId: string, signal?: AbortSignal) {
   const address = new URL(url);
   if (address.protocol !== 'ws:' || !['localhost', '127.0.0.1', '[::1]'].includes(address.hostname))
@@ -133,6 +145,7 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
   const sessions = new Set<string>();
   const following = new Set<Promise<unknown>>();
   const worlds = new Map<string, number>();
+  const screencasts = new Set<(frame: ScreencastFrame) => void>();
   const send = (method: string, params: object = {}, sessionId?: string, cleanup = false) =>
     new Promise<Record<string, unknown>>((resolve, reject) => {
       if (!cleanup) signal?.throwIfAborted();
@@ -176,7 +189,10 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
       };
     };
     const waiter = message.id === undefined ? undefined : pending.get(message.id);
-    if (waiter) {
+    if (message.method === 'Page.screencastFrame' && message.sessionId === page) {
+      const frame = message.params as unknown as ScreencastFrame;
+      for (const listener of screencasts) listener(frame);
+    } else if (waiter) {
       pending.delete(message.id!);
       if (message.error) waiter.reject(new Error(message.error.message ?? 'Inspector error.'));
       else waiter.resolve(message.result ?? {});
@@ -774,6 +790,78 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
     },
     async liveMask(on: boolean) {
       await everyFrame(liveMaskScript(on));
+    },
+    async liveFrame(limits: LiveFrameLimits) {
+      const { cssVisualViewport: view } = (await send('Page.getLayoutMetrics', {}, page)) as {
+        cssVisualViewport: {
+          pageX: number;
+          pageY: number;
+          clientWidth: number;
+          clientHeight: number;
+          zoom?: number;
+        };
+      };
+      const { result } = (await send(
+        'Runtime.evaluate',
+        { expression: 'devicePixelRatio', returnByValue: true },
+        page,
+      )) as { result?: { value?: unknown } };
+      const ratio = typeof result?.value === 'number' && result.value > 0 ? result.value : 1;
+      const scale = Math.min(
+        1,
+        limits.maxWidth / (view.clientWidth * ratio),
+        limits.maxHeight / (view.clientHeight * ratio),
+      );
+      const { data } = (await send(
+        'Page.captureScreenshot',
+        {
+          format: 'jpeg',
+          quality: limits.quality,
+          captureBeyondViewport: false,
+          clip: {
+            x: view.pageX,
+            y: view.pageY,
+            width: view.clientWidth,
+            height: view.clientHeight,
+            scale,
+          },
+        },
+        page,
+      )) as { data: string };
+      return {
+        data,
+        metadata: {
+          deviceWidth: view.clientWidth * (view.zoom ?? 1),
+          deviceHeight: view.clientHeight * (view.zoom ?? 1),
+          pageScaleFactor: view.zoom ?? 1,
+        },
+      };
+    },
+    async liveScreencast(limits: LiveFrameLimits, onFrame: (frame: ScreencastFrame) => void) {
+      screencasts.add(onFrame);
+      try {
+        await send(
+          'Page.startScreencast',
+          {
+            format: 'jpeg',
+            quality: limits.quality,
+            maxWidth: limits.maxWidth,
+            maxHeight: limits.maxHeight,
+          },
+          page,
+        );
+      } catch (error) {
+        screencasts.delete(onFrame);
+        throw error;
+      }
+      return {
+        ack: (sessionId: number) =>
+          send('Page.screencastFrameAck', { sessionId }, page, true).catch(() => {}),
+        stop: async () => {
+          screencasts.delete(onFrame);
+          if (!screencasts.size) await send('Page.stopScreencast', {}, page, true).catch(() => {});
+        },
+      };
     },
     async mask(on: boolean, secrets: string[] = [], allFields = true, snapshot = false) {
       await everyFrame(

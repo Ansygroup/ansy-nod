@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
-import type { ServerResponse } from 'node:http';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer as createHttpServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import test, { describe } from 'node:test';
 import Fastify from 'fastify';
 import { registerBrowserLive } from '../src/server/browser-live.ts';
+import { createAgentBrowserComputer } from '../src/providers/agent-browser/index.ts';
 import { createLiveActivity } from '../src/providers/agent-browser/live-activity.ts';
 import { pacedFrames } from '../src/providers/agent-browser/live-pacing.ts';
 import { liveBrowserEvent } from '../src/providers/container-browser/protocol.ts';
@@ -14,7 +18,9 @@ import {
   encodeLiveMessage,
   liveEventFromAction,
   liveEventKind,
+  liveBrowserDefaults,
   liveFrameKind,
+  livePacing,
   type LiveBrowserEvent,
 } from '../src/shared/browser-live.ts';
 
@@ -282,3 +288,78 @@ test('keeps the stream closed between probes until the agent acts', async () => 
   assert.ok(seen.length - streamed >= 4, 'streams continuously after the agent acts');
   assert.ok(seen.filter((data) => data === 'a').length <= 20);
 });
+
+function jpegSize(image: Buffer) {
+  assert.equal(image.readUInt16BE(0), 0xffd8, 'frame is a JPEG');
+  let offset = 2;
+  while (offset + 9 < image.length) {
+    const marker = image.readUInt16BE(offset);
+    const length = image.readUInt16BE(offset + 2);
+    if (marker >= 0xffc0 && marker <= 0xffcf && ![0xffc4, 0xffc8, 0xffcc].includes(marker))
+      return { width: image.readUInt16BE(offset + 7), height: image.readUInt16BE(offset + 5) };
+    offset += 2 + length;
+  }
+  throw new Error('JPEG frame has no size header.');
+}
+
+const typicalPage = `<!doctype html><meta charset="utf-8"><title>Typical page</title>
+<style>body{margin:0;font:16px/1.5 system-ui,sans-serif;color:#202122}header{background:linear-gradient(90deg,#36c,#6a3);color:#fff;padding:24px 48px}main{display:grid;grid-template-columns:240px 1fr;gap:32px;padding:24px 48px}nav a{display:block;color:#36c;padding:4px 0}figure{margin:0 0 16px;height:180px;background:repeating-linear-gradient(45deg,#eaecf0 0 12px,#c8ccd1 12px 24px)}#clock{font-weight:700}</style>
+<header><h1>Typical article page</h1><p>Updated <span id="clock">0</span></p></header>
+<main><nav>${Array.from({ length: 18 }, (_, i) => `<a href="#s${i}">Section ${i + 1}</a>`).join('')}</nav>
+<article><figure></figure>${Array.from({ length: 14 }, (_, i) => `<h2 id="s${i}">Section ${i + 1}</h2><p>${'The quick brown fox jumps over the lazy dog while the agent reads this paragraph. '.repeat(5)}</p>`).join('')}</article></main>
+<script>let n=0;setInterval(()=>{document.getElementById('clock').textContent=String(++n)},250)</script>`;
+
+test(
+  'live view frames stay at most 960 px wide and well under 100 KB on a typical page',
+  { skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 90_000 },
+  async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'nod-live-size-'));
+    const server = createHttpServer((_request, response) => {
+      response.setHeader('content-type', 'text/html');
+      response.end(typicalPage);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address() as AddressInfo;
+    const computer = createAgentBrowserComputer({
+      dataRoot: directory,
+      browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+      privateNetwork: true,
+      headless: true,
+      viewport: { width: 1356, height: 900 },
+    });
+    const controller = new AbortController();
+    try {
+      await computer.act('live-size', {
+        action: 'open',
+        url: `http://127.0.0.1:${address.port}/`,
+      });
+      const started = Date.now();
+      setTimeout(() => controller.abort(), 10_000).unref();
+      const streamed: Buffer[] = [];
+      const probed: Buffer[] = [];
+      for await (const frame of computer.view!('live-size', controller.signal, {
+        maskPasswords: true,
+        maxFps: 15,
+      })) {
+        (Date.now() - started < livePacing.activeMs ? streamed : probed).push(frame.image);
+        if (probed.length >= 3) break;
+      }
+      for (const [kind, frames] of [
+        ['streamed', streamed],
+        ['probe', probed],
+      ] as const)
+        for (const image of frames) {
+          const { width } = jpegSize(image);
+          assert.ok(width <= liveBrowserDefaults.maxWidth, `${kind} frame is ${width} px wide`);
+          assert.ok(image.length < 100 * 1024, `${kind} frame is ${image.length} bytes`);
+        }
+      assert.ok(streamed.length > 0, 'streamed frames arrived');
+      assert.ok(probed.length > 0, 'single-frame probes arrived');
+    } finally {
+      controller.abort();
+      await computer.dispose();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);

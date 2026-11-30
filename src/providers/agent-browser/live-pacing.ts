@@ -7,12 +7,74 @@ export interface StreamFrameMessage {
   metadata: { deviceWidth: number; deviceHeight: number; pageScaleFactor: number };
 }
 
-interface Socket {
+export interface LiveSocket {
   readonly readyState: number;
   send(data: string): void;
   close(): void;
   addEventListener(type: 'message', listener: (event: { data: unknown }) => void): void;
   addEventListener(type: 'close' | 'error', listener: () => void): void;
+}
+
+export function screencastSocket(
+  start: (
+    onFrame: (frame: Omit<StreamFrameMessage, 'type' | 'seq'> & { sessionId: number }) => void,
+  ) => Promise<{ ack(sessionId: number): unknown; stop(): unknown }>,
+  maxFps: number,
+): LiveSocket {
+  const listeners = {
+    message: [] as ((event: { data: unknown }) => void)[],
+    close: [] as (() => void)[],
+  };
+  const gap = 1000 / Math.max(1, maxFps);
+  let cast: { ack(sessionId: number): unknown; stop(): unknown } | undefined;
+  let last = 0;
+  const socket = {
+    readyState: 1,
+    send(data: string) {
+      const { seq } = JSON.parse(data) as { seq: number };
+      setTimeout(
+        () => {
+          if (socket.readyState !== 1) return;
+          last = Date.now();
+          cast?.ack(seq);
+        },
+        Math.max(0, last + gap - Date.now()),
+      );
+    },
+    close() {
+      if (socket.readyState !== 1) return;
+      socket.readyState = 3;
+      cast?.stop();
+    },
+    addEventListener(
+      type: 'message' | 'close' | 'error',
+      listener: (event: { data: unknown }) => void,
+    ) {
+      if (type === 'message') listeners.message.push(listener);
+      else listeners.close.push(() => listener({ data: undefined }));
+    },
+  };
+  start((frame) => {
+    if (socket.readyState !== 1) return;
+    const data = JSON.stringify({
+      type: 'frame',
+      seq: frame.sessionId,
+      data: frame.data,
+      metadata: frame.metadata,
+    });
+    for (const listener of listeners.message) listener({ data });
+  }).then(
+    (started) => {
+      cast = started;
+      if (socket.readyState !== 1) started.stop();
+    },
+    () => {
+      if (socket.readyState !== 1) return;
+      socket.readyState = 3;
+      for (const listener of listeners.close) listener();
+    },
+  );
+  return socket;
 }
 
 export function createLivePacer(pacing: LivePacing = livePacing, start = Date.now()) {
@@ -43,17 +105,18 @@ export function createLivePacer(pacing: LivePacing = livePacing, start = Date.no
 }
 
 export async function* pacedFrames(options: {
-  connect(): Socket;
+  connect(): LiveSocket;
   signal: AbortSignal;
   adaptive: boolean;
   activity?: AsyncIterable<unknown>;
   beforeProbe?(): Promise<void>;
+  probe?(): Promise<StreamFrameMessage | undefined>;
   parse(message: unknown): StreamFrameMessage | undefined;
   pacing?: LivePacing;
 }): AsyncGenerator<{ frame: StreamFrameMessage; ack(): void }> {
   const pacing = options.pacing ?? livePacing;
   const pacer = createLivePacer(pacing);
-  let socket: Socket | undefined;
+  let socket: LiveSocket | undefined;
   let latest: StreamFrameMessage | undefined;
   let open = true;
   let failures = 0;
@@ -148,9 +211,13 @@ export async function* pacedFrames(options: {
       if (!open) break;
       if (pacer.streaming()) continue;
       await options.beforeProbe?.();
-      connect();
-      const frame = await next(1500);
-      disconnect();
+      let frame: StreamFrameMessage | undefined;
+      if (options.probe) frame = await options.probe().catch(() => undefined);
+      else {
+        connect();
+        frame = await next(1500);
+        disconnect();
+      }
       if (!frame) {
         if (++failures > 3) break;
         continue;

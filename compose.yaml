@@ -21,8 +21,6 @@ services:
       dockerfile: Dockerfile.browser
     container_name: nod-browser
     hostname: nod-browser
-    environment:
-      NOD_LIVE_BROWSER: ${NOD_LIVE_BROWSER:-}
     init: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

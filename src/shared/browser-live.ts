@@ -9,6 +9,7 @@ export const liveBrowserDefaults = {
   maxFps: 30,
   quality: 45,
   maxWidth: 960,
+  maxHeight: 1440,
   maxViewers: 3,
   heartbeatMs: 3000,
   stallMs: 8000,
