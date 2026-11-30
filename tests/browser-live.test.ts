@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict';
+import type { ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { setTimeout as delay } from 'node:timers/promises';
+import test, { describe } from 'node:test';
+import Fastify from 'fastify';
+import { registerBrowserLive } from '../src/server/browser-live.ts';
+import { createLiveActivity } from '../src/providers/agent-browser/live-activity.ts';
+import { liveBrowserEvent } from '../src/providers/container-browser/protocol.ts';
+import {
+  LiveMessageReader,
+  encodeLiveEvent,
+  encodeLiveMessage,
+  liveEventFromAction,
+  liveEventKind,
+  liveFrameKind,
+  type LiveBrowserEvent,
+} from '../src/shared/browser-live.ts';
+
+const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+
+async function serve(options: {
+  env?: NodeJS.ProcessEnv;
+  blocked?: () => boolean;
+  current?: () => { threadId: string; browserId: string };
+}) {
+  const app = Fastify();
+  const streams = new Set<ServerResponse>();
+  const views: { maskPasswords?: boolean }[] = [];
+  const live = createLiveActivity();
+  registerBrowserLive(app, {
+    streams,
+    env: options.env ?? { NOD_LIVE_BROWSER: '1' },
+    current: async () => options.current?.() ?? { threadId: 'thread', browserId: 'browser' },
+    blocked: async () => options.blocked?.() ?? false,
+    computer: {
+      async *view(_id, signal, viewOptions = {}) {
+        views.push(viewOptions);
+        while (!signal.aborted) {
+          yield { image: jpeg };
+          await delay(20);
+        }
+      },
+      activity: (id, signal) => live.subscribe(id, signal),
+    },
+  });
+  await app.listen({ port: 0, host: '127.0.0.1' });
+  const url = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}/api/browser/live`;
+  return { app, url, views, live, streams };
+}
+
+async function readUntil(
+  response: Response,
+  done: (messages: { kind: number; payload: Uint8Array }[]) => boolean,
+) {
+  const reader = response.body!.getReader();
+  const messages: { kind: number; payload: Uint8Array }[] = [];
+  const parser = new LiveMessageReader();
+  for (;;) {
+    const { value, done: ended } = await reader.read();
+    if (ended) return { messages, ended: true };
+    messages.push(...parser.push(value));
+    if (done(messages)) {
+      await reader.cancel();
+      return { messages, ended: false };
+    }
+  }
+}
+
+const events = (messages: { kind: number; payload: Uint8Array }[]) =>
+  messages
+    .filter((message) => message.kind === liveEventKind)
+    .map((message) => JSON.parse(Buffer.from(message.payload).toString()) as LiveBrowserEvent);
+
+describe('live browser view', () => {
+  test('stays off unless NOD_LIVE_BROWSER is 1', async () => {
+    const { app, url, views } = await serve({ env: {} });
+    try {
+      assert.equal((await fetch(url)).status, 404);
+      assert.equal(views.length, 0);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('refuses to open during credential entry', async () => {
+    const { app, url, views } = await serve({ blocked: () => true });
+    try {
+      assert.equal((await fetch(url)).status, 423);
+      assert.equal(views.length, 0);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('always asks the browser to mask password fields', async () => {
+    const { app, url, views } = await serve({});
+    try {
+      const response = await fetch(url);
+      assert.equal(response.status, 200);
+      await readUntil(response, (messages) => messages.some((m) => m.kind === liveFrameKind));
+      assert.deepEqual(
+        views.map((view) => view.maskPasswords),
+        [true],
+      );
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('stops the stream when credential entry opens', async () => {
+    let blocked = false;
+    const { app, url } = await serve({ blocked: () => blocked });
+    try {
+      const response = await fetch(url);
+      setTimeout(() => (blocked = true), 50);
+      const { messages, ended } = await readUntil(response, () => false);
+      assert.equal(ended, true);
+      assert.deepEqual(
+        events(messages).map((event) => event.type === 'paused' && event.reason),
+        ['credentials'],
+      );
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('stops the stream when the active thread changes', async () => {
+    let threadId = 'thread';
+    const { app, url } = await serve({ current: () => ({ threadId, browserId: 'browser' }) });
+    try {
+      const response = await fetch(url);
+      setTimeout(() => (threadId = 'other'), 50);
+      const { messages, ended } = await readUntil(response, () => false);
+      assert.equal(ended, true);
+      assert.equal(events(messages).at(-1)?.type, 'paused');
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('limits concurrent viewers', async () => {
+    const { app, url } = await serve({});
+    const open: Response[] = [];
+    try {
+      for (let index = 0; index < 3; index += 1) {
+        const response = await fetch(url);
+        assert.equal(response.status, 200);
+        open.push(response);
+      }
+      assert.equal((await fetch(url)).status, 429);
+    } finally {
+      await Promise.all(open.map((response) => response.body?.cancel()));
+      await app.close();
+    }
+  });
+
+  test('forwards action events without typed text', async () => {
+    const { app, url, live } = await serve({});
+    try {
+      const response = await fetch(url);
+      const reading = readUntil(response, (messages) => events(messages).length >= 2);
+      while (!live.watching('browser')) await delay(5);
+      live.publish(
+        'browser',
+        liveEventFromAction({ action: 'type', text: 'hunter2', selector: '#pw' } as never, [
+          { x: 0.5, y: 0.5 },
+        ])!,
+      );
+      live.publish('browser', liveEventFromAction({ action: 'press', key: 'q' }, undefined)!);
+      const { messages } = await reading;
+      const sent = Buffer.concat(messages.map((message) => message.payload)).toString('latin1');
+      assert.equal(sent.includes('hunter2'), false);
+      assert.deepEqual(
+        events(messages).map((event) => event.type),
+        ['typing', 'key'],
+      );
+      assert.equal(
+        events(messages).some((event) => event.type === 'key' && event.key),
+        false,
+      );
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+test('the live stream parser reads frames split across chunks', () => {
+  const event = { type: 'navigate', at: 1 } as const;
+  const bytes = Buffer.concat([encodeLiveMessage(liveFrameKind, jpeg), encodeLiveEvent(event)]);
+  const reader = new LiveMessageReader();
+  const messages = [...bytes].flatMap((byte) => reader.push(Uint8Array.of(byte)));
+  assert.deepEqual(
+    messages.map((message) => message.kind),
+    [liveFrameKind, liveEventKind],
+  );
+  assert.deepEqual(Buffer.from(messages[0].payload), jpeg);
+  assert.equal(
+    liveBrowserEvent.safeParse(JSON.parse(Buffer.from(messages[1].payload).toString())).success,
+    true,
+  );
+});
+
+test('the bridge rejects live events that carry text', () => {
+  assert.equal(
+    liveBrowserEvent.safeParse({ type: 'typing', at: 1, text: 'hunter2' }).success,
+    false,
+  );
+  assert.equal(liveBrowserEvent.safeParse({ type: 'key', key: 'hunter 2', at: 1 }).success, false);
+});

@@ -28,6 +28,8 @@ import { threadIdentity } from '../../ports/thread-identity.ts';
 import { runProcess, serviceEnvironment } from '../process.ts';
 import { createBrowserProxy, browserUrl } from './network.ts';
 import { credentialFields } from './credentials.ts';
+import { createLiveActivity, liveStreamEnvironment } from './live-activity.ts';
+import { liveEventFromAction, type LivePoint } from '../../shared/browser-live.ts';
 import { openDevtools } from './devtools.ts';
 import { watchBrowser } from './browser-watch.ts';
 import {
@@ -344,6 +346,7 @@ export function createAgentBrowserComputer(options: {
     );
     return pending;
   }
+  const live = createLiveActivity();
   function tracked<Args extends unknown[], Result>(operation: (...args: Args) => Promise<Result>) {
     return async (...args: Args): Promise<Result> => {
       activeCalls += 1;
@@ -618,7 +621,11 @@ export function createAgentBrowserComputer(options: {
       ],
       {
         cwd: runtimeRoot,
-        env: { ...serviceEnvironment(), ...(timeZone && { TZ: timeZone }) },
+        env: {
+          ...serviceEnvironment(),
+          ...liveStreamEnvironment(),
+          ...(timeZone && { TZ: timeZone }),
+        },
         signal,
         timeoutMs: 90_000,
       },
@@ -760,7 +767,11 @@ export function createAgentBrowserComputer(options: {
     ];
     const environment = {
       cwd: runtimeRoot,
-      env: { ...serviceEnvironment(), ...(timeZone && { TZ: timeZone }) },
+      env: {
+        ...serviceEnvironment(),
+        ...liveStreamEnvironment(),
+        ...(timeZone && { TZ: timeZone }),
+      },
       signal: options.signal,
     };
     const window = action === 'close' ? undefined : await openWindow(state);
@@ -1057,6 +1068,38 @@ export function createAgentBrowserComputer(options: {
     }
   }
 
+  async function announce(
+    state: BrowserState,
+    input: BrowserAction,
+    points: LivePoint[] | undefined,
+    signal?: AbortSignal,
+  ) {
+    const target = points ?? (await liveTarget(state, input, signal));
+    const event = liveEventFromAction(input, target);
+    if (event) live.publish(state.id, event);
+  }
+
+  async function liveTarget(state: BrowserState, input: BrowserAction, signal?: AbortSignal) {
+    const size = state.pageSize;
+    if (!input.selector || !size || input.action === 'open' || input.action === 'press') return;
+    try {
+      const box = z
+        .object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() })
+        .passthrough()
+        .parse(
+          await command(
+            state,
+            { action: 'boundingbox', selector: selector(input.selector) },
+            { signal, timeoutMs: 1000 },
+          ),
+        );
+      const point = { x: (box.x + box.width / 2) / size[0], y: (box.y + box.height / 2) / size[1] };
+      return point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1 ? [point] : undefined;
+    } catch {
+      return;
+    }
+  }
+
   async function alive(state: BrowserState) {
     if (!state.socket || state.browser !== owner.cdpUrl) return false;
     if (state.root && owner.watch?.open() && !owner.watch.tabs(state.root).length) return false;
@@ -1218,6 +1261,7 @@ export function createAgentBrowserComputer(options: {
           await command(state, { action: 'tab_switch', tabId: tab.targetId }, { signal });
           state.targetId = tab.targetId;
         }
+        if (live.watching(state.id)) await announce(state, input, gesture?.points, signal);
         if (input.action === 'click') {
           if (gesture) await movePointer(state, gesture, signal);
           else
@@ -2266,7 +2310,11 @@ export function createAgentBrowserComputer(options: {
     return { origin: typed.origin, username: account?.value ?? '', password: typed.value };
   }
 
-  async function* view(id: string, signal: AbortSignal): AsyncGenerator<BrowserViewFrame> {
+  async function* view(
+    id: string,
+    signal: AbortSignal,
+    options: { maskPasswords?: boolean; maxFps?: number } = {},
+  ): AsyncGenerator<BrowserViewFrame> {
     const state = await liveBrowser(id, signal);
     if (!state?.started) throw new Error('Open a page in this task browser first.');
     const { port } = z
@@ -2274,7 +2322,22 @@ export function createAgentBrowserComputer(options: {
       .parse(
         await requestDaemon(await daemonSocket(state, signal), { action: 'stream_status' }, signal),
       );
-    const socket = new WebSocket(`ws://127.0.0.1:${port}/?pacing=ack&maxFps=30`);
+    const devtools = options.maskPasswords
+      ? await inspector(state, signal).catch(() => undefined)
+      : undefined;
+    let masked = 0;
+    if (options.maskPasswords) {
+      await devtools?.liveMask(true).then(
+        () => (masked = Date.now()),
+        () => {},
+      );
+      if (!masked) {
+        devtools?.close();
+        throw new Error('The live view could not mask password fields.');
+      }
+    }
+    const maxFps = Math.min(30, Math.max(1, Math.round(options.maxFps ?? 30)));
+    const socket = new WebSocket(`ws://127.0.0.1:${port}/?pacing=ack&maxFps=${maxFps}`);
     let latest: z.infer<typeof streamFrame> | undefined;
     let origin: string | undefined;
     let checked = 0;
@@ -2314,6 +2377,18 @@ export function createAgentBrowserComputer(options: {
           checked = Date.now();
           origin = pageOrigin(await currentUrl(state, signal).catch(() => undefined));
         }
+        if (devtools && Date.now() - masked > 250) {
+          const applied = await devtools.liveMask(true).then(
+            () => true,
+            () => false,
+          );
+          if (applied) masked = Date.now();
+        }
+        if (devtools && Date.now() - masked > 1000) {
+          if (socket.readyState === WebSocket.OPEN)
+            socket.send(JSON.stringify({ type: 'ack', seq: frame.seq }));
+          continue;
+        }
         if (!state.injecting && !(await privateDocumentOpen(state, signal)))
           yield { image: Buffer.from(frame.data, 'base64'), ...(origin ? { origin } : {}) };
         if (socket.readyState === WebSocket.OPEN)
@@ -2322,6 +2397,8 @@ export function createAgentBrowserComputer(options: {
     } finally {
       signal.removeEventListener('abort', stop);
       socket.close();
+      await devtools?.liveMask(false).catch(() => {});
+      devtools?.close();
     }
   }
 
@@ -2402,6 +2479,7 @@ export function createAgentBrowserComputer(options: {
     control: tracked(control),
     typedLogin,
     view,
+    activity: (id, signal) => live.subscribe(threadIdentity(id), signal),
     screenStatus: (id) => screenStatuses.get(threadIdentity(id)) ?? { state: 'unavailable' },
     injectCredentials: tracked(injectCredentials),
     fillCard: tracked(fillCard),

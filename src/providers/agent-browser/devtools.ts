@@ -84,6 +84,11 @@ const maskScript = (on: boolean, secrets: string[], allFields: boolean, snapshot
     return '';
   })()`;
 
+const liveMaskStyle =
+  'input[type=password],input[autocomplete=current-password],input[autocomplete=new-password],input[autocomplete=one-time-code]{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important}';
+const liveMaskScript = (on: boolean) =>
+  `(() => { const old = document.getElementById('__nod-live-mask'); if (!${on}) { old?.remove(); return ''; } if (old?.textContent === ${JSON.stringify(liveMaskStyle)}) return ''; old?.remove(); const style = document.createElement('style'); style.id = '__nod-live-mask'; style.textContent = ${JSON.stringify(liveMaskStyle)}; (document.head ?? document.documentElement).append(style); return ''; })()`;
+
 export async function openDevtools(url: string, targetId: string, signal?: AbortSignal) {
   const address = new URL(url);
   if (address.protocol !== 'ws:' || !['localhost', '127.0.0.1', '[::1]'].includes(address.hostname))
@@ -766,6 +771,9 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
           true,
         )
       ).some((item) => item.value === true);
+    },
+    async liveMask(on: boolean) {
+      await everyFrame(liveMaskScript(on));
     },
     async mask(on: boolean, secrets: string[] = [], allFields = true, snapshot = false) {
       await everyFrame(
