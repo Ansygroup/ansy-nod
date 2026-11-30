@@ -1,6 +1,6 @@
 ---
 name: seo-check
-description: Check a page's SEO and social-preview tags: title, meta description, canonical, Open Graph and Twitter Card, and report in Arabic what is missing. Useful before publishing blog posts.
+description: "Check a page's SEO and social-preview tags: title, meta description, canonical, Open Graph and Twitter Card, and report in Arabic what is missing. Useful before publishing blog posts."
 ---
 # seo-check
 
