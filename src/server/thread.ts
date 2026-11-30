@@ -77,6 +77,7 @@ import {
 } from './analytics.ts';
 import { attachmentKind } from '../shared/attachment-kind.ts';
 import { inlineAppResult, noMailCheck, type MailCheck } from './integration-result.ts';
+import { createReplyGate } from './reply-gate.ts';
 import { saveIntegrationFiles } from './integration-files.ts';
 import { spendingLimitReached, spendingLimitText } from './ledger.ts';
 import type { ExecutionEvent } from '../shared/execution.ts';
@@ -2366,6 +2367,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     sourceMessageId: string | null;
     handoff: boolean;
   }> = [];
+  const replyGate = createReplyGate();
   const post = async (
     text: string,
     attachments: Artifact[] = [],
@@ -2373,7 +2375,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     replyToMessageId?: string | null,
     presentation?: Presentation,
     handoff = false,
+    retryable = false,
   ) => {
+    text = replyGate.check(text, !attachments.length && !presentation, retryable);
     const source = text;
     const postedFor = sourceMessageId;
     let plain = !attachments.length && !presentation;
@@ -2553,6 +2557,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         nested,
       );
       operation.throwIfAborted();
+      replyGate.record(action, value);
       return value;
     };
     const confirmed = await dependencies.executeConfirmation?.(turnId, signal);
@@ -2784,11 +2789,20 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         return bytes;
       },
       emit,
-      reply: async (text, streamId, replyToMessageId, presentation, handoff) => {
+      reply: async (text, streamId, replyToMessageId, presentation, handoff, options) => {
         const pending = shared.slice();
-        await post(text, pending, streamId, replyToMessageId, presentation, handoff);
+        await post(
+          text,
+          pending,
+          streamId,
+          replyToMessageId,
+          presentation,
+          handoff,
+          options?.retryable === true,
+        );
         shared.splice(0, pending.length);
       },
+      recordToolResult: (tool, output) => replyGate.record(tool, output),
       delta: (text, streamId, done) => {
         if (!signal.aborted && !turn.background && turn.channel === 'web')
           delta({ ownerId, channel: turn.channel, threadId, turnId, text, streamId, done });
@@ -3000,15 +3014,17 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       },
       readWorkspaceFile:
         dependencies.readArtifact &&
-        fenced((path, maxBytes) =>
-          dependencies.readArtifact!(
+        fenced(async (path, maxBytes) => {
+          const bytes = await dependencies.readArtifact!(
             threadId,
             taskContext
               ? posix.resolve(`/workspace/${threadId}/tasks/${taskContext.id}`, path)
               : path,
             maxBytes,
-          ),
-        ),
+          );
+          replyGate.record('read_workspace_file', bytes);
+          return bytes;
+        }),
       publishScreenshot: async (bytes, name) => {
         const fileName =
           name && /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.png$/.test(name) ? name : 'screenshot.png';
