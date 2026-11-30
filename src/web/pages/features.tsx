@@ -303,6 +303,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'ملخص الاجتماعات',
   },
   {
+    name: 'Cron explain',
+    command: 'node scripts/cron-explain.mjs "*/15 9-17 * * 1-5" --next 3',
+    description: 'Explain a cron expression in Arabic and list upcoming run times; idea from MIT node-cron.',
+    arabic: 'شرح الجدولة',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
