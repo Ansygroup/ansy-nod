@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   LiveMessageReader,
+  liveBrowserDefaults,
   liveEventKind,
   liveFrameKind,
   type LiveBrowserEvent,
@@ -32,12 +33,20 @@ export function BrowserLive({
   const [marks, setMarks] = useState<Mark[]>([]);
   const [status, setStatus] = useState('');
   const [started, setStarted] = useState(false);
+  const [visible, setVisible] = useState(() => !document.hidden);
   const fail = useRef(onFail);
   const pause = useRef(onPaused);
   fail.current = onFail;
   pause.current = onPaused;
   useEffect(() => {
+    const change = () => setVisible(!document.hidden);
+    document.addEventListener('visibilitychange', change);
+    return () => document.removeEventListener('visibilitychange', change);
+  }, []);
+  useEffect(() => {
+    if (!visible) return;
     const controller = new AbortController();
+    let heard = Date.now();
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     let position: LivePoint = { x: 0.5, y: 0.5 };
     let glide: { from: LivePoint; to: LivePoint; start: number } | undefined;
@@ -117,7 +126,11 @@ export function BrowserLive({
           return;
         case 'paused':
           if (event.reason === 'credentials') pause.current();
+          else if (event.reason === 'busy')
+            fail.current('The browser is busy, so the live view stopped. Showing snapshots.');
           else fail.current('The live view closed.');
+          return;
+        case 'alive':
           return;
       }
     };
@@ -161,6 +174,7 @@ export function BrowserLive({
         for (;;) {
           const { value, done } = await reader.read();
           if (done) break;
+          heard = Date.now();
           for (const message of messages.push(value)) {
             if (message.kind === liveFrameKind) void draw(message.payload);
             else if (message.kind === liveEventKind)
@@ -173,16 +187,17 @@ export function BrowserLive({
           fail.current('The live view lost its connection. Showing snapshots.');
       }
     })();
-    const hidden = () => {
-      if (document.hidden) controller.abort();
-    };
-    document.addEventListener('visibilitychange', hidden);
+    const stalled = setInterval(() => {
+      if (Date.now() - heard < liveBrowserDefaults.stallMs) return;
+      controller.abort();
+      fail.current('The live view stalled. Showing snapshots.');
+    }, 1000);
     return () => {
       controller.abort();
+      clearInterval(stalled);
       cancelAnimationFrame(animation);
-      document.removeEventListener('visibilitychange', hidden);
     };
-  }, [browserId]);
+  }, [browserId, visible]);
   return (
     <div className="screen-live" data-started={started || undefined}>
       <style>{liveStyles}</style>

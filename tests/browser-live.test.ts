@@ -6,6 +6,7 @@ import test, { describe } from 'node:test';
 import Fastify from 'fastify';
 import { registerBrowserLive } from '../src/server/browser-live.ts';
 import { createLiveActivity } from '../src/providers/agent-browser/live-activity.ts';
+import { pacedFrames } from '../src/providers/agent-browser/live-pacing.ts';
 import { liveBrowserEvent } from '../src/providers/container-browser/protocol.ts';
 import {
   LiveMessageReader,
@@ -23,6 +24,7 @@ async function serve(options: {
   env?: NodeJS.ProcessEnv;
   blocked?: () => boolean;
   current?: () => { threadId: string; browserId: string };
+  load?: () => number;
 }) {
   const app = Fastify();
   const streams = new Set<ServerResponse>();
@@ -33,6 +35,7 @@ async function serve(options: {
     env: options.env ?? { NOD_LIVE_BROWSER: '1' },
     current: async () => options.current?.() ?? { threadId: 'thread', browserId: 'browser' },
     blocked: async () => options.blocked?.() ?? false,
+    load: options.load ?? (() => 0),
     computer: {
       async *view(_id, signal, viewOptions = {}) {
         views.push(viewOptions);
@@ -207,4 +210,75 @@ test('the bridge rejects live events that carry text', () => {
     false,
   );
   assert.equal(liveBrowserEvent.safeParse({ type: 'key', key: 'hunter 2', at: 1 }).success, false);
+});
+
+test('falls back to snapshots when the machine stays busy', async () => {
+  const { app, url } = await serve({ load: () => 2 });
+  try {
+    const { messages, ended } = await readUntil(await fetch(url), () => false);
+    assert.equal(ended, true);
+    assert.deepEqual(
+      events(messages).map((event) => event.type === 'paused' && event.reason),
+      ['busy'],
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+test('keeps the stream closed between probes until the agent acts', async () => {
+  const opened: number[] = [];
+  let image = 'a';
+  const activity = createLiveActivity();
+  const controller = new AbortController();
+  const connect = () => {
+    const listeners: Record<string, ((event: { data: unknown }) => void)[]> = {};
+    let seq = 0;
+    const socket = {
+      readyState: 1,
+      send() {},
+      close() {
+        socket.readyState = 3;
+        clearInterval(timer);
+      },
+      addEventListener(type: string, listener: (event: { data: unknown }) => void) {
+        (listeners[type] ??= []).push(listener);
+      },
+    };
+    const frame = () => ({
+      data: JSON.stringify({
+        type: 'frame',
+        seq: ++seq,
+        data: image,
+        metadata: { deviceWidth: 960, deviceHeight: 540, pageScaleFactor: 1 },
+      }),
+    });
+    const timer = setInterval(() => listeners.message?.forEach((l) => l(frame())), 5);
+    opened.push(Date.now());
+    return socket;
+  };
+  const pacing = { activeMs: 60, changingMs: 20, staticMs: 30, idleMs: 80, idleAfterMs: 100 };
+  const seen: string[] = [];
+  const run = (async () => {
+    for await (const { frame } of pacedFrames({
+      connect,
+      signal: controller.signal,
+      adaptive: true,
+      activity: activity.subscribe('t', controller.signal),
+      parse: (message) => message as never,
+      pacing,
+    }))
+      seen.push(frame.data);
+  })();
+  await delay(400);
+  const idleOpens = opened.length;
+  const streamed = seen.length;
+  image = 'b';
+  activity.publish('t', { type: 'click', points: [{ x: 0.5, y: 0.5 }], at: Date.now() });
+  await delay(50);
+  controller.abort();
+  await run;
+  assert.ok(idleOpens < 12, `opened ${idleOpens} times while the page was still`);
+  assert.ok(seen.length - streamed >= 4, 'streams continuously after the agent acts');
+  assert.ok(seen.filter((data) => data === 'a').length <= 20);
 });

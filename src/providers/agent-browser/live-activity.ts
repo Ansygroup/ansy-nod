@@ -1,4 +1,4 @@
-import type { LiveBrowserEvent } from '../../shared/browser-live.ts';
+import { liveBrowserDefaults, type LiveBrowserEvent } from '../../shared/browser-live.ts';
 
 export function createLiveActivity(limit = 32) {
   const listeners = new Map<string, Set<(event: LiveBrowserEvent) => void>>();
@@ -40,5 +40,8 @@ export function liveStreamEnvironment(
   env: NodeJS.ProcessEnv = process.env,
 ): Record<string, string> {
   if (env.NOD_LIVE_BROWSER !== '1') return {};
-  return { AGENT_BROWSER_STREAM_QUALITY: '60', AGENT_BROWSER_STREAM_MAX_WIDTH: '1280' };
+  return {
+    AGENT_BROWSER_STREAM_QUALITY: String(liveBrowserDefaults.quality),
+    AGENT_BROWSER_STREAM_MAX_WIDTH: String(liveBrowserDefaults.maxWidth),
+  };
 }

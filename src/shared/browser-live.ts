@@ -4,13 +4,27 @@ const headerBytes = 5;
 export const liveMessageMaxBytes = 8 * 1024 * 1024;
 
 export const liveBrowserDefaults = {
-  fps: 30,
+  fps: 15,
   minFps: 15,
   maxFps: 30,
-  quality: 60,
-  maxWidth: 1280,
+  quality: 45,
+  maxWidth: 960,
   maxViewers: 3,
+  heartbeatMs: 3000,
+  stallMs: 8000,
+  busyLoad: 0.9,
+  busySamples: 3,
 } as const;
+
+export const livePacing = {
+  activeMs: 3000,
+  changingMs: 200,
+  staticMs: 500,
+  idleMs: 2000,
+  idleAfterMs: 5000,
+} as const;
+
+export type LivePacing = Record<keyof typeof livePacing, number>;
 
 export interface LivePoint {
   x: number;
@@ -23,7 +37,8 @@ export type LiveBrowserEvent =
   | { type: 'typing'; point?: LivePoint; at: number }
   | { type: 'key'; key?: string; at: number }
   | { type: 'navigate'; at: number }
-  | { type: 'paused'; reason: 'credentials' | 'closed'; at: number };
+  | { type: 'paused'; reason: 'credentials' | 'closed' | 'busy'; at: number }
+  | { type: 'alive'; at: number };
 
 export interface LiveMessage {
   kind: number;

@@ -1,4 +1,5 @@
 import type { ServerResponse } from 'node:http';
+import { availableParallelism, loadavg } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { FastifyInstance } from 'fastify';
 import type { BrowserViewFrame, Computer } from '../ports/computer.ts';
@@ -23,8 +24,10 @@ export function registerBrowserLive(
     current(): Promise<{ threadId: string; browserId: string }>;
     blocked(threadId: string, browserId: string): Promise<boolean>;
     env?: NodeJS.ProcessEnv;
+    load?(): number;
   },
 ) {
+  const load = options.load ?? (() => loadavg()[0] / availableParallelism());
   let viewers = 0;
   app.get('/api/browser/live', async (_request, reply) => {
     const env = options.env ?? process.env;
@@ -91,14 +94,22 @@ export function registerBrowserLive(
           raw.once('close', resolve);
         });
     };
-    const stop = async (reason: 'credentials' | 'closed') => {
+    const stop = async (reason: 'credentials' | 'closed' | 'busy') => {
       if (signal.aborted) return;
       raw.write(encodeLiveEvent({ type: 'paused', reason, at: Date.now() }));
       controller.abort();
     };
+    let busy = 0;
+    let wrote = Date.now();
     const check = setInterval(
       () =>
         void (async () => {
+          busy = load() > liveBrowserDefaults.busyLoad ? busy + 1 : 0;
+          if (busy >= liveBrowserDefaults.busySamples) return stop('busy');
+          if (Date.now() - wrote >= liveBrowserDefaults.heartbeatMs && raw.writableLength === 0) {
+            wrote = Date.now();
+            raw.write(encodeLiveEvent({ type: 'alive', at: wrote }));
+          }
           const now = await options.current().catch(() => undefined);
           if (!now || now.threadId !== threadId || now.browserId !== browserId)
             return stop('closed');
@@ -117,7 +128,10 @@ export function registerBrowserLive(
       let next: IteratorResult<BrowserViewFrame> = first;
       while (!next.done && !signal.aborted) {
         const sent = Date.now();
-        await write(encodeLiveMessage(liveFrameKind, next.value.image));
+        if (raw.writableLength === 0) {
+          wrote = sent;
+          await write(encodeLiveMessage(liveFrameKind, next.value.image));
+        }
         const wait = sent + interval - Date.now();
         if (wait > 0) await delay(wait, undefined, { signal }).catch(() => {});
         if (signal.aborted) break;

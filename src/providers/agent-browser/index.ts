@@ -31,6 +31,7 @@ import { credentialFields } from './credentials.ts';
 import { createLiveActivity, liveStreamEnvironment } from './live-activity.ts';
 import { liveEventFromAction, type LivePoint } from '../../shared/browser-live.ts';
 import { openDevtools } from './devtools.ts';
+import { pacedFrames } from './live-pacing.ts';
 import { watchBrowser } from './browser-watch.ts';
 import {
   createScreenStore,
@@ -2337,38 +2338,30 @@ export function createAgentBrowserComputer(options: {
       }
     }
     const maxFps = Math.min(30, Math.max(1, Math.round(options.maxFps ?? 30)));
-    const socket = new WebSocket(`ws://127.0.0.1:${port}/?pacing=ack&maxFps=${maxFps}`);
-    let latest: z.infer<typeof streamFrame> | undefined;
     let origin: string | undefined;
     let checked = 0;
-    let open = true;
-    let wake = () => {};
-    const stop = () => {
-      open = false;
-      wake();
+    const remask = async () => {
+      if (
+        devtools &&
+        (await devtools.liveMask(true).then(
+          () => true,
+          () => false,
+        ))
+      )
+        masked = Date.now();
     };
-    socket.addEventListener('message', (event) => {
-      try {
-        const message = JSON.parse(String(event.data));
-        const frame = streamFrame.safeParse(message);
-        if (!frame.success) return;
-        latest = frame.data;
-        wake();
-      } catch {
-        return;
-      }
-    });
-    socket.addEventListener('close', stop);
-    socket.addEventListener('error', stop);
-    signal.addEventListener('abort', stop, { once: true });
     try {
-      while (open) {
-        const frame = latest;
-        latest = undefined;
-        if (!frame) {
-          await new Promise<void>((resolve) => (wake = resolve));
-          continue;
-        }
+      for await (const { frame, ack } of pacedFrames({
+        connect: () => new WebSocket(`ws://127.0.0.1:${port}/?pacing=ack&maxFps=${maxFps}`),
+        signal,
+        adaptive: Boolean(options.maskPasswords),
+        activity: options.maskPasswords ? live.subscribe(threadIdentity(id), signal) : undefined,
+        beforeProbe: remask,
+        parse: (message) => {
+          const frame = streamFrame.safeParse(message);
+          return frame.success ? frame.data : undefined;
+        },
+      })) {
         state.pageSize = [
           frame.metadata.deviceWidth / frame.metadata.pageScaleFactor,
           frame.metadata.deviceHeight / frame.metadata.pageScaleFactor,
@@ -2377,26 +2370,16 @@ export function createAgentBrowserComputer(options: {
           checked = Date.now();
           origin = pageOrigin(await currentUrl(state, signal).catch(() => undefined));
         }
-        if (devtools && Date.now() - masked > 250) {
-          const applied = await devtools.liveMask(true).then(
-            () => true,
-            () => false,
-          );
-          if (applied) masked = Date.now();
-        }
+        if (devtools && Date.now() - masked > 250) await remask();
         if (devtools && Date.now() - masked > 1000) {
-          if (socket.readyState === WebSocket.OPEN)
-            socket.send(JSON.stringify({ type: 'ack', seq: frame.seq }));
+          ack();
           continue;
         }
         if (!state.injecting && !(await privateDocumentOpen(state, signal)))
           yield { image: Buffer.from(frame.data, 'base64'), ...(origin ? { origin } : {}) };
-        if (socket.readyState === WebSocket.OPEN)
-          socket.send(JSON.stringify({ type: 'ack', seq: frame.seq }));
+        ack();
       }
     } finally {
-      signal.removeEventListener('abort', stop);
-      socket.close();
       await devtools?.liveMask(false).catch(() => {});
       devtools?.close();
     }
