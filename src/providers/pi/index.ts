@@ -36,7 +36,7 @@ import {
   type ToolDefinition,
 } from '@earendil-works/pi-coding-agent';
 import { createPiModelRuntime } from './models.ts';
-import { createTurnFallback, modelKey } from './fallback.ts';
+import { createTurnFallback, modelKey, truncationFinishTurn } from './fallback.ts';
 import { modelContext } from './context.ts';
 import { createContextOutput, toolOutputReference } from './context-output.ts';
 import { audioContext, audioEntries, audioMessage, readsNativeAudio } from './audio.ts';
@@ -1235,6 +1235,9 @@ export function createPiAgent(options: {
           )
         )
           return { action: 'end' as const };
+        const truncated =
+          result?.action === 'end' ? undefined : truncationFinishTurn(fallback, turn.message);
+        if (truncated) return truncated;
         if (
           input.nextMessages &&
           result?.action !== 'end' &&
