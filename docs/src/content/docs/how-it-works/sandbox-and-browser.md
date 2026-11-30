@@ -177,6 +177,23 @@ The developer **Browser** page shows a snapshot of Nod's current browser about o
 - The page draws Nod's pointer, click ripples, scrolling and a typing marker from the actions Nod takes, not from the pixels. Before a click or other action on a selector, Nod reads the target's position with one small read. Typed text, field values and selectors never reach the view; key presses show only named keys such as Enter or Tab. With reduced motion, the pointer jumps instead of gliding and clicks show no ripple.
 - If the stream can't start or drops, the page goes back to snapshots. A **Live** button switches between the two.
 
+### Verify / run
+
+1. Set `NOD_LIVE_BROWSER=1` for the server.
+2. After changing the live-view code, rebuild the worker and bridge before verifying or running; a server restart alone leaves the old bundle.
+3. Open the **Browser** page, switch to **Live** and check that frames are at most 960 pixels wide and that password fields stay masked.
+
+### Measured in real Nod
+
+One sample on shared resources, not a general benchmark: an independent run on real Nod at commit `fcc481ba`, after rebuilding the worker and bridge.
+
+- A Wikipedia frame went from 1440×900 and 229,647 bytes to 960×600 and 60,116 bytes.
+- Password masking works.
+- While scrolling: 441 KB/s and about 61% Chromium CPU, then the busy fallback to snapshots after about 4 seconds.
+- The first run used a stale bundle and the width limit failed, so updating the server alone isn't enough.
+
+These figures supersede the standalone harness figures for real Nod; the harness numbers in the pull request stay harness-only.
+
 :::caution[Limits]
 The workspace can reach public internet addresses. Source installs and self-hosted servers use a separate firewall container. It blocks private and reserved IPv4 addresses, including cloud metadata services, and all external IPv6 traffic. The workspace starts only after the firewall is ready and has no permission to change its rules. Local workspace services remain available through loopback. The desktop app's local runtime also blocks private and reserved addresses. The browser reaches only public addresses. Inside the browser container, Chromium runs with its own sandbox turned off; the container is the boundary.
 :::
