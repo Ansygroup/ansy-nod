@@ -309,6 +309,12 @@ const features: { name: string; command: string; description: string; arabic?: s
     arabic: 'شرح الجدولة',
   },
   {
+    name: 'Cheatsheet',
+    command: 'node scripts/cheatsheet.mjs git',
+    description: 'Concise Arabic cheatsheets for common commands, bundled and offline; idea from CC-BY tldr-pages.',
+    arabic: 'أوراق الغش',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
