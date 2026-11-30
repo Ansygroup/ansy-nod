@@ -1717,6 +1717,17 @@ export function createAgentRuntime(dependencies: {
       stopped = true;
       completeStream();
       signal.removeEventListener('abort', abort);
+      const turnUsage = session?.turnUsage?.();
+      if (turnUsage?.models.length && !screened)
+        await context
+          .emit('turn_usage', 'Turn usage', {
+            execution,
+            detail: JSON.stringify({
+              turnUsage,
+              ...(session?.contextBudget ? { contextBudget: session.contextBudget } : {}),
+            }),
+          })
+          .catch(() => {});
       try {
         await Promise.resolve()
           .then(() => session?.dispose())
