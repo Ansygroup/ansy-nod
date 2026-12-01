@@ -728,7 +728,7 @@ export function createComposioProvider(options: {
     id: 'composio',
     ownsConnectionUrl: (url) => options.proxy.ownsConnectionUrl(url),
     connectionBackoff: () => options.proxy.backoff(),
-    configured: true,
+    configured: options.proxy.configured !== false,
     get configurationId() {
       return options.proxy.configurationId;
     },
