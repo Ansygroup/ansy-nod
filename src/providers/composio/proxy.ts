@@ -15,7 +15,6 @@ import {
   type IntegrationFile,
   type IntegrationConnectionBrowser,
 } from '../../ports/integrations.ts';
-import { defaultConnectionService } from '../../shared/integrations.ts';
 import type { CredentialKeyStore } from '../../ports/key-store.ts';
 import type { IntegrationIdentityCheckpoint } from '../../ports/integration-identity.ts';
 import { loadIntegrationIdentity } from './identity.ts';
@@ -48,7 +47,8 @@ export function createComposioProxy(options: {
   url?: string;
   request?: typeof fetch;
 }) {
-  const endpoint = new URL(options.url || defaultConnectionService);
+  const configured = Boolean(options.url);
+  const endpoint = new URL(options.url || 'https://unconfigured.invalid');
   if (
     (endpoint.protocol !== 'https:' &&
       !(
@@ -119,6 +119,7 @@ export function createComposioProxy(options: {
   const request: typeof fetch = async (input, init) => {
     const value = new Request(input, init);
     value.signal.throwIfAborted();
+    if (!configured) throw new Error('Configure a connection provider before linking services.');
     await initialize();
     value.signal.throwIfAborted();
     const url = new URL(value.url);
@@ -363,6 +364,7 @@ export function createComposioProxy(options: {
   }
   return {
     client,
+    configured,
     ownerId: options.ownerId,
     origin,
     initialize,
