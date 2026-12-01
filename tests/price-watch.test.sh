@@ -11,5 +11,5 @@ echo "$out" | grep -q "down from 1000" || { echo FAIL drop: "$out"; exit 1; }
 echo "$out" | grep -q "target hit" || { echo FAIL target: "$out"; exit 1; }
 out=$(node "$D/scripts/price-watch.mjs" --file "$F" list)
 echo "$out" | grep -q "last price 850" || { echo FAIL list: "$out"; exit 1; }
-node "$D/scripts/price-watch.mjs" --file "$F" remove "سماعة" | grep -q "اتشال" || { echo FAIL remove; exit 1; }
+node "$D/scripts/price-watch.mjs" --file "$F" remove "سماعة" | grep -q "Removed" || { echo FAIL remove; exit 1; }
 echo "price-watch tests: OK"
