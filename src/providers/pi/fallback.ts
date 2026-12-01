@@ -14,6 +14,7 @@ import { estimateTokens } from '@earendil-works/pi-coding-agent';
 import type { ModelAccess } from '../../ports/models.ts';
 import type { createPiModelRuntime } from './models.ts';
 import { hasNativeAudio, readsNativeAudio } from './audio.ts';
+import { modelContext } from './context.ts';
 
 type Connection = Awaited<ReturnType<typeof createPiModelRuntime>>;
 type Stream = Connection['runtime']['streamSimple'];
@@ -65,6 +66,29 @@ export function failedBeforeAnswer(message: AssistantMessage, phase: string | un
   );
 }
 
+export function freeModel(access: ModelAccess) {
+  const { id, pricing } = access.definition.choice;
+  if (access.provider === 'compatible' || access.method === 'subscription') return false;
+  if (access.provider === 'openrouter' && (id === 'openrouter/free' || id.endsWith(':free')))
+    return true;
+  if (pricing === 'variable') return false;
+  const cost = (pricing ?? access.definition.spec.cost) as Record<string, unknown> | undefined;
+  const rates = cost && [cost.input, cost.output, cost.cacheRead ?? 0, cost.cacheWrite ?? 0];
+  return Boolean(rates?.every((rate) => rate === 0));
+}
+
+export function truncatedOnFreeModel(
+  message: AssistantMessage,
+  access: ModelAccess,
+  model: Model<Api>,
+) {
+  if (message.stopReason !== 'length' || !freeModel(access)) return false;
+  if (message.content.some((part) => part.type === 'toolCall')) return false;
+  const { model: limits, margin } = modelContext(model);
+  const { input, output, cacheRead, cacheWrite } = message.usage;
+  return input + output + cacheRead + cacheWrite < limits.contextWindow - margin;
+}
+
 export function createTurnFallback(options: {
   primary: { access: ModelAccess; connection: Connection; stream: Stream };
   backups: ModelAccess[];
@@ -87,6 +111,7 @@ export function createTurnFallback(options: {
   let at = Math.min(options.start, candidates.length - 1);
   let serving = 0;
 
+  let truncationMoved = false;
   function move(next: number) {
     at = next;
     options.switched(at);
@@ -178,6 +203,10 @@ export function createTurnFallback(options: {
             if (!failure) {
               const result = await opened.upstream.result();
               ranOn.set(result, model);
+              if (!last && !stopped() && truncatedOnFreeModel(result, access, model)) {
+                move(index + 1);
+                truncationMoved = true;
+              }
               if (result.stopReason !== 'error' && result.stopReason !== 'aborted')
                 tried.length = 0;
               out.end(result);
@@ -240,7 +269,21 @@ export function createTurnFallback(options: {
       }
       return undefined;
     },
+    takeTruncationMove() {
+      const moved = truncationMoved;
+      truncationMoved = false;
+      return moved;
+    },
     current: () => candidates[at]!.access.definition.choice.name,
     switched: () => at > 0,
   };
+}
+
+export function truncationFinishTurn(
+  fallback: { takeTruncationMove(): boolean } | undefined,
+  message: AssistantMessage,
+): { action: 'continue' } | undefined {
+  if (!fallback || message.stopReason !== 'length') return undefined;
+  if (message.content.some((part) => part.type === 'toolCall')) return undefined;
+  return fallback.takeTruncationMove() ? { action: 'continue' } : undefined;
 }
