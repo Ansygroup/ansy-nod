@@ -364,7 +364,7 @@ export function createComposioProxy(options: {
   }
   return {
     client,
-    configured,
+    ...({ configured } as { configured?: boolean }),
     ownerId: options.ownerId,
     origin,
     initialize,
