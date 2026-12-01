@@ -123,6 +123,8 @@ globalThis.fetch = async (input, init) => {
     throw error;
   }
 };
+process.env.NOD_COMPOSIO_PROXY_URL = origin;
+if (process.env.NOD_DESKTOP === 'true') process.env.NOD_DESKTOP_USER_DATA = root;
 const { createDefaultAdapters } = await import('../../src/server/composition.ts');
 const { createComposioProxy } = await import('../../src/providers/composio/proxy.ts');
 const { createComposioProvider } = await import('../../src/providers/composio/integrations.ts');
@@ -154,6 +156,7 @@ try {
     ownerId: 'foreign-fixture-owner',
     checkpoint: createIntegrationIdentityCheckpoint(pool, 'foreign-fixture-owner'),
     keyStore: adapters.keyStore,
+    url: origin,
   });
   await foreignProxy.initialize();
   assert.notEqual(foreignProxy.userId, retainedOwner);
