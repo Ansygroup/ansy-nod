@@ -173,11 +173,13 @@ export function createSelfImprovement(options: { pool: Pool; ownerId: string }) 
       )
     ).rows[0];
     if (!target) throw new Error('That version does not exist.');
+    const body = target.previous_body ?? '';
+    if (protectsGate(input.name, body)) throw new ProtectedGateError();
     return save(
       {
         kind: input.kind,
         name: input.name,
-        body: target.previous_body ?? '',
+        body,
         reason: `Revert of version ${input.version}.`,
       },
       input.version,

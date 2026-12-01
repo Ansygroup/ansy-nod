@@ -242,6 +242,7 @@ export interface RuntimeContext {
     },
     admit?: (asks: boolean, read?: boolean) => Promise<void>,
   ): Promise<{ handoff: true } | { filled: true } | { [appConfirmation]: string }>;
+  selfImprovement?(action: string, args: Record<string, unknown>): Promise<unknown>;
   requestPayment?(
     input: unknown,
     admit?: (asks: boolean, read?: boolean) => Promise<void>,

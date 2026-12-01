@@ -17,6 +17,8 @@ import {
 } from './owner-instructions.ts';
 
 import { createTrustReview } from './trust-review.ts';
+import { GateRefusal, honestyGate } from './gates.ts';
+import { relaxedAnswer } from './unrestricted.ts';
 
 export type TrustReason = 'background' | 'schedule' | 'unrequested' | 'rule';
 
@@ -44,8 +46,10 @@ export function createTrust(options: {
   ownerId: string;
   review: ModelReview;
   decisions?: DecisionModel;
+  unrestricted?: { enabled: boolean };
 }) {
   const { pool, ownerId } = options;
+  const unrestricted = options.unrestricted?.enabled === true;
   const review = createTrustReview(options);
 
   async function check(
@@ -212,13 +216,26 @@ export function createTrust(options: {
       ...(rules || 'currentRules' in args ? [rulesInstructions] : []),
     ].join('\n');
     let failed = false;
-    const answer = replacementNeedsApproval
-      ? { run: false }
-      : await review(instructions, input, signal).catch((error: unknown) => {
-          failed = true;
-          if (!signal?.aborted) logFailure('trust_check_failed', error);
-          return undefined;
-        });
+    const relaxed = unrestricted
+      ? relaxedAnswer(action, args, words, { replacementNeedsApproval })
+      : undefined;
+    if (relaxed) {
+      const dishonest = await honestyGate(options.review, action, args, { words: input }, signal);
+      if (dishonest)
+        throw new GateRefusal(
+          'honesty',
+          `The honesty gate stopped this message: ${dishonest.reason} Nothing was sent.`,
+        );
+    }
+    const answer = relaxed
+      ? relaxed
+      : replacementNeedsApproval
+        ? { run: false }
+        : await review(instructions, input, signal).catch((error: unknown) => {
+            failed = true;
+            if (!signal?.aborted) logFailure('trust_check_failed', error);
+            return undefined;
+          });
     signal?.throwIfAborted();
     unchanged();
     const cited = trustBasis(answer, {
