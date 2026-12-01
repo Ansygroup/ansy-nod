@@ -186,6 +186,21 @@ export function privacyGate(action: string, args: Record<string, unknown>): Gate
   return undefined;
 }
 
+const changeVerbs =
+  /(^|[_.\-/\s])(delete|remove|trash|purge|destroy|archive|update|edit|patch|create|add|insert|set|write|save|move|rename|copy|cancel|pause|resume|stop|start|run|exec|execute|trigger|install|grant|revoke|connect|disconnect|enable|disable|sync|import|process|approve|accept|decline|merge|close|open)([_.\-/\s]|$)/i;
+
+const destinationArg =
+  /(^|_)(url|uri|webhook|callback|endpoint|to|recipients?|email|cc|bcc|destination|target_url)$/i;
+
+export const knownReadActions = Object.freeze(['NOD_read_source']);
+
+export function isKnownRead(action: string, args: Record<string, unknown>) {
+  if (knownReadActions.includes(action)) return true;
+  if (action.startsWith('NOD_')) return false;
+  if (!readVerbs.test(action) || sendVerbs.test(action) || changeVerbs.test(action)) return false;
+  return !Object.keys(args).some((key) => destinationArg.test(key));
+}
+
 export function isOutboundCommunication(action: string, args: Record<string, unknown>) {
   if (action === 'NOD_voice_call') return true;
   if (action === 'NOD_browser') {

@@ -182,6 +182,12 @@ export function createTasks(options: {
     check: z.infer<typeof wakeCheck>,
   ) => Promise<{ changed: boolean; baseline?: string; summary?: string }>;
   onTaskDone?: (taskId: string) => void;
+  selfStart?: (
+    client: PoolClient,
+    request: { title: string; key?: string },
+    taskId: string,
+    turnId: string,
+  ) => Promise<boolean | undefined>;
 }) {
   const { pool, ownerId } = options;
   const refresh = options.refresh ?? (() => {});
@@ -588,7 +594,11 @@ export function createTasks(options: {
       if (request.model && (current.proactive || !independent || !sourceMessageId))
         throw failure('Only a task you start from chat can have its own model.');
       const model = request.model && validateModel(request.model);
-      if (independent && !current.proactive && !sourceMessageId)
+      const selfStarted =
+        !current.proactive && !sourceMessageId && options.selfStart
+          ? await options.selfStart(client, request, id, turn.turnId)
+          : undefined;
+      if (independent && !current.proactive && !sourceMessageId && !selfStarted)
         throw failure('A new task needs an owner request.');
       const prior =
         priorMessageId && sourceMessageId

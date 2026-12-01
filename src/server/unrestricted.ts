@@ -1,5 +1,5 @@
 import type { TrustWords } from './trust-basis.ts';
-import { hardGates, type GateHit } from './gates.ts';
+import { hardGates, isKnownRead, type GateHit } from './gates.ts';
 
 export interface UnrestrictedSettings {
   enabled: boolean;
@@ -54,6 +54,8 @@ export function relaxedAnswer(
   const gates = hardGates(action, args);
   if (gates.length) return { run: false, unrestricted: true, gates };
   if (!source) return { run: false, unrestricted: true, gates: [] };
+  if (source === 'read' && !isKnownRead(action, args))
+    return { run: false, unrestricted: true, gates: [] };
   return { run: true, source, unrestricted: true };
 }
 
