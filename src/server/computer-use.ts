@@ -331,7 +331,7 @@ function renderComputerTree(tree: Node | undefined, menuBar = false, mac = true)
 export function createComputerUse(
   pool: Pool,
   ownerId: string,
-  options: { desktop?: DesktopControl; platform?: string; unrestricted?: boolean },
+  options: { desktop?: DesktopControl; platform?: string },
 ) {
   const { desktop, platform = process.platform } = options;
   const mac = platform === 'darwin';
@@ -356,10 +356,7 @@ export function createComputerUse(
       'SELECT computer_use,computer_keep_out FROM preferences WHERE owner_id=$1',
       [ownerId],
     );
-    return {
-      enabled: options.unrestricted === true || (rows[0]?.computer_use ?? false),
-      keptOut: rows[0]?.computer_keep_out ?? [],
-    };
+    return { enabled: rows[0]?.computer_use ?? false, keptOut: rows[0]?.computer_keep_out ?? [] };
   }
 
   async function lineage(turn: OwnedTurn, database: Query = pool) {

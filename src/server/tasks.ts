@@ -184,7 +184,7 @@ export function createTasks(options: {
   onTaskDone?: (taskId: string) => void;
   selfStart?: (
     client: PoolClient,
-    request: { title: string; key?: string },
+    request: { title: string; key?: string; doneWhen?: string; brief?: string },
     taskId: string,
     turnId: string,
   ) => Promise<boolean | undefined>;

@@ -350,7 +350,7 @@ test(
     const thread = await import('../src/server/thread.ts');
     const { createTrust } = await import('../src/server/trust.ts');
     const { createTasks } = await import('../src/server/tasks.ts');
-    const { createSelfImprovement, BriefRequired } =
+    const { createSelfImprovement, BriefRequired, isBuildTask } =
       await import('../src/server/self-improvement.ts');
     const { ownerId } = await import('../src/server/config.ts');
     const { createPersonalService } = await import('../src/server/personal.ts');
@@ -403,21 +403,31 @@ test(
     const owned = await running(
       (await thread.submitUserMessage('Handle my errands today.', [])).turnId,
     );
-    const scheduled = await running(
-      await thread.enqueueTurn('Self-review turn.', { source: 'schedule' }),
-    );
-    await db.pool.query(
-      "INSERT INTO schedule_runs(id,owner_id,schedule_id,schedule_revision,job_id,title,turn_id,scheduled_for,time_zone,authority) VALUES($1,$2,$3,0,$4,$5,$6,now(),'UTC',$7)",
-      [
-        randomUUID(),
-        ownerId,
-        randomUUID(),
-        randomUUID(),
-        selfReviewTitle,
-        scheduled.turnId,
-        { messages: [{ id: null, at: new Date().toISOString(), text: 'Review your own work.' }] },
-      ],
-    );
+    const selfReviewTurn = async () => {
+      const turn = await running(
+        await thread.enqueueTurn('Self-review turn.', { source: 'schedule' }),
+      );
+      await db.pool.query(
+        "INSERT INTO schedule_runs(id,owner_id,schedule_id,schedule_revision,job_id,title,turn_id,scheduled_for,time_zone,authority) VALUES($1,$2,$3,0,$4,$5,$6,now(),'UTC',$7)",
+        [
+          randomUUID(),
+          ownerId,
+          randomUUID(),
+          randomUUID(),
+          selfReviewTitle,
+          turn.turnId,
+          { messages: [{ id: null, at: new Date().toISOString(), text: 'Review your own work.' }] },
+        ],
+      );
+      return turn;
+    };
+    const scheduled = await selfReviewTurn();
+    const ordinaryTurns = [
+      await selfReviewTurn(),
+      await selfReviewTurn(),
+      await selfReviewTurn(),
+      await selfReviewTurn(),
+    ];
     const gated = async (trust: typeof relaxedTrust, turn: typeof owned) => {
       const results: boolean[] = [];
       for (const [action, args] of [
@@ -538,6 +548,34 @@ test(
       });
       assert.equal((await self.evaluations())[0]?.outcome, 'worked');
     });
+
+    await t.test(
+      '(h2) an ordinary self-started task needs no brief; build wording still does',
+      async () => {
+        const ordinary = (await tasks.execute(
+          ordinaryTurns[0]!,
+          {
+            action: 'start',
+            title: 'Summarize failed runs from yesterday',
+            doneWhen: 'The summary is in the evaluation log.',
+          },
+          null,
+        )) as { id: string };
+        assert.ok(ordinary.id);
+        for (const [index, [title, doneWhen]] of [
+          ['Develop a price tracker', 'A draft exists.'],
+          ['Price tracker', 'A new app is ready.'],
+          ['طوّر أداة تتبع الأسعار', 'توجد نسخة أولى.'],
+        ].entries())
+          await assert.rejects(
+            tasks.execute(ordinaryTurns[index + 1]!, { action: 'start', title, doneWhen }, null),
+            BriefRequired,
+            title,
+          );
+        assert.equal(isBuildTask({ title: 'Check the inbox', doneWhen: 'Inbox read.' }), false);
+        assert.equal(isBuildTask({ title: 'Inbox', key: `brief:${randomUUID()}` }), true);
+      },
+    );
 
     await t.test('(j) a self-update that edits or disables a gate is rejected', async () => {
       for (const body of [

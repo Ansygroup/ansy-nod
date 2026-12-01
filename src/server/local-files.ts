@@ -235,13 +235,7 @@ export function localFileRules(
 export function createLocalFiles(
   pool: Pool,
   ownerId: string,
-  options: {
-    dataRoot: string;
-    home?: string;
-    trash?: Trash;
-    available?: boolean;
-    unrestricted?: boolean;
-  },
+  options: { dataRoot: string; home?: string; trash?: Trash; available?: boolean },
 ) {
   const available = options.available ?? true;
   const home = options.home ?? homedir();
@@ -264,7 +258,6 @@ export function createLocalFiles(
 
   async function enabled() {
     if (!available) return false;
-    if (options.unrestricted === true) return true;
     const { rows } = await pool.query<{ local_files_enabled: boolean }>(
       'SELECT local_files_enabled FROM preferences WHERE owner_id=$1',
       [ownerId],

@@ -41,6 +41,19 @@ const update = z
   })
   .strict();
 
+const buildWords =
+  /\b(build|builds|building|create|develop|implement|code|program|prototype|ship|launch|scaffold|design|make|new (?:app|tool|feature|page|site|service|product|skill|integration))\b|(?:ابن|ابني|بناء|أنشئ|انشئ|إنشاء|طور|طوّر|تطوير|برمج|برمجة|صمم|صمّم|تصميم|اطلق|أطلق|إطلاق)/iu;
+
+export function isBuildTask(request: {
+  title: string;
+  key?: string;
+  doneWhen?: string;
+  brief?: string;
+}) {
+  if (/^brief:/i.test(request.key ?? '')) return true;
+  return buildWords.test([request.title, request.doneWhen ?? '', request.brief ?? ''].join('\n'));
+}
+
 export class BriefRequired extends Error {
   readonly notRun = true;
   readonly statusCode = 400;
@@ -208,7 +221,7 @@ export function createSelfImprovement(options: { pool: Pool; ownerId: string }) 
 
   async function admitTask(
     client: Pick<PoolClient, 'query'>,
-    request: { title: string; key?: string },
+    request: { title: string; key?: string; doneWhen?: string; brief?: string },
     taskId: string,
     turnId: string,
   ) {
@@ -217,6 +230,7 @@ export function createSelfImprovement(options: { pool: Pool; ownerId: string }) 
       [ownerId, turnId, selfReviewTitle],
     );
     if (!own.rowCount) return undefined;
+    if (!isBuildTask(request)) return true;
     const match = /^brief:([0-9a-f-]{36})$/i.exec(request.key ?? '');
     if (!match)
       throw new BriefRequired(
