@@ -353,6 +353,11 @@ export interface ThreadDependencies {
     input: Parameters<RuntimeContext['requestCredential']>[0],
     admit?: (asks: boolean, read?: boolean) => Promise<void>,
   ) => ReturnType<RuntimeContext['requestCredential']>;
+  selfImprovement?: (
+    turn: TurnRef,
+    action: string,
+    args: Record<string, unknown>,
+  ) => Promise<unknown>;
   requestPayment?: (
     turn: TurnRef,
     input: unknown,
@@ -2840,6 +2845,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
             admit,
           ),
       ),
+      ...(dependencies.selfImprovement
+        ? {
+            selfImprovement: fenced((action: string, args: Record<string, unknown>) =>
+              dependencies.selfImprovement!(ref, action, args),
+            ),
+          }
+        : {}),
       ...(dependencies.requestPayment
         ? {
             requestPayment: fenced(

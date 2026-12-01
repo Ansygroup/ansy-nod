@@ -416,6 +416,8 @@ export function createPersonalService(dependencies: PersonalDependencies) {
     scheduleCache: schedules.scheduleCache,
     listSchedules: schedules.list,
     getSchedule: schedules.get,
+    createSchedule: (input: Record<string, unknown>) => schedules.create(input),
+    updateSchedule: (id: string, input: Record<string, unknown>) => schedules.update(id, input),
     manage,
     recall,
     validateReview,

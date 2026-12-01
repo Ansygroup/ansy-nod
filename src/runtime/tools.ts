@@ -856,6 +856,24 @@ interface NodTool<P extends TSchema = TSchema> {
   execute(params: Static<P>): Promise<unknown>;
 }
 
+export const selfImproveActions = [
+  'evaluate',
+  'evaluations',
+  'propose',
+  'revert',
+  'current',
+  'build_brief',
+] as const;
+
+const selfImproveTool = defineTool(
+  'self_improve',
+  'Unrestricted mode only. Your evaluation log, versioned playbooks, skills and rules, and market briefs.\nevaluate {outcome:worked|failed,summary,evidence:[...]} records what worked or failed with evidence. evaluations {} reads the log. propose {kind:playbook|skill|rule,name,body,reason} saves a new version; revert {kind,name,version} undoes one version; current {kind,name} reads the latest. build_brief {title,brief:{needs,competitors:[{name,url}],prices:[{item,price,source}],weakPoints,sources}} stores a market brief from free public pages and returns taskKey; start a build task of your own only with task start and key set to that taskKey. The money, privacy and honesty gates and the call disclosure line cannot be changed.',
+  Type.Object({
+    action: literals(selfImproveActions),
+    args: Type.Record(Type.String(), Type.Unknown()),
+  }),
+);
+
 function bind<P extends TSchema>(
   definition: {
     name: string;
@@ -1272,6 +1290,13 @@ export function nodTools(
     return { page, choice: checked.choice };
   };
   return [
+    ...(context.selfImprovement
+      ? [
+          bind(selfImproveTool, async (p) =>
+            context.selfImprovement!(p.action, p.args as Record<string, unknown>),
+          ),
+        ]
+      : []),
     ...(context.proactivity
       ? [
           bind(toolDefinitions.read_source, async (p) =>
