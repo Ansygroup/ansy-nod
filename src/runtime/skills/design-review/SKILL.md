@@ -1,6 +1,6 @@
 ---
 name: design-review
-description: Agent-style design review for static pages: hierarchy, typography scale, spacing grid, focus styles, image dimensions, inline styles. Idea adapted from google/elephant-goldfish-model (Apache-2.0, 24k+ stars); the checks are small dependency-free originals.
+description: "Agent-style design review for static pages: hierarchy, typography scale, spacing grid, focus styles, image dimensions, inline styles. Idea adapted from google/elephant-goldfish-model (Apache-2.0, 24k+ stars); the checks are small dependency-free originals."
 ---
 # design-review
 

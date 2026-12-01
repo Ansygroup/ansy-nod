@@ -1,6 +1,6 @@
 ---
 name: prompt-playbook
-description: Prompt-engineering playbook for writing prompts, articles and instructions, from the user's requested summary of top GitHub guides: dair-ai/Prompt-Engineering-Guide (MIT, 80k+ stars), openai/openai-cookbook (MIT, 77k+ stars), promptslab/Awesome-Prompt-Engineering (Apache-2.0). Ideas rephrased, not copied text.
+description: "Prompt-engineering playbook for writing prompts, articles and instructions, from the user's requested summary of top GitHub guides: dair-ai/Prompt-Engineering-Guide (MIT, 80k+ stars), openai/openai-cookbook (MIT, 77k+ stars), promptslab/Awesome-Prompt-Engineering (Apache-2.0). Ideas rephrased, not copied text."
 ---
 # prompt-playbook
 
