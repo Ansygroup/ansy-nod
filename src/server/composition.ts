@@ -1464,13 +1464,12 @@ async function initializeApplication(
   const previews = adapters.linkPreviews;
   const icon = previews ? cachedIcons((origin) => previews.icon(origin)) : undefined;
   const unrestricted = adapters.unrestricted?.enabled === true;
-  const computerUse = createComputerUse(pool, ownerId, { desktop: adapters.desktop, unrestricted });
+  const computerUse = createComputerUse(pool, ownerId, { desktop: adapters.desktop });
   const localFiles = createLocalFiles(pool, ownerId, {
     dataRoot,
     home: adapters.localFilesHome,
     trash: adapters.trash,
     available: Boolean(adapters.trash),
-    unrestricted,
   });
   const preparationBlocked = async () => {
     if ((await ledger.preparationLimit()).reached)
