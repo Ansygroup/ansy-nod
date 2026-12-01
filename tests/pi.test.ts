@@ -4203,7 +4203,14 @@ test('send_message validates structured visuals and delivers each distinct prese
       });
       assert.equal(result.status, 'succeeded');
       assert.equal(replies.length, 5);
-      assert.deepEqual(replies[3], [text, undefined, replyTo, presentation]);
+      assert.deepEqual(replies[3], [
+        text,
+        undefined,
+        replyTo,
+        presentation,
+        undefined,
+        { retryable: true },
+      ]);
       assert.equal(replies[4][3]?.title, 'Updated synthetic delivery');
       assert.deepEqual(
         replies.slice(0, 3).map((reply) => {
@@ -11395,7 +11402,7 @@ test('a new request after the cache went cold leaves large earlier tool results 
           parameters: { type: 'object', properties: {} },
           eager: true,
           execute: async () => ({
-            content: [{ type: 'text', text: `LARGE-RESULT-${++reads} ` + 'x'.repeat(5000) }],
+            content: [{ type: 'text', text: `LARGE-RESULT-${++reads} ` + 'x'.repeat(9000) }],
           }),
         },
         {
@@ -11433,7 +11440,7 @@ test('a new request after the cache went cold leaves large earlier tool results 
   assert.equal(followUp.includes('LARGE-RESULT-1'), false);
   assert.match(
     followUp,
-    /This read_large result \(5,015 characters\) came from an earlier request and is no longer in context\. If you need its details, read the source again\. Never repeat an action only to see its result\./,
+    /This read_large result \(9,015 characters\) came from an earlier request and is no longer in context\. If you need its details, read the source again\. Never repeat an action only to see its result\./,
   );
   assert.ok(followUp.includes('"name":"read_large"'));
   assert.ok(followUp.includes('SMALL-RESULT'));
