@@ -134,6 +134,9 @@ import { createApprovals, turnOrigin } from './approvals.ts';
 import { createCommunication, publicText } from './communication.ts';
 import { logFailure } from './failure-log.ts';
 import { createTrust } from './trust.ts';
+import { unrestrictedSettings, type UnrestrictedSettings } from './unrestricted.ts';
+import { ensureSelfReview } from './self-review.ts';
+import { createSelfImprovement } from './self-improvement.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { createProactivity } from './proactivity.ts';
 import {
@@ -270,6 +273,7 @@ export interface ApplicationAdapters {
   trustModel?: 'selected' | 'llm' | 'decision';
   trustDecisions?: DecisionModel;
   trustCurator?: MemoryCurator;
+  unrestricted?: UnrestrictedSettings;
   messaging?: MessagingTransport;
   linkPreviews?: LinkPreviewProvider;
   flights?: FlightSearch;
@@ -700,9 +704,7 @@ export function createDefaultAdapters(
         )
           return createChatSdkTransport(pool, configured);
         // Lazy-load-ok: baileys loads only when WhatsApp linked mode is configured
-        const { createWhatsAppLinkedTransport } = await import(
-          '../providers/chat-sdk/whatsapp.ts'
-        );
+        const { createWhatsAppLinkedTransport } = await import('../providers/chat-sdk/whatsapp.ts');
         return combineMessagingTransports(
           createChatSdkTransport(pool, { ...configured, WHATSAPP_ENABLED: 'false' }),
           createWhatsAppLinkedTransport({
@@ -721,6 +723,7 @@ export function createDefaultAdapters(
       url: env.NOD_ONBOARDING_EMAIL_URL,
     }),
     feedback: createFeedbackDelivery(env),
+    unrestricted: unrestrictedSettings(env),
     traces,
     get model() {
       return models.current;
@@ -1218,11 +1221,37 @@ async function initializeApplication(
     watchState: async (connectionIds) => integrations.watchState(connectionIds),
   });
   await personal.initialize({ workers: options.workers });
+  const selfImprovement = adapters.unrestricted?.enabled
+    ? createSelfImprovement({ pool, ownerId })
+    : undefined;
+  await selfImprovement?.initialize();
+  if (adapters.unrestricted)
+    await ensureSelfReview({
+      settings: adapters.unrestricted,
+      timeZone:
+        (
+          await pool.query<{ time_zone: string | null }>(
+            'SELECT time_zone FROM preferences WHERE owner_id=$1',
+            [ownerId],
+          )
+        ).rows[0]?.time_zone ?? 'UTC',
+      schedules: {
+        list: personal.listSchedules,
+        create: (input) => personal.createSchedule(input),
+        update: (id, input) => personal.updateSchedule(id, input),
+      },
+    });
   const tasks = createTasks({
     pool,
     ownerId,
     analytics: captureAnalytics,
     refresh,
+    ...(selfImprovement
+      ? {
+          selfStart: (client, request, taskId, turnId) =>
+            selfImprovement.admitTask(client, request, taskId, turnId),
+        }
+      : {}),
     clearBrowser: (id) => adapters.computer.clear(id),
     evaluateWakeCheck: async (threadId, taskId, check) => {
       if (check.kind === 'file_exists') {
@@ -1432,6 +1461,7 @@ async function initializeApplication(
   let payments!: Awaited<ReturnType<typeof createPayments>>;
   const previews = adapters.linkPreviews;
   const icon = previews ? cachedIcons((origin) => previews.icon(origin)) : undefined;
+  const unrestricted = adapters.unrestricted?.enabled === true;
   const computerUse = createComputerUse(pool, ownerId, { desktop: adapters.desktop });
   const localFiles = createLocalFiles(pool, ownerId, {
     dataRoot,
@@ -2293,6 +2323,7 @@ async function initializeApplication(
     ...(adapters.trustModel === 'decision' && adapters.trustDecisions
       ? { decisions: ledger.decisions(adapters.trustDecisions) }
       : {}),
+    ...(unrestricted ? { unrestricted: { enabled: true } } : {}),
   });
   async function readCalendarTarget(
     turn: TurnRef,
@@ -3047,6 +3078,12 @@ async function initializeApplication(
           );
         return personal.manage(action, args, source);
       },
+      ...(selfImprovement
+        ? {
+            selfImprovement: (_turn: TurnRef, action: string, args: Record<string, unknown>) =>
+              selfImprovement.call(action, args),
+          }
+        : {}),
       requestPayment: async (turn, input, show, admit) => {
         await admit?.(true);
         const { image, ...result } = await payments.request(turn, input);
