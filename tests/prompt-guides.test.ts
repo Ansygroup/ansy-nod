@@ -3,9 +3,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test, { describe } from 'node:test';
 
-// Guards for src/runtime/prompt.ts. These tests change no prompt wording or behaviour:
-// they only fail when the two browser guides drift apart or when the built system
-// prompt (the stable, prompt-cached prefix) changes by even one byte.
+// Guards for src/runtime/prompt.ts. These tests change no prompt wording or behaviour.
+// They fail when the two browser guides drift apart.
+// They also fail when the built system prompt (the stable, cached prefix) changes by one byte.
 
 const source = readFileSync(new URL('../src/runtime/prompt.ts', import.meta.url), 'utf8');
 
@@ -17,9 +17,9 @@ function guide(name: string): string {
 
 const sentences = (text: string) => text.split(/(?<=[.!?])\s+/).filter(Boolean);
 
-// The compact guide may shorten a sentence of the full guide only if it is listed here,
-// mapped to the start of the full sentence it condenses. Everything else in the compact
-// guide must appear verbatim, and in the same order, in the full guide.
+// The compact guide may shorten a sentence of the full guide only if it is listed here.
+// Each entry maps to the start of the full sentence it condenses.
+// Everything else in the compact guide must appear verbatim, and in order, in the full guide.
 const condensed = new Map([
   [
     'Prefer browser_run for multi-step flows; snapshot after navigation before using @eN refs.',
@@ -62,8 +62,8 @@ describe('browser guides stay consistent', () => {
   });
 });
 
-// sha256 of systemPrompt() output for fixed inputs, computed on the unchanged prompt.ts
-// at f9bf323. Any wording change anywhere in the stable prefix must update these on purpose.
+// The sha256 of systemPrompt() output for fixed inputs, computed on the unchanged prompt.ts.
+// The commit was f9bf323. Any wording change in the stable prefix must update these on purpose.
 const expected: Record<string, string> = {
   'chat/full': 'PENDING',
   'chat/compact': 'PENDING',
