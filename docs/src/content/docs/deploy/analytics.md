@@ -7,7 +7,7 @@ sidebar:
 
 Nod shares bounded product events so the team can understand usage, reliability, and cost. These analytics never capture screen recordings or session replays.
 
-Usage sharing is on for new owners. It sends bounded product data to the Nod team at n8n through its EU-hosted PostHog project, including from independent source installations. The public ingestion identifier is fixed; there is no runtime override for another project.
+Server and source installs send no analytics unless the deployment sets `NOD_ANALYTICS_ENABLED=true`. Where the deployment allows it, usage sharing is on for new owners. It sends bounded product data to the Nod team at n8n through its EU-hosted PostHog project, including from independent source installations. The public ingestion identifier is fixed; there is no runtime override for another project.
 
 Messages, generated content, connected-app results, and credentials are excluded from analytics events. About you sends only fixed choices and stores them on a PostHog person profile tied to the analytics ID so the team can filter usage by those answers. Answers you choose to submit in an in-app [survey](#surveys), including typed text, are the content exception. If you enter an email address for updates about Nod and other n8n products and tick its consent checkbox in onboarding, Nod stores that address on the same PostHog profile and sends an unverified signup request to n8n's Customer.io Labs workspace only if **Share usage data** is on when you submit. Fixed About you choices accompany it only if you shared them successfully. Submission sends no email; later notifications require a separate double opt-in confirmation. While sharing is on, a separate model request assigns a fixed [task category](#task-categories); its input goes to your selected model connection, not PostHog.
 
@@ -15,7 +15,7 @@ Messages, generated content, connected-app results, and credentials are excluded
 
 Change **Share usage data** in **Settings → Privacy & data**. Existing owners keep their saved choice. The welcome screen, About you's opening message and onboarding's privacy step say that usage data is shared. A fresh packaged local app records when its first native setup window becomes visible while sharing is on by default; returning profiles wait for their saved choice before recording an app open.
 
-The deployment must also allow collection. `NOD_ANALYTICS_ENABLED=false` always disables it.
+The deployment must also allow collection. Server and source installs collect nothing unless `NOD_ANALYTICS_ENABLED=true`. `NOD_ANALYTICS_ENABLED=false` always disables it.
 
 ```mermaid
 flowchart LR
@@ -25,10 +25,10 @@ flowchart LR
   owner -- yes --> on[Product events]:::go
 ```
 
-| Setting                     | Effect                                                                                    |
-| --------------------------- | ----------------------------------------------------------------------------------------- |
-| `NOD_ANALYTICS_ENABLED`     | `false` disables analytics events. `true` enables availability, including in development. |
-| `NOD_ANALYTICS_ENVIRONMENT` | Labels source-install events `production` or `development`; it doesn't enable collection. |
+| Setting                     | Effect                                                                                               |
+| --------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `NOD_ANALYTICS_ENABLED`     | `true` allows analytics events. Unset or any other value sends none from server and source installs. |
+| `NOD_ANALYTICS_ENVIRONMENT` | Labels source-install events `production` or `development`; it doesn't enable collection.            |
 
 Restart Nod after changing either variable. To disable the separate feedback collector too, set `NOD_FEEDBACK_ENABLED=false`. Model providers, connected services, and software updates have separate network access.
 
