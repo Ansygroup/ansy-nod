@@ -93,6 +93,8 @@ A login works on its saved origin: the protocol, host and port. It also works on
 | `http://example.com`         | No, a different protocol     |
 | `https://example.com:8443`   | No, a different port         |
 
+Nod finds the login from the page's origin. The page address can include a path, a query or a fragment, and only the origin is passed on to fill the login, so a token in the address never reaches the Vault. Upper-case letters, a default port such as `:443` and a trailing dot after the host match the same origin.
+
 Only domains with a known public or private suffix get this match. Other subdomains, repeated `www` prefixes, local addresses, IP addresses and unknown suffixes keep exact matching.
 
 The question shows the destination host and port. Your approval stays bound to the destination and account shown. An approval for `example.com` does not approve `www.example.com`.
