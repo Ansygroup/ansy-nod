@@ -281,7 +281,12 @@ function credentialUrl(value: string) {
     throw new VaultError(
       'Remove the username and password from the website address. Enter them in the login fields.',
     );
+  if (url.hostname.endsWith('.')) url.hostname = url.hostname.replace(/\.+$/, '');
   return url;
+}
+
+export function pageOrigin(value: string) {
+  return credentialUrl(value).origin;
 }
 
 export function credentialOrigin(value: string) {
@@ -965,7 +970,7 @@ export async function createVault(pool: Pool, options: VaultOptions) {
 
   async function inspectRequest(threadId: string, raw: SignInInput) {
     const input = requestInput.parse(raw);
-    const origin = credentialOrigin(input.origin);
+    const origin = pageOrigin(input.origin);
     const page = await options.page?.(threadId);
     if (page && page.origin !== origin)
       throw new VaultError('The login page origin changed. Read the page again.', 409);

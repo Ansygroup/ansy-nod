@@ -236,8 +236,8 @@ import { createActivity, createActivityLine } from './activity.ts';
 import {
   checkedKeyStore,
   createVault,
-  credentialOrigin,
   credentialOrigins,
+  pageOrigin,
   sealedDataExists,
 } from './vault.ts';
 import { createVaultAccess } from './vault-access.ts';
@@ -3091,7 +3091,7 @@ async function initializeApplication(
         return result;
       },
       requestCredential: async (turn, { savedLoginId, ...request }, admit) => {
-        const origin = credentialOrigin(request.origin);
+        const origin = pageOrigin(request.origin);
         const saved = async () =>
           (await vault.list(ownerId)).filter((entry) =>
             credentialOrigins(origin).includes(entry.origin),
@@ -3122,7 +3122,7 @@ async function initializeApplication(
           admit,
         );
         if ('question' in access) return { [appConfirmation]: access.question };
-        if (!(await vault.fill(turn, ownerId, login.id, request))) return handoff();
+        if (!(await vault.fill(turn, ownerId, login.id, { ...request, origin }))) return handoff();
         await vaultAccess.record(turn, {
           action: request.kind === 'otp' ? 'code' : 'sign_in',
           origin,
