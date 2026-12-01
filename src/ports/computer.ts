@@ -1,5 +1,6 @@
 import { browserErrorMessage, type BrowserErrorCode } from '../shared/browser-errors.ts';
 import type { BrowserHandoffInput } from '../shared/browser-handoff.ts';
+import type { LiveBrowserEvent } from '../shared/browser-live.ts';
 
 export class BrowserActionError extends Error {
   constructor(
@@ -167,7 +168,12 @@ export interface Computer {
     input: BrowserHandoffInput,
     signal?: AbortSignal,
   ): Promise<string | void>;
-  view(threadId: string, signal: AbortSignal): AsyncIterable<BrowserViewFrame>;
+  view(
+    threadId: string,
+    signal: AbortSignal,
+    options?: { maskPasswords?: boolean; maxFps?: number },
+  ): AsyncIterable<BrowserViewFrame>;
+  activity?(threadId: string, signal: AbortSignal): AsyncIterable<LiveBrowserEvent>;
   typedLogin?(threadId: string, since: number): Promise<TypedLogin | undefined>;
   screenStatus(threadId: string): {
     state: 'live' | 'last_known' | 'unavailable';

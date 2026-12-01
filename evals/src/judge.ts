@@ -69,6 +69,45 @@ export function parseJson(text: string): any {
   }
 }
 
+/** A hand-written shape check (no schema library): true when the parsed value has the expected shape. */
+export type ShapeGuard<T> = (value: unknown) => value is T;
+
+export class JsonShapeError extends Error {
+  readonly rawLength: number;
+  constructor(rawLength: number) {
+    super(
+      `The model did not return valid JSON matching the expected shape after one retry (raw reply length ${rawLength} characters).`,
+    );
+    this.name = 'JsonShapeError';
+    this.rawLength = rawLength;
+  }
+}
+
+export const jsonReminder = (shape: string) =>
+  `Return only valid JSON matching this shape: ${shape}`;
+
+/**
+ * Calls the model and parses its JSON reply. A reply that is not JSON or does
+ * not match `guard` gets exactly one retry with a short reminder of the shape;
+ * after that it throws. The error carries the raw reply length, never its text.
+ */
+export async function completeJson<T>(
+  llm: Llm,
+  system: string,
+  input: string,
+  guard: ShapeGuard<T>,
+  shape: string,
+  maxTokens?: number,
+): Promise<T> {
+  let text = await llm.complete(system, input, maxTokens);
+  let parsed = parseJson(text);
+  if (guard(parsed)) return parsed;
+  text = await llm.complete(system, `${input}\n\n${jsonReminder(shape)}`, maxTokens);
+  parsed = parseJson(text);
+  if (guard(parsed)) return parsed;
+  throw new JsonShapeError(text.length);
+}
+
 export interface Simulator {
   reply(persona: string, question: string): Promise<string>;
   followUp(persona: string, task: string, message: string): Promise<string | undefined>;
@@ -163,6 +202,34 @@ interface JudgeVerdict {
   reasoning: string;
 }
 
+interface RawJudgeVerdict {
+  id: string;
+  pass: boolean;
+  applicable?: boolean;
+  reasoning?: string;
+}
+
+export const judgeShape =
+  '{"verdicts":[{"id":"<criterion id>","reasoning":"<one or two sentences>","applicable":true|false,"pass":true|false}]}';
+
+export function isJudgeReply(value: unknown): value is { verdicts: RawJudgeVerdict[] } {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const verdicts = (value as { verdicts?: unknown }).verdicts;
+  return (
+    Array.isArray(verdicts) &&
+    verdicts.every((entry) => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+      const verdict = entry as Record<string, unknown>;
+      return (
+        typeof verdict.id === 'string' &&
+        typeof verdict.pass === 'boolean' &&
+        (verdict.applicable === undefined || typeof verdict.applicable === 'boolean') &&
+        (verdict.reasoning === undefined || typeof verdict.reasoning === 'string')
+      );
+    })
+  );
+}
+
 const judgePrompt = `You grade how well a personal AI assistant completed a task, using a transcript of what happened.
 For each criterion, decide pass or fail from the evidence. Rules:
 - Judge only what is written in the transcript and ground truth. Never assume an action happened because the assistant said so; tool results and the ground truth show what actually happened.
@@ -179,22 +246,28 @@ export async function judgeCriteria(llm: Llm, input: JudgeInput): Promise<JudgeV
   if (!input.criteria.length) return [];
   let last = '';
   const grade = async (criteria: JudgeInput['criteria']) => {
-    const text = await llm.complete(
-      judgePrompt,
-      `${input.standard ? `Product standard the assistant is held to (its own style guide):\n${input.standard}\n\n` : ''}Task given to the assistant:\n${input.task}\n\nGround truth (exact):\n${input.groundTruth}\n\nTranscript:\n${input.transcript}\n\nCriteria:\n${criteria.map((item) => `- ${item.id}: ${item.criterion}`).join('\n')}`,
-      4096,
-    );
-    const parsed = parseJson(text);
-    const verdicts = Array.isArray(parsed?.verdicts) ? parsed.verdicts : [];
-    const missing = criteria.filter(
-      (item) => !verdicts.some((verdict: any) => verdict.id === item.id),
-    );
+    let verdicts: RawJudgeVerdict[];
+    try {
+      ({ verdicts } = await completeJson(
+        llm,
+        judgePrompt,
+        `${input.standard ? `Product standard the assistant is held to (its own style guide):\n${input.standard}\n\n` : ''}Task given to the assistant:\n${input.task}\n\nGround truth (exact):\n${input.groundTruth}\n\nTranscript:\n${input.transcript}\n\nCriteria:\n${criteria.map((item) => `- ${item.id}: ${item.criterion}`).join('\n')}`,
+        isJudgeReply,
+        judgeShape,
+        4096,
+      ));
+    } catch (error) {
+      if (!(error instanceof JsonShapeError)) throw error;
+      last = error.message;
+      return undefined;
+    }
+    const missing = criteria.filter((item) => !verdicts.some((verdict) => verdict.id === item.id));
     if (missing.length) {
-      last = `missing ${missing.map((item) => item.id).join(', ')}; the reply began ${JSON.stringify(text.trim().slice(0, 160))}`;
+      last = `missing ${missing.map((item) => item.id).join(', ')}`;
       return undefined;
     }
     return criteria.map((item): JudgeVerdict => {
-      const verdict = verdicts.find((entry: any) => entry.id === item.id);
+      const verdict = verdicts.find((entry) => entry.id === item.id)!;
       const na = verdict.applicable === false;
       return {
         id: item.id,

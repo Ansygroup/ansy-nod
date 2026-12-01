@@ -164,6 +164,36 @@ sequenceDiagram
 - Nod keeps the last account and password you typed on a page in memory only. An account pairs with a password only when you typed it on the same origin, during this handoff and before the password. When you select **Return to Nod**, Nod takes that login from the browser and keeps it in memory for 10 minutes; the reply says only that a login can be saved and for which host. Nod saves it to Vault under that origin only when you select **Save login to Vault**, and only for HTTPS or loopback origins. The saved login then follows the [website matching](/trust/vault/#website-matching) rules.
 - An init script makes every passkey request fail at once and reports no passkey support, so a sign-in doesn't open a passkey prompt that the live view can't show. Nod adds it to every tab, popup and frame before the page's own scripts run.
 
+## Live browser view
+
+The developer **Browser** page shows a snapshot of Nod's current browser about once a second. Set `NOD_LIVE_BROWSER=1` for the server to turn on a live view there instead. It is off by default.
+
+- `GET /api/browser/live` streams the current session's tab as JPEG frames over one HTTP response, using the same frame source as the handoff view. Each frame is the newest one; a slow viewer skips frames instead of queueing them, because the browser sends the next frame only after the last one is acknowledged and the route drops a frame while the connection is still sending the previous one.
+- The view runs at full rate only while Nod is acting. For 3 seconds after each action, frames stream at up to 15 per second; `NOD_LIVE_BROWSER_FPS` sets that cap from 15 to 30. The rest of the time the screencast is closed, because Chromium spends CPU on every repaint while one is open. Instead, Nod takes one frame every 200 ms while the page is changing, every 500 ms once it stops changing, and every 2 seconds after 5 seconds without change. A frame that matches the last one isn't sent again. Nod asks for every streamed and single frame over its own DevTools connection at JPEG quality 45, at most 960 pixels wide and 1440 high, so the size doesn't depend on how the browser was started.
+- The view closes while the page's tab is hidden and opens again when it's shown. If no frame or keep-alive message arrives for 8 seconds, or if the host's one-minute load average stays above 0.9 per CPU for 3 seconds, the page falls back to snapshots.
+- The route uses the same access check as every other route, so it answers only on loopback unless remote access is set up, and it never takes a token in the URL. Up to 3 views can be open at once.
+- Password and one-time-code fields are masked in every live frame: a style the page can't see makes their text and caret transparent. The view starts only after the mask is in place, Nod applies it again every 250 ms while streaming and before each single frame, and frames stop when it can't be applied for a second. For that short time after a new page loads, a password field can show its dots, never its characters. Masking can't be turned off. Fields inside shadow roots aren't covered.
+- Frames stop during credential entry, as in the handoff view. The stream closes when credential entry opens, the active thread changes or Nod's browser changes, and the page falls back to snapshots.
+- The page draws Nod's pointer, click ripples, scrolling and a typing marker from the actions Nod takes, not from the pixels. Before a click or other action on a selector, Nod reads the target's position with one small read. Typed text, field values and selectors never reach the view; key presses show only named keys such as Enter or Tab. With reduced motion, the pointer jumps instead of gliding and clicks show no ripple.
+- If the stream can't start or drops, the page goes back to snapshots. A **Live** button switches between the two.
+
+### Verify / run
+
+1. Set `NOD_LIVE_BROWSER=1` for the server.
+2. After changing the live-view code, rebuild the worker and bridge before verifying or running; a server restart alone leaves the old bundle.
+3. Open the **Browser** page, switch to **Live** and check that frames are at most 960 pixels wide and that password fields stay masked.
+
+### Measured in real Nod
+
+One sample on shared resources, not a general benchmark: an independent run on real Nod at commit `fcc481ba`, after rebuilding the worker and bridge.
+
+- A Wikipedia frame went from 1440×900 and 229,647 bytes to 960×600 and 60,116 bytes.
+- Password masking works.
+- While scrolling: 441 KB/s and about 61% Chromium CPU, then the busy fallback to snapshots after about 4 seconds.
+- The first run used a stale bundle and the width limit failed, so updating the server alone isn't enough.
+
+These figures supersede the standalone harness figures for real Nod; the harness numbers in the pull request stay harness-only.
+
 :::caution[Limits]
 The workspace can reach public internet addresses. Source installs and self-hosted servers use a separate firewall container. It blocks private and reserved IPv4 addresses, including cloud metadata services, and all external IPv6 traffic. The workspace starts only after the firewall is ready and has no permission to change its rules. Local workspace services remain available through loopback. The desktop app's local runtime also blocks private and reserved addresses. The browser reaches only public addresses. Inside the browser container, Chromium runs with its own sandbox turned off; the container is the boundary.
 :::

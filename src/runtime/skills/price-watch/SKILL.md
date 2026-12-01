@@ -1,6 +1,6 @@
 ---
 name: price-watch
-description: Track product prices the user cares about: record each price check, see the trend and lowest seen, and get told when the target price is hit.
+description: "Track product prices the user cares about: record each price check, see the trend and lowest seen, and get told when the target price is hit."
 ---
 # price-watch
 

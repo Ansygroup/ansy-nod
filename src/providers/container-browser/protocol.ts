@@ -185,7 +185,15 @@ export const browserRequest = z.discriminatedUnion('method', [
     })
     .strict(),
   z.object({ ...identity, method: z.literal('screenshot'), threadId: thread }).strict(),
-  z.object({ ...identity, method: z.literal('view'), threadId: thread }).strict(),
+  z
+    .object({
+      ...identity,
+      method: z.literal('view'),
+      threadId: thread,
+      live: z.literal(true).optional(),
+      fps: z.number().int().min(15).max(30).optional(),
+    })
+    .strict(),
   z
     .object({
       ...identity,
@@ -289,7 +297,39 @@ export const browserInputResult = z.discriminatedUnion('ok', [
     })
     .strict(),
 ]);
-export const browserViewResult = z.union([viewFrame, browserInputResult]);
+const livePoint = z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).strict();
+const liveAt = z.number().int().nonnegative();
+export const liveBrowserEvent = z.discriminatedUnion('type', [
+  z
+    .object({
+      type: z.enum(['pointer', 'click', 'drag']),
+      points: z.array(livePoint).min(1).max(32),
+      at: liveAt,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('scroll'),
+      direction: z.enum(['up', 'down']),
+      point: livePoint.optional(),
+      at: liveAt,
+    })
+    .strict(),
+  z.object({ type: z.literal('typing'), point: livePoint.optional(), at: liveAt }).strict(),
+  z
+    .object({
+      type: z.literal('key'),
+      key: z
+        .string()
+        .regex(/^[A-Za-z]{1,12}$/)
+        .optional(),
+      at: liveAt,
+    })
+    .strict(),
+  z.object({ type: z.literal('navigate'), at: liveAt }).strict(),
+]);
+export const viewEvent = z.object({ id: z.uuid(), event: liveBrowserEvent }).strict();
+export const browserViewResult = z.union([viewFrame, viewEvent, browserInputResult]);
 export const browserMetadata = z
   .object({
     status: z.string().max(256),

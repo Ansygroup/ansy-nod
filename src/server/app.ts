@@ -57,6 +57,7 @@ import { fileBytes } from '../shared/files.ts';
 import { BrowserActionError, type BrowserViewFrame, type Computer } from '../ports/computer.ts';
 import { browserErrorMessage } from '../shared/browser-errors.ts';
 import { browserHandoffInputs } from '../shared/browser-handoff.ts';
+import { liveBrowserEnabled, registerBrowserLive } from './browser-live.ts';
 import type {
   Activity,
   ApprovalState,
@@ -270,7 +271,15 @@ export interface AppDependencies {
   verification?: Awaited<ReturnType<typeof createChatVerification>>;
   computer?: Pick<
     Computer,
-    'act' | 'screenshot' | 'control' | 'view' | 'typedLogin' | 'screenStatus' | 'clear' | 'discard'
+    | 'act'
+    | 'screenshot'
+    | 'control'
+    | 'view'
+    | 'activity'
+    | 'typedLogin'
+    | 'screenStatus'
+    | 'clear'
+    | 'discard'
   >;
   saveLogin?: (login: {
     origin: string;
@@ -932,7 +941,10 @@ export async function createApp(dependencies: AppDependencies = {}) {
       lastActivityAt: row.lastActivityAt,
     };
   }
-  app.get('/api/browser', async () => ({ currentBrowser: (await readCurrentBrowser()) ?? null }));
+  app.get('/api/browser', async () => ({
+    currentBrowser: (await readCurrentBrowser()) ?? null,
+    live: liveBrowserEnabled(),
+  }));
   async function credentialEntryOpen(threadId: string, sessionId: string) {
     const latest = await pool.query(
       "SELECT status,waiting_reason FROM turns WHERE owner_id=$1 AND thread_id=$2 AND session_id=$3 AND status<>'queued' ORDER BY created_at DESC,id DESC LIMIT 1",
@@ -990,6 +1002,18 @@ export async function createApp(dependencies: AppDependencies = {}) {
     return reply.type('image/png').send(screen);
   }
   app.get('/api/browser/screen', (_request, reply) => readBrowserScreen(reply));
+  registerBrowserLive(app, {
+    computer: dependencies.computer,
+    streams,
+    async current() {
+      const thread = await activeThread(pool);
+      return {
+        threadId: thread.id,
+        browserId: (await readCurrentBrowser())?.browserId ?? thread.id,
+      };
+    },
+    blocked: credentialEntryOpen,
+  });
   app.get('/api/browser-handoff/stream', async (request, reply) => {
     const view = dependencies.computer?.view;
     if (!view) return reply.code(404).send({ error: 'The browser is unavailable.' });

@@ -364,10 +364,8 @@ export function About({ arrived, quiet, onNext, onBack, usageShared }: StepProps
     } catch (cause) {
       capture('ui_error', { area: 'onboarding', action: 'save' });
       setError(errorMessage(cause));
-      setState((value) => ({
-        ...value,
-        canContinue: cause instanceof ApiError && cause.status === 502,
-      }));
+      const retryable = cause instanceof ApiError && cause.status === 502;
+      setState((value) => ({ ...value, canContinue: retryable }));
     } finally {
       setSaving(false);
     }

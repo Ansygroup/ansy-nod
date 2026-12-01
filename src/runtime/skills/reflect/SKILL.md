@@ -1,6 +1,6 @@
 ---
 name: reflect
-description: Self-critique loop for anything the agent writes: draft, run the mechanical checks, revise, re-check. Idea adapted from the MIT-licensed Reflexion project (https://github.com/noahshinn/reflexion, 3.4k+ stars); the checks are a small dependency-free implementation, not copied code.
+description: "Self-critique loop for anything the agent writes: draft, run the mechanical checks, revise, re-check. Idea adapted from the MIT-licensed Reflexion project (https://github.com/noahshinn/reflexion, 3.4k+ stars); the checks are a small dependency-free implementation, not copied code."
 ---
 # reflect
 
