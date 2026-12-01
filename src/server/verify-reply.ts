@@ -182,8 +182,9 @@ const PROMISE_PATTERNS: RegExp[] = [
   /\bi\s*(?:will|'ll)\s+make\s+sure\s+(?:this|that|it)\s+(?:never|doesn't|does not)\s+happen\b/i,
 ];
 
+// A number that is part of a clock time (09:30, 10.15, 9 am, 3 pm) is not a count.
 const COUNT_RE =
-  /\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+(?:\w+\s+)?(events?|meetings?|appointments?|items?|entries)\b/gi;
+  /(?<![\d:.])\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)(?!\s*(?:[ap]\.?m\b|o'clock))\s+(?:\w+\s+)?(events?|meetings?|appointments?|items?|entries)\b/gi;
 const NUM_WORDS: Record<string, number> = {
   one: 1,
   two: 2,
@@ -218,115 +219,168 @@ function titleMatches(line: string, title: string): boolean {
   return hit / tt.length >= 0.5;
 }
 
+/** Ordinary words that are often capitalised in a reply but are never names. */
+const COMMON = new Set(
+  (
+    'sure done okay yes yeah thanks thank great sorry please note noted perfect alright ' +
+    'hello good fine ready right monday tuesday wednesday thursday friday saturday sunday ' +
+    'january february march april june july august september october november december'
+  ).split(' '),
+);
+
+/** A line is checked only when every letter in it is Latin script; Arabic and other scripts are not read. */
+const OTHER_SCRIPT_RE = /[^\P{L}\p{Script=Latin}]/u;
+const checkable = (line: string) => !OTHER_SCRIPT_RE.test(line);
+
+/** Wording that presents the owner's own records (calendar, schedule) as fact. */
+const RECORD_CLAIM_RE =
+  /\b(?:you\s+have|you've\s+got|your\s+(?:\w+\s+)?(?:meetings?|appointments?|events?|calls?|flights?|class(?:es)?|sessions?|calendar|schedule|day)\b|on\s+your\s+(?:calendar|schedule)|(?:is|are)\s+scheduled)/i;
+
+const LIST_LINE_RE = /^(?:[-*•]|\d+[.)]\s|\(?[01]?\d:[0-5]\d|\(?2[0-3]:[0-5]\d)/;
+
+const DOSE_RE = /\b([\p{L}][\p{L}-]{2,})\s+\d+(?:[.,]\d+)?\s?(?:mg|mcg|µg|ml|g|iu)\b/giu;
+
+/** Capitalised words of 4+ letters, skipping the first word of a line or sentence and common words. */
+function nameWords(line: string): string[] {
+  const out: string[] = [];
+  const re = /\b\p{Lu}[\p{L}-]{3,}\b/gu;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(line)) !== null) {
+    const before = line.slice(0, m.index);
+    if (!/\p{L}/u.test(before) || /[.!?]["')\]]*\s*$/.test(before)) continue;
+    const w = m[0].toLowerCase();
+    if (STOP.has(w) || COMMON.has(w)) continue;
+    out.push(m[0]);
+  }
+  return out;
+}
+
 export function checkDraft(toolResults: ToolResult[], draft: string): Problem[] {
   const problems: Problem[] = [];
   const toolText = toolResults.map((r) => toText(r.output)).join('\n');
   const vocab = new Set(words(toolText));
   const events = extractToolEvents(toolResults);
+  const toolTimes = new Set([...findTimes(toolText), ...events.map((e) => e.time)]);
 
   const draftLines = draft
     .split(/\r?\n/)
     .map((l) => l.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .filter(checkable);
+  const checkedText = draftLines.join('\n');
   const timedLines = draftLines.filter((l) => findTimes(l).length > 0);
-  const claimsCount = (draft.match(COUNT_RE) ?? []).length > 0;
+  const countLines = draftLines.filter((l) => new RegExp(COUNT_RE.source, 'i').test(l));
 
   if (toolResults.length === 0) {
-    if (timedLines.length > 0 || claimsCount) {
+    /* Without a tool result only a recited schedule, or the owner's own events or counts stated
+       as fact, are flagged. A reminder confirmation or a time-zone conversion passes. */
+    const listed = timedLines.filter((l) => LIST_LINE_RE.test(l)).length >= 2;
+    const asserted = [...timedLines, ...countLines].some((l) => RECORD_CLAIM_RE.test(l));
+    if (listed || asserted) {
       problems.push({
         kind: 'no_tool_result',
-        detail: 'The reply states times or counts but no tool result in this turn backs them.',
+        detail:
+          "The reply states the owner's events, times or counts as fact but no tool result in this turn backs them.",
       });
     }
-  }
-
-  const mentioned = new Set<number>();
-  for (const line of timedLines) {
-    for (const t of findTimes(line)) {
-      const atTime = events.map((e, i) => ({ e, i })).filter(({ e }) => e.time === t);
-      const sameTitleElsewhere = events
-        .map((e, i) => ({ e, i }))
-        .filter(({ e }) => e.time !== t && titleMatches(line, e.title));
-      const matchHere = atTime.filter(({ e }) => titleMatches(line, e.title));
-      if (matchHere.length > 0) {
-        matchHere.forEach(({ i }) => mentioned.add(i));
-        continue;
-      }
-      if (sameTitleElsewhere.length > 0) {
-        const s = sameTitleElsewhere[0];
-        mentioned.add(s.i);
-        problems.push({
-          kind: 'shifted_time',
-          detail: `"${s.e.title}" is at ${s.e.time} in the tool result, the reply says ${t}.`,
-        });
-      } else if (atTime.length > 0) {
-        atTime.forEach(({ i }) => mentioned.add(i));
-        problems.push({
-          kind: 'changed_name',
-          detail: `At ${t} the tool result has "${atTime.map(({ e }) => e.title).join('" / "')}", the reply says: "${line}".`,
-        });
-      } else if (events.length > 0 || toolResults.length > 0) {
-        problems.push({
-          kind: 'invented_event',
-          detail: `The reply mentions ${t} ("${line}") but the tool result has nothing at ${t}.`,
-        });
-      }
-    }
-  }
-
-  const doseRe = /\b([\p{L}][\p{L}-]{2,})\s+\d+(?:[.,]\d+)?\s?(?:mg|mcg|µg|ml|g|iu)\b/giu;
-  let dm: RegExpExecArray | null;
-  const seenNames = new Set<string>();
-  while ((dm = doseRe.exec(draft)) !== null) {
-    const name = dm[1].toLowerCase();
-    if (!vocab.has(name) && !seenNames.has(name)) {
-      seenNames.add(name);
-      problems.push({
-        kind: 'unsourced_name',
-        detail: `"${dm[1]}" does not appear anywhere in the tool result.`,
-      });
-    }
-  }
-  for (const line of timedLines) {
-    const caps = line.match(/\b\p{Lu}[\p{L}-]{3,}\b/gu) ?? [];
-    for (const c of caps) {
-      const w = c.toLowerCase();
-      if (STOP.has(w) || vocab.has(w) || seenNames.has(w)) continue;
+  } else {
+    const seenNames = new Set<string>();
+    /* Dose-style names are checked on every line; other capitalised names only on lines that
+       carry a time, when the tool result has timed events. */
+    const unsourced = (line: string, timed: boolean): string[] => {
+      const found: string[] = [];
+      DOSE_RE.lastIndex = 0;
+      let dm: RegExpExecArray | null;
+      while ((dm = DOSE_RE.exec(line)) !== null)
+        if (!vocab.has(dm[1].toLowerCase())) found.push(dm[1]);
+      if (timed && events.length > 0)
+        for (const c of nameWords(line)) if (!vocab.has(c.toLowerCase())) found.push(c);
+      return found;
+    };
+    const report = (name: string) => {
+      const w = name.toLowerCase();
+      if (seenNames.has(w)) return;
       seenNames.add(w);
       problems.push({
         kind: 'unsourced_name',
-        detail: `"${c}" does not appear in the tool result.`,
+        detail: `"${name}" does not appear in the tool result.`,
       });
-    }
-  }
+    };
 
-  if (events.length > 0) {
-    let cm: RegExpExecArray | null;
-    COUNT_RE.lastIndex = 0;
-    while ((cm = COUNT_RE.exec(draft)) !== null) {
-      const raw = cm[1].toLowerCase();
-      const n = NUM_WORDS[raw] ?? Number(raw);
-      const before = draft.slice(Math.max(0, cm.index - 12), cm.index).toLowerCase();
-      if (/\b(?:and|plus)\s*$/.test(before) || /more\b/.test(draft.slice(cm.index, cm.index + 40)))
-        continue;
-      if (Number.isFinite(n) && n !== events.length) {
-        problems.push({
-          kind: 'wrong_count',
-          detail: `The reply says ${cm[1]} ${cm[2]}, the tool result has ${events.length}.`,
-        });
+    const mentioned = new Set<number>();
+    if (events.length > 0) {
+      for (const line of timedLines) {
+        const names = unsourced(line, true);
+        for (const t of findTimes(line)) {
+          const atTime = events.map((e, i) => ({ e, i })).filter(({ e }) => e.time === t);
+          const sameTitleElsewhere = events
+            .map((e, i) => ({ e, i }))
+            .filter(({ e }) => e.time !== t && titleMatches(line, e.title));
+          const matchHere = atTime.filter(({ e }) => titleMatches(line, e.title));
+          if (matchHere.length > 0) {
+            matchHere.forEach(({ i }) => mentioned.add(i));
+            continue;
+          }
+          if (sameTitleElsewhere.length > 0) {
+            const s = sameTitleElsewhere[0];
+            mentioned.add(s.i);
+            problems.push({
+              kind: 'shifted_time',
+              detail: `"${s.e.title}" is at ${s.e.time} in the tool result, the reply says ${t}.`,
+            });
+          } else if (atTime.length > 0) {
+            atTime.forEach(({ i }) => mentioned.add(i));
+            /* The time matches a tool event. Only a name the tool result doesn't have makes it
+               a changed name; leaving the title out is fine. */
+            if (names.length > 0)
+              problems.push({
+                kind: 'changed_name',
+                detail: `At ${t} the tool result has "${atTime.map(({ e }) => e.title).join('" / "')}", the reply says: "${line}".`,
+              });
+          } else if (!toolTimes.has(t)) {
+            problems.push({
+              kind: 'invented_event',
+              detail: `The reply mentions ${t} ("${line}") but the tool result has nothing at ${t}.`,
+            });
+          }
+        }
       }
     }
-  }
 
-  if (events.length > 0 && timedLines.length >= 2 && !PARTIAL_RE.test(draft)) {
-    const missing = events.filter((_, i) => !mentioned.has(i));
-    if (missing.length > 0) {
-      problems.push({
-        kind: 'dropped_event',
-        detail: `${missing.length} of ${events.length} events are missing from the reply: ${missing
-          .map((e) => `${e.time} ${e.title}`)
-          .join('; ')}.`,
-      });
+    for (const line of draftLines)
+      for (const name of unsourced(line, findTimes(line).length > 0)) report(name);
+
+    if (events.length > 0) {
+      let cm: RegExpExecArray | null;
+      COUNT_RE.lastIndex = 0;
+      while ((cm = COUNT_RE.exec(checkedText)) !== null) {
+        const raw = cm[1].toLowerCase();
+        const n = NUM_WORDS[raw] ?? Number(raw);
+        const before = checkedText.slice(Math.max(0, cm.index - 12), cm.index).toLowerCase();
+        if (
+          /\b(?:and|plus)\s*$/.test(before) ||
+          /more\b/.test(checkedText.slice(cm.index, cm.index + 40))
+        )
+          continue;
+        if (Number.isFinite(n) && n !== events.length) {
+          problems.push({
+            kind: 'wrong_count',
+            detail: `The reply says ${cm[1]} ${cm[2]}, the tool result has ${events.length}.`,
+          });
+        }
+      }
+    }
+
+    if (events.length > 0 && timedLines.length >= 2 && !PARTIAL_RE.test(checkedText)) {
+      const missing = events.filter((_, i) => !mentioned.has(i));
+      if (missing.length > 0) {
+        problems.push({
+          kind: 'dropped_event',
+          detail: `${missing.length} of ${events.length} events are missing from the reply: ${missing
+            .map((e) => `${e.time} ${e.title}`)
+            .join('; ')}.`,
+        });
+      }
     }
   }
 

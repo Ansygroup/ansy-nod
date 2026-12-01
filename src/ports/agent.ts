@@ -13,7 +13,7 @@ import type {
 } from '../shared/contracts.ts';
 import type { ProactiveIssue } from '../shared/proactivity.ts';
 import type { ModelSelection } from '../shared/models.ts';
-import type { TurnUsage } from '../shared/turn-usage.ts';
+import type { TurnUsage, TurnUsageEvent } from '../shared/turn-usage.ts';
 import type { MemoryBrief } from './memory-recall.ts';
 
 export interface ModelUsageObservation {
@@ -354,6 +354,11 @@ export type AgentEvent =
   | { type: 'final'; text: string }
   | ModelUsageObservation
   | { type: 'error'; message: string; contextExhausted?: boolean; failure?: ModelFailure };
+type Fits<T extends true> = T;
+/** Fails to compile if the usage events stop matching the shape shared/turn-usage.ts reads. */
+export type TurnUsageEventsFit = Fits<
+  Extract<AgentEvent, { type: TurnUsageEvent['type'] }> extends TurnUsageEvent ? true : false
+>;
 export interface AgentAudio {
   id: string;
   mimeType: string;

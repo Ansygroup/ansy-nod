@@ -1,4 +1,25 @@
-import type { AgentEvent } from '../ports/agent.ts';
+import type { UsageDetails } from './execution.ts';
+
+/**
+ * The agent events the tracker reads. Declared here because shared/ may only import shared/.
+ * The matching AgentEvent members in ports/agent.ts are checked against it at compile time.
+ */
+export type TurnUsageEvent =
+  | {
+      type: 'model_usage';
+      id: string;
+      provider: string;
+      model: string;
+      status?: 'succeeded' | 'failed' | 'cancelled';
+      inputTokens: number;
+      outputTokens: number;
+      cacheReadTokens: number;
+      cacheWriteTokens: number;
+      costUsd: number | null;
+      estimateUsd?: number | null;
+    }
+  | { type: 'provider_usage'; usage: UsageDetails & { id: string; turnId?: string } }
+  | { type: 'fallback'; from: string; to: string };
 
 export interface TurnModelUsage {
   provider: string;
@@ -75,9 +96,10 @@ export function createTurnUsageTracker(turnId: string) {
     else row.unpriced++;
   };
   return {
-    record(event: AgentEvent): AgentEvent {
+    record<E extends { type: string }>(input: E): E {
+      const event = input as unknown as TurnUsageEvent;
       if (event.type === 'model_usage') {
-        if (seen.has(event.id)) return event;
+        if (seen.has(event.id)) return input;
         seen.add(event.id);
         add(
           event.provider,
@@ -95,7 +117,7 @@ export function createTurnUsageTracker(turnId: string) {
       } else if (event.type === 'provider_usage') {
         const usage = event.usage;
         if (seen.has(usage.id) || (usage.turnId !== undefined && usage.turnId !== turnId))
-          return event;
+          return input;
         seen.add(usage.id);
         add(
           usage.provider,
@@ -111,7 +133,7 @@ export function createTurnUsageTracker(turnId: string) {
           usage.status === 'failed',
         );
       } else if (event.type === 'fallback') fallbacks.push({ from: event.from, to: event.to });
-      return event;
+      return input;
     },
     totals(): TurnUsage {
       const rows = [...models.values()].map((row) => ({ ...row }));

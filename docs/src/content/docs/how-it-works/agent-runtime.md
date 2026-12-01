@@ -235,7 +235,7 @@ A call acts only once every `apps`, `memory` or `nod` call issued before it in t
 
 Before a plain text reply reaches you, Nod compares it with the tool results of the same turn. Replies with files or a presentation skip the check. The turn guard records each tool result, apart from nested and reporting tools, and workspace file reads. Each recorded result keeps its first 65,536 characters. The check is in `src/server/verify-reply.ts` and `src/server/reply-gate.ts`.
 
-The check looks for events, times, names and counts in the reply that the results don't support, events the reply leaves out, and promises Nod can't keep. It also flags a reply that states times or counts when the turn has no tool result. What happens next depends on how the reply is delivered:
+The check looks for events, times, names and counts in the reply that the results don't support, events the reply leaves out, and promises Nod can't keep. A time that matches an event in the results passes even when the reply leaves out the event's name. Times are checked only when the results list timed events. A time that appears anywhere in the results isn't counted as an invented event. When the turn has no tool result, the check only flags a reply that lists two or more timed items, or that states the owner's events or counts as fact, such as "You have a 09:00 meeting". A reminder confirmation or a time-zone conversion passes. What happens next depends on how the reply is delivered:
 
 | Reply path                     | When the check fails                                                                                                                      |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -247,7 +247,7 @@ The check looks for events, times, names and counts in the reply that the result
 The fixed reply is: "I couldn't verify this against the tool result, so I'm not going to state it as fact. Please check the original source directly."
 
 :::caution[Limits]
-The check reads English text and clock or ISO times, so it suits calendar-style replies. It doesn't check other languages, dates without a time, or browser screenshots, and a plain chat reply that mentions a time without any tool result gets the fixed reply.
+The check reads English text and clock or ISO times, so it suits calendar-style replies. Lines with letters from another script, such as Arabic, are skipped entirely. It doesn't check dates without a time or browser screenshots. Names are checked in two ways. A name followed by a dose, such as "20 mg", is checked whenever the turn has a tool result. Other capitalised names are checked only on lines with a time, when the results list timed events. That check skips the first word of a line or sentence, and common words such as "Sure", "Done" and weekday or month names.
 :::
 
 ## Codemode
