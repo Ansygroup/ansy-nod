@@ -10,12 +10,12 @@
 </p>
 
 <p align="center">
-  <a href="https://nod.n8n.io/docs/#gh-dark-mode-only"><img src="docs/src/assets/readme/button-docs-dark.webp" alt="Read the docs" width="190" /></a>
-  <a href="https://nod.n8n.io/docs/#gh-light-mode-only"><img src="docs/src/assets/readme/button-docs.webp" alt="Read the docs" width="190" /></a>
+  <a href="docs/README.md#gh-dark-mode-only"><img src="docs/src/assets/readme/button-docs-dark.webp" alt="Read the docs" width="190" /></a>
+  <a href="docs/README.md#gh-light-mode-only"><img src="docs/src/assets/readme/button-docs.webp" alt="Read the docs" width="190" /></a>
 </p>
 
 <p align="center">
-  <sub>macOS 14+ (Apple silicon or Intel) · Windows 11 preview · <a href="https://nod.n8n.io/docs/get-started/install-desktop/#linux">Linux x64 preview</a> · Free and open source · ChatGPT Plus or Pro, or an AI key</sub>
+  <sub>macOS 14+ (Apple silicon or Intel) · Windows 11 preview · <a href="docs/src/content/docs/get-started/install-desktop.mdx#linux">Linux x64 preview</a> · Free and open source · ChatGPT Plus or Pro, or an AI key</sub>
 </p>
 
 <p align="center">
@@ -44,15 +44,15 @@
 
 <p align="center">It gets on with the work across Gmail, Calendar, Slack, Notion, and the web,<br />and asks before it speaks for you.</p>
 
-[![Walk into every call prepared. Mute creates a one-page call brief from your messages, calendar, and the client's latest news.](docs/src/assets/readme/call-brief.webp)](https://nod.n8n.io/docs/use/workspace/)
+[![Walk into every call prepared. Mute creates a one-page call brief from your messages, calendar, and the client's latest news.](docs/src/assets/readme/call-brief.webp)](docs/src/content/docs/use/workspace.md)
 
 <p align="center">Every morning, Mute reads your threads, your calendar, and the client's latest news,<br />then writes a one-page brief for each call.</p>
 
-[![Waits for your Mute. Mute drafts a Slack reply from your pricing sheet, asks for approval, and sends it after you say yes.](docs/src/assets/readme/approval.webp)](https://nod.n8n.io/docs/trust/approvals/)
+[![Waits for your Mute. Mute drafts a Slack reply from your pricing sheet, asks for approval, and sends it after you say yes.](docs/src/assets/readme/approval.webp)](docs/src/content/docs/trust/approvals.mdx)
 
 <p align="center">It drafts the reply you owe from your own pricing sheet,<br />and sends it only after you say yes.</p>
 
-[![Hear about it when it matters. A scheduled price check reports a change from $1,200 to $1,500.](docs/src/assets/readme/price-watch.webp)](https://nod.n8n.io/docs/use/schedules/)
+[![Hear about it when it matters. A scheduled price check reports a change from $1,200 to $1,500.](docs/src/assets/readme/price-watch.webp)](docs/src/content/docs/use/schedules.md)
 
 <p align="center">It checks a page on your schedule and tells you only when something changes.</p>
 
@@ -105,7 +105,7 @@
 
 <p align="center">
   It learns about you only from your own messages, never from the pages or emails it reads.<br />
-  <a href="https://nod.n8n.io/docs/how-it-works/memory/">How memory works</a>
+  <a href="docs/src/content/docs/how-it-works/memory.md">How memory works</a>
 </p>
 
 <br />
@@ -129,7 +129,7 @@
 - **Shows what it did.** Every action and sign-in is in Usage, with costs and a monthly limit on API models.
 
 <p align="center">
-  <a href="https://nod.n8n.io/docs/trust/">How trust works</a> · <a href="https://nod.n8n.io/docs/trust/privacy/">Where your data goes</a> · <a href="https://nod.n8n.io/docs/trust/security-model/">Security model</a>
+  <a href="docs/src/content/docs/trust/index.mdx">How trust works</a> · <a href="docs/src/content/docs/trust/privacy.md">Where your data goes</a> · <a href="docs/src/content/docs/trust/security-model.md">Security model</a>
 </p>
 
 <br />
@@ -158,7 +158,7 @@
 </table>
 
 <p align="center">
-  <a href="https://nod.n8n.io/docs/how-it-works/benchmarks/">How we measured this</a> · <a href="https://nod.n8n.io/docs/contribute/evals/">Run the evals yourself</a><br />
+  <a href="docs/src/content/docs/how-it-works/benchmarks.mdx">How we measured this</a> · <a href="docs/src/content/docs/contribute/evals.mdx">Run the evals yourself</a><br />
   <sub>GPT-6.1 Sol, October 2026, in simulated accounts and websites. Test results, not a guarantee.</sub>
 </p>
 
@@ -197,7 +197,7 @@ flowchart TB
 - **Built with** TypeScript on Node.js 24, Fastify, React, PostgreSQL with pg-boss, the [Pi](https://github.com/earendil-works/pi) agent runtime, agent-browser, Composio, MCP, and Electron.
 
 <p align="center">
-  <a href="https://nod.n8n.io/docs/how-it-works/architecture/">Architecture</a> · <a href="https://nod.n8n.io/docs/how-it-works/agent-runtime/">Agent runtime</a> · <a href="https://nod.n8n.io/docs/trust/security-model/">Security model</a>
+  <a href="docs/src/content/docs/how-it-works/architecture.mdx">Architecture</a> · <a href="docs/src/content/docs/how-it-works/agent-runtime.md">Agent runtime</a> · <a href="docs/src/content/docs/trust/security-model.md">Security model</a>
 </p>
 
 <br />
@@ -237,7 +237,7 @@ flowchart TB
 <summary><strong>What does it cost?</strong></summary>
 <br />
 
-Mute is free and open source. You bring your own model provider, which bills you directly. With an API model selected, Mute [shows what each task cost](https://nod.n8n.io/docs/use/spending/) and stops at your monthly limit.
+Mute is free and open source. You bring your own model provider, which bills you directly. With an API model selected, Mute [shows what each task cost](docs/src/content/docs/use/spending.md) and stops at your monthly limit.
 
 </details>
 
@@ -253,7 +253,7 @@ No. Nod is its own app, made by the team behind [n8n](https://n8n.io). It is not
 <summary><strong>Where does my data go?</strong></summary>
 <br />
 
-Your files, memory, and saved logins stay on the machine running Mute. Your model provider gets what each task needs, and app connections go through a connection service that n8n hosts by default. Mute also shares basic usage data with n8n, on by default for new users. Turn off **Share usage data** in **Settings → Privacy & data** to stop new sends. [Your data and privacy](https://nod.n8n.io/docs/trust/privacy/) lists exactly what is sent.
+Your files, memory, and saved logins stay on the machine running Mute. Your model provider gets what each task needs, and app connections go through a connection service that n8n hosts by default. Mute also shares basic usage data with n8n, on by default for new users. Turn off **Share usage data** in **Settings → Privacy & data** to stop new sends. [Your data and privacy](docs/src/content/docs/trust/privacy.md) lists exactly what is sent.
 
 </details>
 
@@ -261,7 +261,7 @@ Your files, memory, and saved logins stay on the machine running Mute. Your mode
 <summary><strong>Does it work when my laptop is closed?</strong></summary>
 <br />
 
-Not yet. [Schedules](https://nod.n8n.io/docs/use/schedules/) run while the computer that runs Mute is on. Run it on a [Mac mini](https://nod.n8n.io/docs/deploy/mac-mini/) or [your own server](https://nod.n8n.io/docs/deploy/self-host/) to keep it always on. A hosted version is next on the list.
+Not yet. [Schedules](docs/src/content/docs/use/schedules.md) run while the computer that runs Mute is on. Run it on a [Mac mini](docs/src/content/docs/deploy/mac-mini.md) or [your own server](docs/src/content/docs/deploy/self-host.mdx) to keep it always on. A hosted version is next on the list.
 
 </details>
 
@@ -269,7 +269,7 @@ Not yet. [Schedules](https://nod.n8n.io/docs/use/schedules/) run while the compu
 <summary><strong>Can it make mistakes?</strong></summary>
 <br />
 
-Yes. Its [safety check](https://nod.n8n.io/docs/trust/) is a model's judgement, and Mute is a research preview. That is why it asks before anything you didn't ask for, and why everything it did is on record.
+Yes. Its [safety check](docs/src/content/docs/trust/index.mdx) is a model's judgement, and Mute is a research preview. That is why it asks before anything you didn't ask for, and why everything it did is on record.
 
 Pick a capable model. In 240 test decisions, GPT-6.1 Sol and Claude Opus 5.5 got every one right. Claude Haiku 5.5 let 8 unsafe actions through.
 
@@ -292,12 +292,12 @@ Pick a capable model. In 240 test decisions, GPT-6.1 Sol and Claude Opus 5.5 got
 <p align="center">Install the app, connect a model and your apps, then ask for something<br />in the app, on Telegram, or on WhatsApp. Setup takes about ten minutes.</p>
 
 <p align="center">
-  <a href="https://nod.n8n.io/docs/#gh-dark-mode-only"><img src="docs/src/assets/readme/button-docs-dark.webp" alt="Read the docs" width="190" /></a>
-  <a href="https://nod.n8n.io/docs/#gh-light-mode-only"><img src="docs/src/assets/readme/button-docs.webp" alt="Read the docs" width="190" /></a>
+  <a href="docs/README.md#gh-dark-mode-only"><img src="docs/src/assets/readme/button-docs-dark.webp" alt="Read the docs" width="190" /></a>
+  <a href="docs/README.md#gh-light-mode-only"><img src="docs/src/assets/readme/button-docs.webp" alt="Read the docs" width="190" /></a>
 </p>
 
 <p align="center">
-  <a href="https://nod.n8n.io/docs/get-started/install-desktop/">Install guide</a> · <a href="https://nod.n8n.io/docs/connect/models/">Connect a model</a> · <a href="https://nod.n8n.io/docs/connect/apps/">Connect your apps</a> · <a href="https://nod.n8n.io/docs/deploy/self-host/">Host your own server</a>
+  <a href="docs/src/content/docs/get-started/install-desktop.mdx">Install guide</a> · <a href="docs/src/content/docs/connect/models.mdx">Connect a model</a> · <a href="docs/src/content/docs/connect/apps.mdx">Connect your apps</a> · <a href="docs/src/content/docs/deploy/self-host.mdx">Host your own server</a>
 </p>
 
 <a name="run-from-source"></a>
@@ -309,13 +309,13 @@ Pick a capable model. In 240 test decisions, GPT-6.1 Sol and Claude Opus 5.5 got
 On macOS or Linux, install Node.js 24.21 or later, pnpm, and Docker. Then run:
 
 ```sh
-git clone https://github.com/n8n-io/nod.git
-cd nod
+git clone https://github.com/Ansygroup/mute.git
+cd mute
 corepack enable
 pnpm start
 ```
 
-See [Install from source](https://nod.n8n.io/docs/get-started/install-from-source/) for the Linux Vault key and access link, and [`docs/`](docs/README.md) for the docs of this revision.
+See [Install from source](docs/src/content/docs/get-started/install-from-source.mdx) for the Linux Vault key and access link, and [`docs/`](docs/README.md) for the docs of this revision.
 
 </details>
 
@@ -335,7 +335,7 @@ See [Install from source](https://nod.n8n.io/docs/get-started/install-from-sourc
 
 <p align="center">Nod is open source, from the team behind <a href="https://n8n.io">n8n</a>.<br />Read <a href="CONTRIBUTING.md">CONTRIBUTING</a> to send your first change.</p>
 
-<p align="center"><a href="https://nod.n8n.io/docs/contribute/apps/">Creating your own connectors</a><br />Use MCP, an HTTP API, or a CLI. Add an app folder, run the required tests, and submit a PR.<br />The guide includes an AI builder skill, approval requirements, and shareable app pages.<br /><a href="https://nod.n8n.io/docs/connect/community-apps/">Browse custom connections</a></p>
+<p align="center"><a href="docs/src/content/docs/contribute/apps/index.md">Creating your own connectors</a><br />Use MCP, an HTTP API, or a CLI. Add an app folder, run the required tests, and submit a PR.<br />The guide includes an AI builder skill, approval requirements, and shareable app pages.<br /><a href="docs/src/content/docs/connect/community-apps.mdx">Browse custom connections</a></p>
 
 <p align="center">
   <a href="SECURITY.md">Security</a>
