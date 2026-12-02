@@ -63,4 +63,4 @@ The stuck path can also look for ideas on public sources, but only with a generi
 
 No public search is connected by default, so today the stuck path uses only Mute's own agents.
 
-The resume loop is in `src/server/project-resume.ts`.
+The resume loop is in `src/server/project-resume.ts`. The pick order is in `src/server/project-resume-pick.ts`, the task starter in `src/server/project-resume-start.ts`, and the stuck path with its public query check in `src/server/project-resume-ideas.ts`.
