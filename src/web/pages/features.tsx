@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Sparkles } from '../components/icons';
+import { api } from '../lib/api';
 
 
 type LiveData = { label: string; lines: string[] } | null;
@@ -30,12 +31,10 @@ async function fetchPrayerTimes(): Promise<string[]> {
 }
 
 async function fetchWeather(): Promise<string[]> {
-  const res = await fetch('https://wttr.in/Cairo?format=j1');
-  const json = (await res.json()) as {
-    current_condition?: { temp_C?: string; weatherDesc?: { value: string }[]; humidity?: string }[];
-  };
-  const c = json.current_condition?.[0] ?? {};
-  return [`Cairo: ${c.temp_C ?? '?'}°C, ${c.weatherDesc?.[0]?.value ?? ''}, humidity ${c.humidity ?? '?'}%`];
+  const c = await api<{ location: string; tempC: number; description: string; humidity: number }>(
+    '/api/weather?location=Cairo',
+  );
+  return [`${c.location}: ${c.tempC}°C, ${c.description}, humidity ${c.humidity}%`];
 }
 
 async function fetchHn(): Promise<string[]> {

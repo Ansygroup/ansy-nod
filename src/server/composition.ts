@@ -70,6 +70,7 @@ import { createLocalVoiceProvider } from '../providers/local-voice/index.ts';
 import type { MessagingTransport } from '../ports/messaging.ts';
 import type { ChannelSetupVerifier } from '../ports/channel-settings.ts';
 import type { LinkPreviewProvider } from '../ports/link-preview.ts';
+import type { WeatherProvider } from '../ports/weather.ts';
 import type { FeedbackDelivery } from '../ports/feedback.ts';
 import { createFeedbackDelivery } from './feedback-delivery.ts';
 import { createN8nTraces } from '../providers/n8n/traces.ts';
@@ -120,6 +121,7 @@ import { createFeedbackRedactor } from './feedback-redaction.ts';
 import { withFailureLog, type FailureLogSink } from './failure-log.ts';
 import { createPiMemoryCurator } from '../providers/pi/memory-curator.ts';
 import { createPublicLinkPreviewProvider } from '../providers/public-web/link-preview.ts';
+import { createPublicWeather } from '../providers/public-web/weather.ts';
 import { createGoogleFlights } from '../providers/google-flights.ts';
 import type { FlightSearch } from '../ports/flights.ts';
 import { createAgentRuntime } from '../runtime/index.ts';
@@ -243,6 +245,7 @@ import {
 import { createVaultAccess } from './vault-access.ts';
 import { createPayments } from './payments.ts';
 import { cachedIcons, registerLinkOpened } from './link-previews.ts';
+import { registerWeather } from './weather.ts';
 import { appPages } from '../shared/app-links.ts';
 export interface ApplicationAdapters {
   analytics?: ProductAnalytics;
@@ -276,6 +279,7 @@ export interface ApplicationAdapters {
   unrestricted?: UnrestrictedSettings;
   messaging?: MessagingTransport;
   linkPreviews?: LinkPreviewProvider;
+  weather?: WeatherProvider;
   flights?: FlightSearch;
   feedback?: FeedbackDelivery;
   traces?: ModelTraceGate;
@@ -718,6 +722,7 @@ export function createDefaultAdapters(
       },
     },
     linkPreviews: createPublicLinkPreviewProvider(),
+    weather: createPublicWeather(),
     flights: createGoogleFlights(),
     onboardingEmail: createN8nOnboardingEmail({
       url: env.NOD_ONBOARDING_EMAIL_URL,
@@ -3532,6 +3537,7 @@ async function initializeApplication(
     inputFormat: adapters.speechInputFormat,
   });
   registerLinkOpened(app);
+  registerWeather(app, adapters.weather);
   vault.registerRoutes(app);
   payments.registerRoutes(app);
   vaultAccess.registerRoutes(app);
