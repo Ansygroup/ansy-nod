@@ -61,7 +61,7 @@ export async function recordTaskHandoff(
 ) {
   const row = (
     await pool.query<{ activity_key: string | null; handoff: unknown }>(
-      'SELECT activity_key,handoff FROM tasks WHERE id=$1 AND owner_id=$2',
+      'SELECT activity_key,handoff_brief AS handoff FROM tasks WHERE id=$1 AND owner_id=$2',
       [taskId, ownerId],
     )
   ).rows[0];
