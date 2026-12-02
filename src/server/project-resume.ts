@@ -30,8 +30,36 @@ export type Finished = { reflection: string; ideas?: Array<{ title: string; body
 
 export type PublicIdea = { title: string; url: string };
 
+export type ResumeTimers = {
+  now: () => number;
+  after: (run: () => void, ms: number) => () => void;
+  every: (run: () => void, ms: number) => () => void;
+};
+
 const stuckTitle = 'Find another way: ';
 const maxSteps = 100;
+const defaultIntervalMin = 5;
+
+const realTimers: ResumeTimers = {
+  now: () => Date.now(),
+  after(run, ms) {
+    const timer = setTimeout(run, ms);
+    timer.unref();
+    return () => clearTimeout(timer);
+  },
+  every(run, ms) {
+    const timer = setInterval(run, ms);
+    timer.unref();
+    return () => clearInterval(timer);
+  },
+};
+
+export function resumeIntervalMinutes(raw: string | undefined) {
+  const value = Number(raw);
+  return raw?.trim() && Number.isInteger(value) && value >= 1 && value <= 60
+    ? value
+    : defaultIntervalMin;
+}
 
 function group(entry: ProjectMemoryEntry, now: number) {
   if (entry.kind !== 'task' && entry.kind !== 'idea') return undefined;
@@ -70,6 +98,21 @@ export function nextProjectItem(
       if (!best || compare(candidate, best) < 0) best = candidate;
     }
   return best ? { kind: 'item', project: best.project, entry: best.entry } : { kind: 'idle' };
+}
+
+export function nextWake(
+  entries: Readonly<Record<string, readonly ProjectMemoryEntry[]>>,
+  now = Date.now(),
+) {
+  let earliest: number | undefined;
+  for (const list of Object.values(entries))
+    for (const entry of list) {
+      if (entry.kind !== 'task' && entry.kind !== 'idea') continue;
+      if (entry.status !== 'open' || !entry.wakeAt) continue;
+      const at = Date.parse(entry.wakeAt);
+      if (at > now && (earliest === undefined || at < earliest)) earliest = at;
+    }
+  return earliest;
 }
 
 const trivialWords = new Set(
@@ -313,11 +356,18 @@ export function createProjectResume(options: {
   }) => Promise<unknown>;
   log?: (event: string, error: unknown) => void;
   tickMs?: number;
+  timers?: ResumeTimers;
 }) {
   const { memory } = options;
   const log = options.log ?? (() => {});
+  const timers = options.timers ?? realTimers;
+  const tickMs =
+    options.tickMs ?? resumeIntervalMinutes(process.env.NOD_PROJECT_RESUME_INTERVAL_MIN) * 60_000;
   let chain: Promise<ResumeResult> = Promise.resolve({ kind: 'idle' });
   let queued: Promise<ResumeResult> | undefined;
+  let latest: Record<string, ProjectMemoryEntry[]> = {};
+  let running = false;
+  let cancelWake: (() => void) | undefined;
 
   async function load() {
     const entries: Record<string, ProjectMemoryEntry[]> = {};
@@ -421,7 +471,8 @@ export function createProjectResume(options: {
   async function run(): Promise<ResumeResult> {
     await reconcile(await load());
     for (let step = 0; step < maxSteps; step++) {
-      const next = nextProjectItem(await load());
+      latest = await load();
+      const next = nextProjectItem(latest, timers.now());
       if (next.kind === 'idle') return { kind: 'idle' };
       const { project, entry } = next;
       const outcome = await options.start(project, entry);
@@ -444,12 +495,32 @@ export function createProjectResume(options: {
       .then(() => {
         queued = undefined;
         return run();
+      })
+      .then((result) => {
+        arm();
+        return result;
       });
     chain = queued;
     return queued.catch((error: unknown): ResumeResult => {
       log('project_resume', error);
       return { kind: 'idle' };
     });
+  }
+
+  function arm() {
+    cancelWake?.();
+    cancelWake = undefined;
+    if (!running) return;
+    const now = timers.now();
+    const at = nextWake(latest, now);
+    if (at === undefined) return;
+    cancelWake = timers.after(
+      () => {
+        cancelWake = undefined;
+        void settle();
+      },
+      Math.min(tickMs, at - now),
+    );
   }
 
   async function finished(project: string, id: string, done: Finished) {
@@ -464,10 +535,19 @@ export function createProjectResume(options: {
 
   function begin(signal: AbortSignal) {
     if (signal.aborted) return;
+    running = true;
     void settle();
-    const timer = setInterval(() => void settle(), options.tickMs ?? 300_000);
-    timer.unref();
-    signal.addEventListener('abort', () => clearInterval(timer), { once: true });
+    const stop = timers.every(() => void settle(), tickMs);
+    signal.addEventListener(
+      'abort',
+      () => {
+        running = false;
+        stop();
+        cancelWake?.();
+        cancelWake = undefined;
+      },
+      { once: true },
+    );
   }
 
   return { boot: settle, settle, finished, blocked, begin };

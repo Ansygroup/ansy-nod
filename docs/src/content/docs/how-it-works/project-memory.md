@@ -53,7 +53,9 @@ After each item Mute moves straight on to the next one:
 - **Failed.** Mute marks the item blocked with `failed`, saves a reflection and asks its own agents for a new approach. It does this by adding an open idea, `Find another way: <title>`, which a later pass starts like any other item. Nothing leaves Mute for this.
 - **Stopped.** A task the owner stopped is marked `dropped` and is not started again.
 
-Mute also checks the memory every 5 minutes and after every finished task, so a lost event never leaves it idle while items remain. A parked item starts on the first check after its `wakeAt`, so up to 5 minutes later.
+Mute also checks the memory on a fixed interval and after every finished task, so a lost event never leaves it idle while items remain. The interval is 5 minutes by default. Set `NOD_PROJECT_RESUME_INTERVAL_MIN` to a whole number of minutes from 1 to 60 to change it; any other value uses 5. Like the switch, it is read once at startup.
+
+After each check Mute also sets one timer for the earliest `wakeAt` of an open item, so a parked item is checked at its `wakeAt` instead of at the next interval. The timer never waits longer than the interval, and each check replaces it. It starts the item at that time when nothing else is in progress; work already in progress still comes first. With the switch off there is no interval and no timer.
 
 ## Public sources
 
