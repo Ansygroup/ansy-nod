@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import Fastify from 'fastify';
+import pg from 'pg';
 import { createLoopbackTelephony } from '../src/providers/telephony/loopback.ts';
 import { outboundCallDecision } from '../src/server/calls.ts';
 import type { ProviderUsageEvent } from '../src/ports/provider-usage.ts';
 import { createVoiceCalls, voiceCallDigest, type VoiceCallPlan } from '../src/server/voice-call.ts';
+import { createServerVoiceCalls, voiceCallsEnabled } from '../src/server/voice-call-service.ts';
 import { callDisclosureLine } from '../src/server/gates.ts';
 import { businessFactsSchema, receptionistReply } from '../src/server/receptionist.ts';
 import { registerReceptionistDemo } from '../src/server/receptionist-demo.ts';
@@ -210,6 +213,164 @@ test('a stopped call hangs up and is logged as cancelled', async () => {
   assert.equal(placed.call.session.state(), 'ended');
   assert.equal(usage[0]!.status, 'cancelled');
 });
+
+test('server voice calls stay off unless NOD_VOICE_CALLS is on and wire only the loopback line', async () => {
+  assert.equal(voiceCallsEnabled({}), false);
+  assert.equal(voiceCallsEnabled({ NOD_VOICE_CALLS: 'true' }), false);
+  assert.equal(voiceCallsEnabled({ NOD_VOICE_CALLS: 'on' }), true);
+  const pool = {
+    query: async () => assert.fail('no database use without a wired line'),
+  } as unknown as pg.Pool;
+  const usage: ProviderUsageEvent[] = [];
+  const base = {
+    pool,
+    ownerId: 'voice-owner',
+    review: async () => assert.fail('no review without a wired line'),
+    record: (event: ProviderUsageEvent) => usage.push(event),
+  };
+  const loopback = createLoopbackTelephony();
+  const paid = {
+    ...loopback,
+    id: 'paid-line',
+    dial: async () => assert.fail('only the loopback line may dial'),
+  };
+  for (const calls of [
+    createServerVoiceCalls(base),
+    createServerVoiceCalls({ ...base, telephony: paid }),
+  ]) {
+    assert.equal(calls.enabled, false);
+    const turn = { turnId: randomUUID(), sourceMessageId: null };
+    assert.equal((await calls.place(echoCall, turn)).status, 'unavailable');
+    await assert.rejects(calls.execute(echoCall, turn), (error: Error & { notRun?: boolean }) => {
+      assert.match(error.message, /off/);
+      return error.notRun === true;
+    });
+    assert.throws(() => calls.preflight({ ...echoCall, to: '12345' }));
+  }
+  assert.equal(createServerVoiceCalls({ ...base, telephony: loopback }).enabled, true);
+  assert.equal(usage.length, 0);
+});
+
+test(
+  'server voice calls use one approval row once and log the call in the usage ledger',
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 60_000 },
+  async (t) => {
+    const { createLedger } = await import('../src/server/ledger.ts');
+    const schema = `test_voice_calls_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
+    const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    await admin.query(`CREATE SCHEMA ${schema}`);
+    const url = new URL(process.env.TEST_DATABASE_URL!);
+    url.searchParams.set('options', `-c search_path=${schema}`);
+    const pool = new pg.Pool({ connectionString: url.toString() });
+    t.after(async () => {
+      await pool.end();
+      await admin.query(`DROP SCHEMA ${schema} CASCADE`);
+      await admin.end();
+    });
+    await pool.query(`CREATE TABLE turns (id uuid PRIMARY KEY, owner_id text NOT NULL);
+      CREATE TABLE messages (id uuid PRIMARY KEY, owner_id text NOT NULL, role text NOT NULL, text text NOT NULL);
+      CREATE TABLE approvals (
+        id uuid PRIMARY KEY, owner_id text NOT NULL, execution_turn_id uuid REFERENCES turns(id),
+        action text NOT NULL, args jsonb NOT NULL, status text NOT NULL DEFAULT 'pending', details jsonb
+      );`);
+    const ownerId = 'voice-owner';
+    const ledger = createLedger({ pool, ownerId });
+    await ledger.initialize();
+    const dialed: string[] = [];
+    const loopback = createLoopbackTelephony();
+    const reviewed: unknown[] = [];
+    let truthful = true;
+    const calls = createServerVoiceCalls({
+      telephony: {
+        ...loopback,
+        dial: async (request, signal) => {
+          dialed.push(request.to);
+          return loopback.dial(request, signal);
+        },
+      },
+      pool,
+      ownerId,
+      review: async (_instructions, input) => {
+        reviewed.push(input);
+        return truthful ? { truthful: true } : { truthful: false, problem: 'Unsupported claim.' };
+      },
+      record: ledger.recordUsage,
+    });
+    const approvedTurn = async (args: Record<string, unknown>) => {
+      const turnId = randomUUID();
+      const messageId = randomUUID();
+      const approvalId = randomUUID();
+      await pool.query('INSERT INTO turns(id,owner_id) VALUES($1,$2)', [turnId, ownerId]);
+      await pool.query("INSERT INTO messages(id,owner_id,role,text) VALUES($1,$2,'user',$3)", [
+        messageId,
+        ownerId,
+        'Call the loopback echo line to test the call path.',
+      ]);
+      await pool.query(
+        "INSERT INTO approvals(id,owner_id,execution_turn_id,action,args,status) VALUES($1,$2,$3,'NOD_voice_call',$4,'executing')",
+        [approvalId, ownerId, turnId, args],
+      );
+      return { turnId, sourceMessageId: messageId, approvalId };
+    };
+
+    const stranger = { turnId: randomUUID(), sourceMessageId: null };
+    assert.equal((await calls.place(echoCall, stranger)).status, 'needs_approval');
+    const turn = await approvedTurn(echoCall);
+    assert.equal(
+      (await calls.place({ ...echoCall, script: 'Ask for a refund.' }, turn)).status,
+      'needs_approval',
+    );
+    assert.equal(dialed.length, 0);
+
+    const results = await Promise.all([calls.place(echoCall, turn), calls.place(echoCall, turn)]);
+    assert.deepEqual(results.map((result) => result.status).sort(), ['refused', 'started']);
+    assert.deepEqual(
+      results.flatMap((result) => (result.status === 'refused' ? [result.reason] : [])),
+      ['confirmation_used'],
+    );
+    assert.deepEqual(dialed, ['+15555550199']);
+    const placed = results.find((result) => result.status === 'started');
+    if (placed?.status !== 'started') return assert.fail('one call should start');
+    assert.equal(placed.plan.opening, callDisclosureLine.en);
+    assert.equal(placed.plan.from, '+15555550100');
+    assert.ok(
+      reviewed.some((input) =>
+        JSON.stringify(input).includes('Call the loopback echo line to test the call path.'),
+      ),
+    );
+    assert.equal(await placed.call.hangup(), 'completed');
+    await ledger.flush();
+    const { rows: claimed } = await pool.query('SELECT details FROM approvals WHERE id=$1', [
+      turn.approvalId,
+    ]);
+    assert.equal(claimed[0].details.voiceCallClaim, voiceCallDigest(placed.plan));
+    const { rows: logged } = await pool.query(
+      'SELECT cost_usd,details FROM model_usage WHERE owner_id=$1 AND turn_id=$2',
+      [ownerId, turn.turnId],
+    );
+    assert.equal(logged.length, 1);
+    assert.equal(logged[0].cost_usd, 0);
+    assert.equal(logged[0].details.operation, 'voice_call');
+    assert.equal(logged[0].details.provider, 'loopback');
+    assert.equal(logged[0].details.status, 'succeeded');
+
+    await pool.query("UPDATE approvals SET status='completed' WHERE id=$1", [turn.approvalId]);
+    assert.equal((await calls.place(echoCall, turn)).status, 'needs_approval');
+
+    truthful = false;
+    const doubted = await approvedTurn(echoCall);
+    await assert.rejects(
+      calls.execute(echoCall, doubted),
+      (error: Error & { gate?: string; notRun?: boolean }) =>
+        error.gate === 'honesty' && error.notRun === true,
+    );
+    const { rows: unused } = await pool.query('SELECT details FROM approvals WHERE id=$1', [
+      doubted.approvalId,
+    ]);
+    assert.equal(unused[0].details, null);
+    assert.equal(dialed.length, 1);
+  },
+);
 
 function demoApp(
   enabled: boolean,

@@ -109,6 +109,9 @@ import {
 import { createPreferencesStore, isQuietTime } from './preferences.ts';
 import { registerSpeechSettings } from './speech-settings.ts';
 import { registerReceptionistDemo } from './receptionist-demo.ts';
+import type { TelephonyProvider } from '../ports/telephony.ts';
+import { createLoopbackTelephony } from '../providers/telephony/loopback.ts';
+import { createServerVoiceCalls, voiceCallsEnabled } from './voice-call-service.ts';
 import { createImageAnalysis } from './images.ts';
 import { createPiModelBackend } from '../providers/pi/models.ts';
 import { createModelService, endpointAddress, modelKeyCredential } from './models.ts';
@@ -263,6 +266,7 @@ export interface ApplicationAdapters {
   localSpeech?: LocalSpeechControls;
   speechInputFormat?: (voice: string | null) => 'wav' | undefined;
   receptionistDemo?: boolean;
+  telephony?: TelephonyProvider;
   integrations: IntegrationProvider;
   observations?: ObservationProvider[];
   keyStore: CredentialKeyStore;
@@ -571,6 +575,7 @@ export function createDefaultAdapters(
     }),
     localSpeech,
     receptionistDemo: env.NOD_RECEPTIONIST_DEMO === 'on',
+    telephony: voiceCallsEnabled(env) ? createLoopbackTelephony() : undefined,
     speechInputFormat: (voice) => {
       const { connections, selection } = models.view();
       const selected = connections
@@ -972,6 +977,13 @@ async function initializeApplication(
       : undefined;
   };
   const mailCheck = createMailCheck({ curator, decisions });
+  const voiceCalls = createServerVoiceCalls({
+    telephony: adapters.telephony,
+    pool,
+    ownerId,
+    review,
+    record: ledger.recordUsage,
+  });
   const skillLibrary = createSkillLibrary(
     [
       fileURLToPath(new URL('../runtime/skills/', import.meta.url)),
@@ -1684,6 +1696,11 @@ async function initializeApplication(
           ),
           { notRun: true },
         );
+      if (action === 'NOD_voice_call') {
+        const call = await voiceCalls.execute(args, provenance);
+        await ledger.action(provenance.turnId, action, provenance.basis ?? { kind: 'approved' });
+        return call;
+      }
       if (isComputerAction(action)) {
         const result = await computerUse.execute(
           { threadId: provenance.threadId, turnId: provenance.turnId },
@@ -2046,6 +2063,7 @@ async function initializeApplication(
       return result;
     },
     async (action, args, expectedRevision, client) => {
+      if (action === 'NOD_voice_call') return voiceCalls.preflight(args);
       if (
         ['NOD_browser', 'NOD_vault_allow', 'NOD_bug_report_send', 'NOD_workspace_command'].includes(
           action,
