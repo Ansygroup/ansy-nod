@@ -864,7 +864,7 @@ export function FactAction({ action }: { action?: Visual<'facts'>['action'] }) {
   if (appPath) {
     const pageName = Object.hasOwn(appPages, appPath)
       ? appPages[appPath as keyof typeof appPages]
-      : 'Nod';
+      : 'Mute';
     return (
       <div className="card-band card-action-bar">
         <a className="button button-outline button-sm card-action-link" href={appPath}>

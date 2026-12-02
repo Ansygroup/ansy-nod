@@ -105,24 +105,24 @@ export function BrowserLive({
           if (event.type === 'drag' && rest.length) setTimeout(() => move(rest.at(-1)!), lead);
           if (event.type === 'click') {
             mark('ripple', first, undefined, lead);
-            say('Nod clicked.');
+            say('Mute clicked.');
           }
           return;
         }
         case 'scroll':
           mark('scroll', event.point ?? position, event.direction === 'up' ? 'Up' : 'Down');
-          say(`Nod scrolled ${event.direction}.`);
+          say(`Mute scrolled ${event.direction}.`);
           return;
         case 'typing':
           if (event.point) move(event.point);
           mark('typing', event.point ?? position, 'Typing…', event.point ? lead : 0);
-          say('Nod is typing.');
+          say('Mute is typing.');
           return;
         case 'key':
           mark('key', position, event.key ?? 'Key');
           return;
         case 'navigate':
-          say('Nod opened a page.');
+          say('Mute opened a page.');
           return;
         case 'paused':
           if (event.reason === 'credentials') pause.current();
