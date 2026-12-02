@@ -25,7 +25,7 @@ function skippedText(run: ScheduleRunPresentation) {
   const stopped = run.skipped.filter((skip) => skip.reason === 'stopped').length;
   const paused = run.skipped.length - stopped;
   return [
-    stopped ? `${runs(stopped)} skipped while Nod was off or this computer was asleep.` : '',
+    stopped ? `${runs(stopped)} skipped while Mute was off or this computer was asleep.` : '',
     paused ? `${runs(paused)} skipped while the model was paused after failed requests.` : '',
   ]
     .filter(Boolean)
@@ -166,7 +166,7 @@ export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
           {(() => {
             const failure = run.reason ? describeModelFailure(run.reason) : undefined;
             const prefix = late
-              ? `Tried at ${time(run.startedAt)}, when Nod was running again. `
+              ? `Tried at ${time(run.startedAt)}, when Mute was running again. `
               : '';
             if (failure) {
               return (
