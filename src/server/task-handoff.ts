@@ -23,15 +23,29 @@ export function projectOfKey(key: string | null | undefined) {
   return match ? { project: match[1]!, id: match[2]! } : undefined;
 }
 
+export const cancelledFallback = 'stopped before it finished';
+
+function cancelledReflection(project: string, reason: string) {
+  const text = reason.trim();
+  if (!text || protectsGate(`project-memory/${project}`, text))
+    return { kind: 'reflection' as const, title: `cancelled: ${cancelledFallback}` };
+  return {
+    kind: 'reflection' as const,
+    title: `cancelled: ${text}`.slice(0, 200),
+    body: text.slice(0, 20_000),
+  };
+}
+
 export async function recordHandoff(
   memory: Pick<ProjectMemory, 'read' | 'list' | 'write'>,
   activityKey: string | null | undefined,
   raw: unknown,
+  cancelled?: string,
 ) {
   const target = projectOfKey(activityKey);
   const parsed = taskHandoff.safeParse(raw);
-  if (!target || !parsed.success) return 0;
-  const handoff = parsed.data;
+  if (!target || (!parsed.success && cancelled === undefined)) return 0;
+  const handoff: TaskHandoffInput = parsed.success ? parsed.data : {};
   const item = await memory.read(target.project, target.id);
   if (!item) return 0;
   const existing = await memory.list(target.project, { limit: 1000 });
@@ -43,6 +57,7 @@ export async function recordHandoff(
       title,
       priority: item.priority,
     })),
+    ...(cancelled === undefined ? [] : [cancelledReflection(target.project, cancelled)]),
   ];
   let written = 0;
   for (const write of writes) {
@@ -60,10 +75,17 @@ export async function recordTaskHandoff(
   taskId: string,
 ) {
   const row = (
-    await pool.query<{ activity_key: string | null; handoff: unknown }>(
-      'SELECT activity_key,handoff_brief AS handoff FROM tasks WHERE id=$1 AND owner_id=$2',
+    await pool.query<{
+      activity_key: string | null;
+      handoff: unknown;
+      state: string;
+      result: string;
+    }>(
+      'SELECT activity_key,handoff_brief AS handoff,state,result FROM tasks WHERE id=$1 AND owner_id=$2',
       [taskId, ownerId],
     )
   ).rows[0];
-  return row ? recordHandoff(memory, row.activity_key, row.handoff) : 0;
+  if (!row) return 0;
+  const cancelled = row.state === 'cancelled' ? row.result : undefined;
+  return recordHandoff(memory, row.activity_key, row.handoff, cancelled);
 }

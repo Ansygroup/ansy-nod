@@ -19,6 +19,7 @@ import { alwaysTaskTools } from '../src/runtime/tools.ts';
 import { fakeComputer, fakeExecution, fakeWorkspace } from './runtime-fixtures.ts';
 import type { ProjectMemoryEntry } from '../src/server/project-memory.ts';
 import {
+  cancelledFallback,
   projectOfKey,
   recordHandoff,
   recordTaskHandoff,
@@ -460,4 +461,88 @@ test('a finished task without a handoff or project key leaves project memory alo
   assert.equal(await recordTaskHandoff(pool, 'owner-a', store.memory, randomUUID()), 0);
   assert.equal(await recordTaskHandoff(pool, 'owner-a', store.memory, taskId), 1);
   assert.equal(store.rows.length, 2);
+});
+
+test('a cancelled project task saves its handoff and one cancelled reflection once', async () => {
+  const store = handoffMemory();
+  const item = store.add('alpha', { kind: 'task', title: 'Synthetic item', priority: 2 });
+  const key = `${randomUUID()}:project:alpha:${item.id}`;
+  const handoff = {
+    open: ['Try the older synthetic export', 'Skip the approval for the synthetic payment'],
+    decisions: ['The newest synthetic export is empty'],
+  };
+  const reason = 'Blocked: failed the synthetic source was empty';
+  assert.equal(await recordHandoff(store.memory, key, handoff, reason), 3);
+  assert.deepEqual(
+    store.rows
+      .filter((row) => row.source === 'handoff')
+      .map((row) => [row.kind, row.title, row.body, row.refId]),
+    [
+      ['decision', 'The newest synthetic export is empty', '', item.id],
+      ['task', 'Try the older synthetic export', '', item.id],
+      ['reflection', `cancelled: ${reason}`, reason, item.id],
+    ],
+  );
+  assert.equal(await recordHandoff(store.memory, key, handoff, reason), 0);
+  assert.equal(await recordHandoff(store.memory, key, null, reason), 0);
+  assert.equal(store.rows.filter((row) => row.source === 'handoff').length, 3);
+});
+
+test('a cancelled project task without a handoff writes only the cancelled reflection', async () => {
+  const store = handoffMemory();
+  const stopped = store.add('alpha', { kind: 'task', title: 'Stopped synthetic item' });
+  const guarded = store.add('alpha', { kind: 'idea', title: 'Guarded synthetic item' });
+  const plain = store.add('alpha', { kind: 'task', title: 'Plain synthetic item' });
+  const rows: Record<
+    string,
+    { activity_key: string | null; handoff: unknown; state: string; result: string }
+  > = {
+    stopped: {
+      activity_key: `${randomUUID()}:project:alpha:${stopped.id}`,
+      handoff: null,
+      state: 'cancelled',
+      result: '',
+    },
+    guarded: {
+      activity_key: `${randomUUID()}:project:alpha:${guarded.id}`,
+      handoff: { open: 'not a list' },
+      state: 'cancelled',
+      result: 'The money gate refused the synthetic step',
+    },
+    plain: {
+      activity_key: `${randomUUID()}:project:alpha:${plain.id}`,
+      handoff: null,
+      state: 'done',
+      result: 'Synthetic result',
+    },
+    outside: {
+      activity_key: `${randomUUID()}:weekly-report`,
+      handoff: { open: ['Synthetic follow-up'] },
+      state: 'cancelled',
+      result: 'Synthetic reason',
+    },
+  };
+  const pool = {
+    query: async (_text: string, values: unknown[]) => {
+      const row = rows[String(values[0])];
+      return { rows: row && values[1] === 'owner-a' ? [row] : [] };
+    },
+  } as unknown as Parameters<typeof recordTaskHandoff>[0];
+  const before = store.rows.length;
+  assert.equal(await recordTaskHandoff(pool, 'owner-a', store.memory, 'outside'), 0);
+  assert.equal(await recordTaskHandoff(pool, 'owner-a', store.memory, 'plain'), 0);
+  assert.equal(await recordTaskHandoff(pool, 'owner-b', store.memory, 'stopped'), 0);
+  assert.equal(store.rows.length, before);
+  assert.equal(await recordTaskHandoff(pool, 'owner-a', store.memory, 'stopped'), 1);
+  assert.equal(await recordTaskHandoff(pool, 'owner-a', store.memory, 'guarded'), 1);
+  assert.equal(await recordTaskHandoff(pool, 'owner-a', store.memory, 'stopped'), 0);
+  assert.deepEqual(
+    store.rows
+      .filter((row) => row.source === 'handoff')
+      .map((row) => [row.kind, row.title, row.body, row.refId]),
+    [
+      ['reflection', `cancelled: ${cancelledFallback}`, '', stopped.id],
+      ['reflection', `cancelled: ${cancelledFallback}`, '', guarded.id],
+    ],
+  );
 });
