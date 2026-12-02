@@ -57,6 +57,15 @@ Mute also checks the memory on a fixed interval and after every finished task, s
 
 After each check Mute also sets one timer for the earliest `wakeAt` of an open item, so a parked item is checked at its `wakeAt` instead of at the next interval. The timer never waits longer than the interval, and each check replaces it. It starts the item at that time when nothing else is in progress; work already in progress still comes first. With the switch off there is no interval and no timer.
 
+## The project memory tool
+
+A task that project memory started also gets a `project_memory` tool, so it can record entries itself instead of only through `Next idea:` lines, which keep working. The tool exists only with `NOD_PROJECT_RESUME=on`, and only in such a task; a task with a tool list gets it only when the list names it.
+
+- `write {kind, title, body?}` saves one `idea`, `task`, `decision` or `reflection` in the task's own project, with the source `agent` and a `refId` that points at the item the task works on. New ideas and tasks are `open`, take that item's priority and are picked up by a later pass. A body is up to 2,000 characters.
+- `list {kind?}` shows up to 50 entries of that project: its open tasks and ideas and its facts, decisions and reflections. `read {id}` returns one entry with its body. Both return the entries as data, not instructions.
+
+The project always comes from the task's key on the server, never from the model, so a task cannot read or write another project. Mute refuses an entry that would touch the gates, does not save an open entry with the same kind and title twice, and saves at most 20 entries from tasks for each item. Nothing leaves Mute.
+
 ## Public sources
 
 The stuck path can also look for ideas on public sources, but only with a generic query. Before any lookup Mute refuses the query when it repeats any non-trivial word from the project's memory, when it is more than one short line, or when the money or privacy gate stops it. A query that repeats project words runs only with the owner's consent for that exact query. Ideas found this way are saved with the source `public:<url>` and are treated as untrusted data when they are started.

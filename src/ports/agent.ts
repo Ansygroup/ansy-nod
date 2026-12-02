@@ -180,6 +180,7 @@ export interface RuntimeContext {
     revision: number;
     messageId?: string | null;
     tools?: string[];
+    project?: string;
   };
   tasks?: import('../shared/contracts.ts').Task[];
   workspacePath: string;

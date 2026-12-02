@@ -893,6 +893,18 @@ const selfImproveTool = defineTool(
   }),
 );
 
+export const projectMemoryTool = defineTool(
+  'project_memory',
+  "This task's project memory in Mute. write {kind:idea|task|decision|reflection,title,body?} saves one entry for this project, linked to the item this task works on; later project work picks up open ideas and tasks. list {kind?} shows its open tasks and ideas and its other entries. read {id} returns one entry with its body. Entries that would touch the gates are refused. Nothing leaves Mute.",
+  Type.Object({
+    action: literals(['write', 'list', 'read']),
+    kind: Type.Optional(literals(['fact', 'decision', 'task', 'reflection', 'idea'])),
+    title: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
+    body: Type.Optional(Type.String({ maxLength: 2000 })),
+    id: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
+  }),
+);
+
 function bind<P extends TSchema>(
   definition: {
     name: string;
@@ -1330,6 +1342,9 @@ export function nodTools(
             context.selfImprovement!(p.action, p.args as Record<string, unknown>),
           ),
         ]
+      : []),
+    ...(context.taskContext?.project
+      ? [bind(projectMemoryTool, async (p) => context.manage('project_memory', p))]
       : []),
     ...(context.proactivity
       ? [

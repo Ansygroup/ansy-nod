@@ -41,7 +41,7 @@ import {
 } from './turn-chain.ts';
 import { resemblesTaskAcknowledgement } from '../shared/task-ack.ts';
 import { bareConfirmationAnswer } from './owner-instructions.ts';
-import { taskHandoff } from './task-handoff.ts';
+import { projectOfKey, taskHandoff } from './task-handoff.ts';
 
 const now = z.string().trim().min(1);
 const waits = z.array(
@@ -955,6 +955,7 @@ export function createTasks(options: {
       )
     ).rows[0];
     if (!row) return;
+    const project = projectOfKey(row.activity_key)?.project;
     return {
       id: row.id,
       title: row.title,
@@ -963,6 +964,7 @@ export function createTasks(options: {
       revision: row.revision,
       messageId: row.message_id,
       ...(Array.isArray(row.tools) ? { tools: row.tools as string[] } : {}),
+      ...(project ? { project } : {}),
     };
   }
 
