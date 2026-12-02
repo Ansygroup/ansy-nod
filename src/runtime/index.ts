@@ -127,6 +127,17 @@ const browserTools = new Set(['browser', 'browser_run', 'sign_in', 'pay']);
 const confirmationNotice = 'The confirmation question is in chat. Wait for the reply.';
 const reportingTools = new Set(['ask_user', 'send_message', 'share_file']);
 const reportingTaskActions = new Set(['finish', 'list', 'stop', 'update']);
+
+function taskToolAllowed(allowed: readonly string[], name: string) {
+  if (reportingTools.has(name) || name === 'task') return true;
+  return allowed.some(
+    (entry) =>
+      entry === name ||
+      (entry.startsWith('mcp__') &&
+        !entry.slice(5).includes('__') &&
+        name.startsWith(`${entry}__`)),
+  );
+}
 const limitActions = new Set(['usage_get', 'limits_update']);
 const dollars = (value: number) => `$${Number.isInteger(value) ? value : value.toFixed(2)}`;
 const delimitedTools = new Set([
@@ -626,6 +637,11 @@ export function createAgentRuntime(dependencies: {
               'This tool is unavailable in proactive work. Only supported reads and private preparation are allowed.',
             );
         }
+        const allowedTools = context.taskContext?.tools;
+        if (allowedTools && !taskToolAllowed(allowedTools, name))
+          throw new Error(
+            `This task may use only these tools: ${allowedTools.join(', ')}. The ${label} tool is not on that list, so it was not run.`,
+          );
         if (
           context.spendingLimitReached &&
           !reportingTools.has(name) &&

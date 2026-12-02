@@ -179,6 +179,7 @@ export interface RuntimeContext {
     doneWhen: string;
     revision: number;
     messageId?: string | null;
+    tools?: string[];
   };
   tasks?: import('../shared/contracts.ts').Task[];
   workspacePath: string;

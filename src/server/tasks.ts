@@ -80,6 +80,7 @@ const input = z.discriminatedUnion('action', [
       waitingFor: waits.optional(),
       nextCheck: nextCheck.optional(),
       model: modelSelectionInput.optional(),
+      tools: z.array(z.string().trim().min(1).max(200)).min(1).max(100).optional(),
     })
     .strict(),
   z
@@ -635,8 +636,8 @@ export function createTasks(options: {
             );
       const sessionId = independent ? id : current.session_id;
       await client.query(
-        `INSERT INTO tasks(id,owner_id,turn_id,session_id,source_message_id,message_id,title,done_when,brief,now_text,steps,waiting_for,next_check,applied_revision,activity_key,model)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+        `INSERT INTO tasks(id,owner_id,turn_id,session_id,source_message_id,message_id,title,done_when,brief,now_text,steps,waiting_for,next_check,applied_revision,activity_key,model,tools)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
         [
           id,
           ownerId,
@@ -654,6 +655,7 @@ export function createTasks(options: {
           independent ? 0 : 1,
           current.proactive ? `${turn.threadId}:${request.key}` : null,
           model ? JSON.stringify(model) : null,
+          request.tools ? JSON.stringify([...new Set(request.tools)]) : null,
         ],
       );
       if (independent) {
@@ -945,6 +947,7 @@ export function createTasks(options: {
       doneWhen: row.done_when,
       revision: row.revision,
       messageId: row.message_id,
+      ...(Array.isArray(row.tools) ? { tools: row.tools as string[] } : {}),
     };
   }
 
@@ -965,6 +968,7 @@ export function createTasks(options: {
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS brief text NOT NULL DEFAULT '';
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS activity_key text;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS model jsonb;
+      ALTER TABLE tasks ADD COLUMN IF NOT EXISTS tools jsonb;
       CREATE UNIQUE INDEX IF NOT EXISTS tasks_activity ON tasks(owner_id,activity_key) WHERE activity_key IS NOT NULL;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS steps jsonb NOT NULL DEFAULT '[]';
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS step_index integer NOT NULL DEFAULT 0;
