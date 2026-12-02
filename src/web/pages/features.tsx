@@ -324,7 +324,7 @@ function LiveCard({ title, fetcher }: { title: string; fetcher: () => Promise<st
 export function Features() {
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = 'Features · Nod';
+    document.title = 'Features · Mute';
     return () => {
       document.title = previousTitle;
     };
