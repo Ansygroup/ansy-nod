@@ -214,6 +214,99 @@ test('a stopped call hangs up and is logged as cancelled', async () => {
   assert.equal(usage[0]!.status, 'cancelled');
 });
 
+function stoppableServerCalls() {
+  const usage: ProviderUsageEvent[] = [];
+  const approved = new Set<string>();
+  const claimed = new Set<string>();
+  let held = 0;
+  const pool = {
+    query: async (sql: string, params: unknown[]) => {
+      if (sql.startsWith('SELECT id,args FROM approvals'))
+        return {
+          rows: approved.has(String(params[1]))
+            ? [{ id: `approval-${params[1]}`, args: echoCall }]
+            : [],
+        };
+      if (sql.startsWith('UPDATE approvals')) {
+        const fresh = !claimed.has(String(params[0]));
+        claimed.add(String(params[0]));
+        return { rows: [], rowCount: fresh ? 1 : 0 };
+      }
+      return assert.fail(`unexpected query: ${sql}`);
+    },
+  } as unknown as pg.Pool;
+  const calls = createServerVoiceCalls({
+    telephony: createLoopbackTelephony(),
+    pool,
+    ownerId: 'voice-owner',
+    review: async () => ({ truthful: true }),
+    record: (event) => usage.push(event),
+    lane: async () => {
+      if (held >= 1) return undefined;
+      held += 1;
+      return async () => {
+        held -= 1;
+      };
+    },
+  });
+  const turn = () => {
+    const ref = { turnId: randomUUID(), sourceMessageId: null };
+    approved.add(ref.turnId);
+    return ref;
+  };
+  return { calls, usage, turn, held: () => held };
+}
+
+test('stopping the turn that placed a call hangs it up, frees the lane and logs it once', async () => {
+  const { calls, usage, turn, held } = stoppableServerCalls();
+  const first = turn();
+  const stopFirst = new AbortController();
+  const placed = await calls.place(echoCall, first, stopFirst.signal);
+  assert.equal(placed.status, 'started');
+  if (placed.status !== 'started') return;
+  assert.equal(held(), 1);
+  assert.equal(await calls.hangup([randomUUID()]), 0);
+  assert.equal(placed.call.session.state(), 'answered');
+  stopFirst.abort();
+  assert.equal(await placed.call.ended, 'cancelled');
+  assert.equal(placed.call.session.state(), 'ended');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(held(), 0);
+  assert.equal(usage.length, 1);
+  assert.equal(usage[0]!.status, 'cancelled');
+  assert.equal(usage[0]!.turnId, first.turnId);
+  assert.ok(usage[0]!.durationMs < echoCall.maxMinutes * 60_000);
+  assert.equal(await calls.hangup(), 0);
+  assert.equal(usage.length, 1);
+});
+
+test('the owner Stop hangs up a call that outlived its turn, and a finished call stays as it was', async () => {
+  const { calls, usage, turn, held } = stoppableServerCalls();
+  const first = turn();
+  const placed = await calls.place(echoCall, first, new AbortController().signal);
+  assert.equal(placed.status, 'started');
+  if (placed.status !== 'started') return;
+  assert.equal(await calls.hangup([randomUUID()]), 0);
+  assert.equal(placed.call.session.state(), 'answered');
+  assert.equal(await calls.hangup(), 1);
+  assert.equal(await placed.call.ended, 'cancelled');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(held(), 0);
+  assert.equal(usage.length, 1);
+  assert.equal(usage[0]!.status, 'cancelled');
+
+  const second = turn();
+  const done = await calls.place(echoCall, second);
+  assert.equal(done.status, 'started');
+  if (done.status !== 'started') return;
+  assert.equal(await done.call.hangup(), 'completed');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(await calls.hangup([second.turnId]), 0);
+  assert.equal(held(), 0);
+  assert.equal(usage.length, 2);
+  assert.equal(usage[1]!.status, 'succeeded');
+});
+
 test('server voice calls stay off unless NOD_VOICE_CALLS is on and wire only the loopback line', async () => {
   assert.equal(voiceCallsEnabled({}), false);
   assert.equal(voiceCallsEnabled({ NOD_VOICE_CALLS: 'true' }), false);

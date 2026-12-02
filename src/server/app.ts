@@ -295,6 +295,7 @@ export interface AppDependencies {
   activity?: () => Promise<Activity[]>;
   planningTasks?: () => string | undefined;
   phoneOffer?: () => Promise<PhoneOffer | undefined>;
+  hangupCalls?: () => Promise<unknown>;
   rateLimit?: boolean;
 }
 
@@ -819,7 +820,10 @@ export async function createApp(dependencies: AppDependencies = {}) {
     const capture = snapshotAnalytics(dependencies.analytics);
     return audioMessages.pause(async () => {
       const { browsers } = await stopThread(capture);
-      await Promise.allSettled(browsers.map((id) => dependencies.computer?.clear(id)));
+      await Promise.allSettled([
+        ...browsers.map((id) => dependencies.computer?.clear(id)),
+        dependencies.hangupCalls?.(),
+      ]);
       return { ok: true };
     });
   });
