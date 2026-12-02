@@ -38,6 +38,11 @@ import {
 } from '../src/web/components/attachment-frame.tsx';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createAgentBrowserComputer } from '../src/providers/agent-browser/index.ts';
+import Fastify from 'fastify';
+import { registerLocalAccess } from '../src/server/access.ts';
+import { registerWeather } from '../src/server/weather.ts';
+import { createPublicWeather } from '../src/providers/public-web/weather.ts';
+import type { PreviewRequest } from '../src/providers/public-web/link-preview.ts';
 
 const render = (text: string) => renderToStaticMarkup(createElement(MessageText, { text }));
 
@@ -1654,4 +1659,168 @@ test('the browser proxy refuses a WebSocket upgrade to a private destination', a
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
+});
+
+const wttr = (temp = '24', humidity = '40', description = 'Sunny') =>
+  Buffer.from(
+    JSON.stringify({
+      current_condition: [
+        { temp_C: temp, humidity, weatherDesc: [{ value: description }], FeelsLikeC: '25' },
+      ],
+      weather: [{ date: '2026-01-01' }],
+    }),
+  );
+
+test('weather reads only the pinned public wttr.in address and keeps the three card fields', async () => {
+  const calls: Array<{ url: string; address: string; purpose?: string; maxBytes: number }> = [];
+  const request: PreviewRequest = async ({ url, address, purpose, maxBytes }) => {
+    calls.push({ url: url.href, address, purpose, maxBytes });
+    return { status: 200, headers: { 'content-type': 'application/json' }, body: wttr() };
+  };
+  const weather = createPublicWeather({ resolver: addresses, request });
+  assert.deepEqual(await weather.current('New Cairo, Egypt'), {
+    tempC: 24,
+    humidity: 40,
+    description: 'Sunny',
+  });
+  assert.deepEqual(await weather.current('القاهرة'), {
+    tempC: 24,
+    humidity: 40,
+    description: 'Sunny',
+  });
+  assert.deepEqual(calls, [
+    {
+      url: 'https://wttr.in/New%20Cairo%2C%20Egypt?format=j1',
+      address: '93.184.216.34',
+      purpose: 'download',
+      maxBytes: 256 * 1024,
+    },
+    {
+      url: `https://wttr.in/${encodeURIComponent('القاهرة')}?format=j1`,
+      address: '93.184.216.34',
+      purpose: 'download',
+      maxBytes: 256 * 1024,
+    },
+  ]);
+  let requested = false;
+  const privateWeather = createPublicWeather({
+    resolver: async () => [{ address: '10.0.0.2', family: 4 }],
+    request: async () => {
+      requested = true;
+      return { status: 200, headers: {}, body: wttr() };
+    },
+  });
+  await assert.rejects(privateWeather.current('Cairo'), /Private network destinations/);
+  assert.equal(requested, false);
+  for (const result of [
+    { status: 503, headers: {}, body: wttr() },
+    { status: 302, headers: { location: 'https://example.com/' }, body: new Uint8Array() },
+    { status: 200, headers: { 'content-encoding': 'gzip' }, body: wttr() },
+    { status: 200, headers: {}, body: Buffer.from('Unknown location') },
+    { status: 200, headers: {}, body: wttr('n/a') },
+  ])
+    await assert.rejects(
+      createPublicWeather({ resolver: addresses, request: async () => result }).current('Cairo'),
+    );
+  const slow = createPublicWeather({
+    resolver: addresses,
+    timeoutMs: 20,
+    request: ({ signal }) =>
+      new Promise((_resolve, reject) =>
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
+      ),
+  });
+  await assert.rejects(slow.current('Cairo'));
+});
+
+test('the weather route sits behind owner access, validates the place and caches answers', async (t) => {
+  const key = 'k'.repeat(43);
+  const requested: string[] = [];
+  let failing = false;
+  let clock = 1_000;
+  const app = Fastify();
+  registerLocalAccess(app, 4310, { key });
+  registerWeather(
+    app,
+    {
+      async current(location) {
+        requested.push(location);
+        if (failing) throw new Error('Synthetic upstream outage');
+        return { tempC: 24, description: 'Sunny', humidity: 40 };
+      },
+    },
+    { now: () => clock, maxEntries: 2 },
+  );
+  t.after(() => app.close());
+  const owner = { host: 'localhost:4310', cookie: `nod-access-4310=${key}` };
+  const get = (url: string, headers: Record<string, string> = owner) =>
+    app.inject({ method: 'GET', url, headers });
+  for (const headers of [
+    { host: 'localhost:4310' },
+    { host: 'localhost:4310', cookie: `nod-access-4310=${'x'.repeat(43)}` },
+  ] as Record<string, string>[])
+    assert.equal((await get('/api/weather', headers)).statusCode, 401);
+  assert.equal(
+    (await get('/api/weather', { ...owner, origin: 'https://attacker.example' })).statusCode,
+    403,
+  );
+  assert.equal(
+    (await get('/api/weather', { ...owner, host: 'attacker.example:4310' })).statusCode,
+    403,
+  );
+  assert.deepEqual(requested, []);
+  const first = await get('/api/weather');
+  assert.equal(first.statusCode, 200);
+  assert.deepEqual(first.json(), {
+    location: 'Cairo',
+    tempC: 24,
+    description: 'Sunny',
+    humidity: 40,
+  });
+  assert.equal((await get('/api/weather?location=cairo')).statusCode, 200);
+  assert.equal((await get('/api/weather?location=%20CAIRO%20')).json().location, 'CAIRO');
+  assert.deepEqual(requested, ['Cairo']);
+  assert.equal(
+    (await get(`/api/weather?location=${encodeURIComponent('القاهرة الجديدة')}`)).json().location,
+    'القاهرة الجديدة',
+  );
+  assert.equal((await get('/api/weather?location=New%20York,%20US-East')).statusCode, 200);
+  assert.deepEqual(requested, ['Cairo', 'القاهرة الجديدة', 'New York, US-East']);
+  for (const location of [
+    '',
+    '   ',
+    '../etc/passwd',
+    'Cairo?format=3',
+    'Cairo/Moon',
+    '127.0.0.1',
+    '@example.com',
+    '<script>',
+    '---',
+    'a'.repeat(65),
+  ]) {
+    const response = await get(`/api/weather?location=${encodeURIComponent(location)}`);
+    assert.equal(response.statusCode, 400, location);
+    assert.match(response.json().error, /letters, spaces, commas or hyphens/);
+  }
+  assert.equal((await get('/api/weather?location=Cairo&location=Giza')).statusCode, 400);
+  assert.equal(requested.length, 3);
+  clock += 600_001;
+  failing = true;
+  const failed = await get('/api/weather');
+  assert.equal(failed.statusCode, 502);
+  assert.deepEqual(failed.json(), {
+    error: 'Weather is unavailable right now. Try again in a few minutes.',
+  });
+  assert.doesNotMatch(failed.body, /Synthetic|outage/);
+  failing = false;
+  assert.equal((await get('/api/weather')).statusCode, 200);
+  assert.deepEqual(requested.slice(3), ['Cairo', 'Cairo']);
+  const none = Fastify();
+  registerLocalAccess(none, 4310, { key });
+  registerWeather(none, undefined);
+  t.after(() => none.close());
+  assert.equal(
+    (await none.inject({ method: 'GET', url: '/api/weather', headers: owner })).statusCode,
+    503,
+  );
 });
