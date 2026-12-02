@@ -26,6 +26,7 @@ import './components/integration-card.css';
 import './components/app-connection-dialog.css';
 import './pages/channels.css';
 import './pages/tasks.css';
+import './pages/templates.css';
 import './pages/memory.css';
 import './pages/usage.css';
 import './pages/plan-controls.css';

@@ -65,7 +65,7 @@ interface DraftAttachment {
 }
 
 export interface ComposerHandle {
-  focus(): void;
+  focus(position?: 'end'): void;
   hasDraft(): boolean;
   prependText(value: string): boolean;
   upload(files: File[]): void;
@@ -212,8 +212,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   useEffect(() => {
     if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr);
   }, [editor, placeholder]);
-  function focus() {
-    if (editor && !editor.isDestroyed) editor.commands.focus(undefined, { scrollIntoView: false });
+  function focus(position?: 'end') {
+    if (editor && !editor.isDestroyed) editor.commands.focus(position, { scrollIntoView: false });
   }
   function restoreFocus() {
     if (document.activeElement === document.body || form.current?.contains(document.activeElement))

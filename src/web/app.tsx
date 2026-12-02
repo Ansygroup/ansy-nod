@@ -31,6 +31,8 @@ const Scheduled = lazyPage(() => import('./pages/tasks').then((m) => ({ default:
 const PreparedWork = lazyPage(() => import('./pages/prepared').then((m) => ({ default: m.PreparedWork as AnyComponent })));
 const BrowserWindow = lazyPage(() => import('./pages/browser').then((m) => ({ default: m.BrowserWindow as AnyComponent })));
 const Privacy = lazyPage(() => import('./pages/privacy').then((m) => ({ default: m.Privacy as AnyComponent })));
+const Templates = lazyPage(() => import('./pages/templates').then((m) => ({ default: m.Templates as AnyComponent })));
+import { taskTemplates } from './lib/task-templates';
 import { visibleFeatures as featureList } from './pages/features';
 const Onboarding = lazyPage(() => import('./pages/onboarding').then((m) => ({ default: m.Onboarding as AnyComponent })));
 import { SetupProgress } from './components/setup-progress';
@@ -165,6 +167,11 @@ function Workspace({
     setChatRequests((current) => [...current, { id: crypto.randomUUID(), text }]);
     navigate('/');
   };
+  const [chatDraft, setChatDraft] = useState<{ id: string; text: string }>();
+  const draftInChat = (text: string) => {
+    setChatDraft({ id: crypto.randomUUID(), text });
+    navigate('/');
+  };
   useEffect(() => subscribeDesktopFocusMessage(setNotificationTarget), []);
   useEffect(() => {
     if (notificationTarget === undefined || (notificationTarget && !state)) return;
@@ -283,6 +290,10 @@ function Workspace({
                   onRequestHandled={(id) =>
                     setChatRequests((current) => current.filter((request) => request.id !== id))
                   }
+                  requestedDraft={chatDraft}
+                  onDraftHandled={(id) =>
+                    setChatDraft((current) => (current?.id === id ? undefined : current))
+                  }
                 />
               ) : error ? (
                 <div className="initial-loading">
@@ -305,6 +316,7 @@ function Workspace({
               <Apps key={session.user!.id} configuration={state?.configuration} onAsk={askInChat} />
             )}
             {path === '/channels' && <Channels />}
+            {path === '/templates' && <Templates onDraft={draftInChat} />}
             {path === '/tasks' && (
               <Scheduled onAsk={askInChat} activity={connected ? state?.activity : undefined} />
             )}
@@ -346,6 +358,15 @@ function Workspace({
               keywords: feature.description,
               hint: 'run',
               run: () => askInChat(`Run ${feature.command}`),
+            }),
+          ),
+          ...taskTemplates.map(
+            (template): PaletteAction => ({
+              id: `template-${template.id}`,
+              label: `Template: ${template.title}`,
+              keywords: `${template.project} ${template.summary}`,
+              hint: 'draft',
+              run: () => draftInChat(template.brief),
             }),
           ),
         ]}
