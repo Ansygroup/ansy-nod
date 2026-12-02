@@ -9129,6 +9129,100 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
     assert.equal(result.exitCode, 0, result.stdout + result.stderr);
   });
 
+  test('the tasks board lists running work by start time and upcoming schedules by next run', async () => {
+    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+      timeoutMs: 60_000,
+      input: String.raw`
+      import assert from 'node:assert/strict';
+      import { JSDOM } from 'jsdom';
+      const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://nod.fixture.invalid/tasks', pretendToBeVisual: true });
+      Object.assign(globalThis, { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage,
+        IS_REACT_ACT_ENVIRONMENT: true, getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+        requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window), cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window) });
+      for (const name of ['Node', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLTextAreaElement', 'HTMLButtonElement', 'Event', 'CustomEvent', 'MutationObserver', 'NodeFilter', 'DocumentFragment']) globalThis[name] = dom.window[name];
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });
+      window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+      window.HTMLElement.prototype.scrollIntoView = function() {};
+      const at = minutes => new Date(Date.now() + minutes * 60_000).toISOString();
+      const task = (id, title, status, created) => ({ id, title, doneWhen: '', now: '', result: '', status, question: null,
+        waitingFor: [], nextCheck: null, createdAt: at(created), updatedAt: at(created), closedAt: status === 'done' ? at(-1) : null });
+      const schedule = (id, title, extra) => ({ id, title, prompt: 'Synthetic prompt', kind: 'recurring', cron: '0 9 * * *', runAt: null,
+        timeZone: 'UTC', enabled: true, revision: 1, nextRun: null, lastRun: null, activeRun: null, baselineObservation: null,
+        watch: null, model: null, monthlyUsd: null, ...extra });
+      const fixtures = {
+        busy: {
+          tasks: [task('t-new', 'Synthetic newer task', 'working', -5), task('t-old', 'Synthetic queued task', 'queued', -90),
+            task('t-ask', 'Synthetic question task', 'needs_you', -30), task('t-done', 'Synthetic finished task', 'done', -200)],
+          schedules: [schedule('s-late', 'Synthetic weekly review', { cron: '0 9 * * 1', nextRun: at(600) }),
+            schedule('s-soon', 'Synthetic morning summary', { nextRun: at(60) }),
+            schedule('s-paused', 'Synthetic paused check', { enabled: false, nextRun: at(30) }),
+            schedule('s-run', 'Synthetic running report', { enabled: false, activeRun: { turnId: 'turn-s', status: 'running', createdAt: at(-20), questionMessageId: null } })],
+        },
+        quiet: { tasks: [task('t-done', 'Synthetic finished task', 'done', -200)], schedules: [schedule('s-paused', 'Synthetic paused check', { enabled: false })] },
+      };
+      let current = fixtures.busy;
+      globalThis.fetch = async (path, options = {}) => {
+        assert.equal(options.method ?? 'GET', 'GET');
+        if (path === '/api/tasks') return Response.json(current.tasks);
+        if (path === '/api/schedules') return Response.json(current.schedules);
+        if (path === '/api/models') return Response.json({ connections: [], selection: null });
+        if (path === '/api/usage/work') return Response.json({ lanes: {}, schedules: {}, tasks: {}, own: [] });
+        return Response.json(path.startsWith('/api/schedule-runs') ? { runs: [], nextCursor: null } : []);
+      };
+      const { createElement, act } = await import('react');
+      const { createRoot } = await import('react-dom/client');
+      const { Scheduled } = await import('./src/web/pages/tasks.tsx');
+      const { pageDataCache } = await import('./src/web/lib/page-data-cache.ts');
+      const { setRequestAccount } = await import('./src/web/lib/api.ts');
+      setRequestAccount('synthetic-owner');
+      const activity = [
+        { turnId: 'turn-t', taskId: 't-new', title: 'Synthetic newer task', step: null, site: null, since: at(-3), doing: 'tool', quietSince: at(-1) },
+        { turnId: 'turn-c', taskId: null, title: null, step: null, site: null, since: at(-45), doing: 'model', quietSince: at(-1) },
+        { turnId: 'turn-b', taskId: null, title: null, step: null, site: null, since: at(-10), doing: 'model', quietSince: at(-1), background: true },
+      ];
+      const root = createRoot(document.querySelector('#root'));
+      const settle = async check => {
+        for (let i = 0; i < 100 && !check(); i++)
+          await act(async () => new Promise(resolve => setTimeout(resolve, 10)));
+        assert.ok(check(), 'Expected the board to settle');
+      };
+      const group = id => document.querySelector('[aria-labelledby="' + id + '"]');
+      const titles = id => [...group(id).querySelectorAll('li .tasks-board-title')].map(item => item.textContent);
+      try {
+        await act(async () => root.render(createElement(Scheduled, { onAsk() {}, activity })));
+        await settle(() => document.querySelector('.tasks-board') && document.querySelector('.schedule-row'));
+        assert.deepEqual(titles('tasks-board-running'), ['Synthetic queued task', 'Chat reply', 'Synthetic running report', 'Background work', 'Synthetic newer task']);
+        assert.match(group('tasks-board-running').querySelector('button[aria-label="Open chat for Background work"]')?.textContent ?? '', /Open chat/);
+        assert.match(group('tasks-board-running').querySelector('button[aria-label="Open for Synthetic running report"]').closest('li').textContent, /Schedule · Working · started .+, 20 min/);
+        assert.deepEqual(titles('tasks-board-scheduled'), ['Synthetic morning summary', 'Synthetic weekly review']);
+        assert.match(group('tasks-board-running').querySelector('li').textContent, /Task · Queued · started .+, 1 h 30 min/);
+        assert.match(group('tasks-board-scheduled').querySelector('li').textContent, /next .+ · /);
+        assert.equal(document.querySelector('.tasks-board [role="status"]').textContent, '5 running now');
+        const open = [...group('tasks-board-scheduled').querySelectorAll('button')][1];
+        await act(async () => open.click());
+        assert.equal(document.activeElement, document.querySelector('#schedule-s-late h2 button'));
+        const openRunning = group('tasks-board-running').querySelector('button[aria-label="Open for Synthetic running report"]');
+        await act(async () => openRunning.click());
+        assert.ok(document.querySelector('#schedule-s-run').closest('details').open);
+        current = fixtures.quiet;
+        await act(async () => root.render(createElement(Scheduled, { onAsk() {}, activity: [] })));
+        await act(async () => { await pageDataCache.refresh('/api/tasks', true); await pageDataCache.refresh('/api/schedules', true); });
+        await settle(() => !group('tasks-board-running')?.querySelector('li') && !group('tasks-board-scheduled')?.querySelector('li'));
+        assert.ok(group('tasks-board-running').querySelector('.tasks-board-empty'));
+        assert.ok(group('tasks-board-scheduled').querySelector('.tasks-board-empty'));
+        assert.equal(document.querySelector('.tasks-board [role="status"]').textContent, 'Nothing running now');
+        assert.equal(document.body.textContent.split('Nothing is scheduled').length - 1, 1);
+        assert.ok(!document.body.textContent.includes('No upcoming schedules'));
+      } finally {
+        await act(async () => root.unmount());
+        pageDataCache.clear();
+        dom.window.close();
+      }
+    `,
+    });
+    assert.equal(result.exitCode, 0, result.stdout + result.stderr);
+  });
+
   test('a verified app connection opens chat only on request and keeps private details out of analytics', async () => {
     const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
       timeoutMs: 60_000,
@@ -9816,6 +9910,161 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       } finally {
         clearGuard();
         unsubscribe();
+        dom.window.close();
+      }
+    `,
+    });
+    assert.equal(result.exitCode, 0, result.stderr || result.stdout);
+  });
+
+  test('retired features page redirects home and leaves hidden tools out of the palette list', async () => {
+    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+      timeoutMs: 60_000,
+      input: String.raw`
+      import assert from 'node:assert/strict';
+      import { JSDOM } from 'jsdom';
+      const dom = new JSDOM('', { url: 'https://nod.fixture.invalid/features' });
+      Object.assign(globalThis, { window: dom.window, PopStateEvent: dom.window.PopStateEvent });
+      const { currentPath, navigate, navigationShortcut, redirectedPath, sidebarItems, subscribeNavigation } =
+        await import('./src/web/lib/navigation.ts');
+      const { features, visibleFeatures } = await import('./src/web/pages/features.tsx');
+      const seen = [];
+      let unsubscribe = () => {};
+      try {
+        assert.equal(sidebarItems.some((item) => item.path === '/features'), false);
+        const shortcut = { metaKey: false, ctrlKey: true, shiftKey: false, altKey: false, key: '7', repeat: false, isComposing: false };
+        assert.deepEqual(navigationShortcut(shortcut, false), { type: 'navigate', path: '/templates' });
+        assert.equal(redirectedPath('/features'), '/');
+        assert.equal(redirectedPath('/apps'), null);
+        const length = window.history.length;
+        assert.equal(currentPath(), '/');
+        assert.equal(window.location.pathname, '/');
+        assert.equal(window.history.length, length);
+        unsubscribe = subscribeNavigation(() => seen.push(currentPath()));
+        navigate('/apps');
+        navigate('/features');
+        assert.deepEqual(seen, ['/apps', '/']);
+        assert.equal(window.location.pathname, '/');
+        const hidden = ['HN top', 'RAG chunker', 'Spec kit', 'Design review', 'Lead score', 'Link check'];
+        const kept = ['Prayer times', 'Next prayer', 'Adhkar', 'Quran verse of the day', 'Hadith of the day', 'Quick note', 'Reminders', 'Pomodoro', 'Currency convert', 'Summarize URL', 'Price watch'];
+        const names = visibleFeatures.map((feature) => feature.name);
+        for (const name of hidden) {
+          assert.ok(features.some((feature) => feature.name === name), name);
+          assert.equal(names.includes(name), false, name);
+        }
+        for (const name of kept) assert.ok(names.includes(name), name);
+        assert.equal(names.length, features.length - hidden.length);
+        assert.equal(names.some((name) => /weather|hacker news/i.test(name)), false);
+      } finally {
+        unsubscribe();
+        dom.window.close();
+      }
+    `,
+    });
+    assert.equal(result.exitCode, 0, result.stderr || result.stdout);
+  });
+
+  test('task templates prefill the chat composer without sending', async () => {
+    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+      timeoutMs: 60_000,
+      input: String.raw`
+      import assert from 'node:assert/strict';
+      import { JSDOM } from 'jsdom';
+      const dom = new JSDOM('<!doctype html><div id="root"></div>', {
+        url: 'https://nod.fixture.invalid/templates', pretendToBeVisual: true,
+      });
+      Object.assign(globalThis, {
+        window: dom.window, document: dom.window.document,
+        IS_REACT_ACT_ENVIRONMENT: true, localStorage: dom.window.localStorage,
+        getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+        requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+        cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+      });
+      for (const name of ['Node', 'NodeFilter', 'Element', 'HTMLElement', 'HTMLInputElement',
+        'HTMLButtonElement', 'MutationObserver', 'Event', 'KeyboardEvent', 'CustomEvent', 'DOMParser'])
+        globalThis[name] = dom.window[name];
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });
+      window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+      HTMLElement.prototype.scrollTo = () => {};
+      HTMLElement.prototype.scrollIntoView = () => {};
+      const rect = { x: 0, y: 0, left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+      HTMLElement.prototype.getBoundingClientRect = () => rect;
+      HTMLElement.prototype.getClientRects = () => [rect];
+      dom.window.Range.prototype.getBoundingClientRect = () => rect;
+      dom.window.Range.prototype.getClientRects = () => [rect];
+      const sent = [];
+      globalThis.fetch = async (path, options = {}) => {
+        if (path === '/api/apps') return Response.json([]);
+        if (path === '/api/trust') return Response.json({});
+        if (path === '/api/speech') return Response.json({ transcription: true });
+        if (path === '/api/onboarding/introduction') return Response.json({ messageId: null });
+        sent.push([path, options.body]);
+        return Response.json({});
+      };
+      const { createElement, act, useState, Fragment } = await import('react');
+      const { createRoot } = await import('react-dom/client');
+      const { Chat } = await import('./src/web/pages/chat.tsx');
+      const { Templates } = await import('./src/web/pages/templates.tsx');
+      const { taskTemplates } = await import('./src/web/lib/task-templates.ts');
+      const { sidebarItems } = await import('./src/web/lib/navigation.ts');
+      const draftKey = 'nod.chat-draft.synthetic-owner.synthetic-thread';
+      const earlier = 'Synthetic earlier draft';
+      localStorage.setItem(draftKey, JSON.stringify({ version: 1, text: earlier, reply: null, attachments: [], missing: [] }));
+      const state = {
+        threadId: 'synthetic-thread', turns: [], activity: [], tasks: [], verificationRequests: [],
+        configuration: { llmReady: true }, messages: [{
+          id: '00000000-0000-4000-8000-000000000801', role: 'assistant', text: 'Synthetic reply',
+          attachments: [], turnId: 'synthetic-turn', createdAt: '2026-10-26T12:00:00Z',
+        }],
+      };
+      function Shell() {
+        const [draft, setDraft] = useState();
+        const [chatVisible, setChatVisible] = useState(false);
+        return createElement(Fragment, null,
+          createElement('div', { hidden: !chatVisible }, createElement(Chat, {
+            ownerId: 'synthetic-owner', state, streams: {}, refresh: async () => {}, visible: chatVisible,
+            requestedDraft: draft, onDraftHandled: (id) => setDraft((current) => (current?.id === id ? undefined : current)),
+          })),
+          !chatVisible && createElement(Templates, { onDraft: (text) => {
+            setDraft({ id: crypto.randomUUID(), text });
+            setChatVisible(true);
+          } }));
+      }
+      const root = createRoot(document.getElementById('root'));
+      const settle = async (check, what) => {
+        for (let i = 0; i < 100 && !check(); i++)
+          await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+        assert.ok(check(), what);
+      };
+      const editor = () => document.querySelector('[contenteditable]');
+      try {
+        assert.ok(sidebarItems.some((item) => item.path === '/templates'));
+        assert.ok(taskTemplates.length >= 3 && taskTemplates.length <= 5);
+        await act(async () => root.render(createElement(Shell)));
+        await settle(() => editor()?.textContent === earlier, 'saved draft restored');
+        const cards = [...document.querySelectorAll('.template-list button')];
+        assert.equal(cards.length, taskTemplates.length);
+        cards.forEach((card, index) => {
+          const template = taskTemplates[index];
+          assert.equal(card.type, 'button');
+          assert.equal(card.getAttribute('aria-label'), null);
+          for (const part of [template.project, template.title, template.summary])
+            assert.ok(card.textContent.includes(part), part);
+          card.focus();
+          assert.equal(document.activeElement, card);
+        });
+        const chosen = taskTemplates[1];
+        await act(async () => cards[1].click());
+        await settle(() => editor()?.textContent.startsWith(chosen.brief.split('\n')[0]), 'brief prefilled');
+        await settle(() => JSON.parse(localStorage.getItem(draftKey)).text === chosen.brief + '\n\n' + earlier, 'draft saved');
+        assert.ok(editor().textContent.endsWith(earlier));
+        assert.ok(editor().contains(document.activeElement) || document.activeElement === editor());
+        const selection = window.getSelection();
+        assert.ok(selection.isCollapsed, 'brief is not selected');
+        await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+        assert.deepEqual(sent.filter(([path]) => path === '/api/messages'), []);
+      } finally {
+        await act(async () => root.unmount());
         dom.window.close();
       }
     `,

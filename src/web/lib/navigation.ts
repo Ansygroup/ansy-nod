@@ -1,4 +1,12 @@
-import { Blocks, CalendarClock, Gauge, MessageCircle, Send, Sparkles, Vault } from '../components/icons';
+import {
+  Blocks,
+  CalendarClock,
+  FileText,
+  Gauge,
+  MessageCircle,
+  Send,
+  Vault,
+} from '../components/icons';
 
 export const sidebarItems = [
   { path: '/', label: 'Chat', key: '1', icon: MessageCircle },
@@ -7,8 +15,22 @@ export const sidebarItems = [
   { path: '/channels', label: 'Channels', key: '4', icon: Send },
   { path: '/usage', label: 'Usage', key: '5', icon: Gauge },
   { path: '/vault', label: 'Vault', key: '6', icon: Vault },
-  { path: '/features', label: 'Features', key: '7', icon: Sparkles },
+  { path: '/templates', label: 'Templates', key: '7', icon: FileText },
 ] as const;
+
+const redirectedPaths: Record<string, string> = { '/features': '/' };
+
+export function redirectedPath(path: string) {
+  return Object.hasOwn(redirectedPaths, path) ? redirectedPaths[path] : null;
+}
+
+export function currentPath() {
+  const path = window.location.pathname;
+  const target = redirectedPath(path);
+  if (!target) return path;
+  window.history.replaceState(window.history.state, '', target);
+  return target;
+}
 
 type NavigationGuard = (path: string, proceed: () => void) => boolean;
 let navigationGuard: NavigationGuard | null = null;

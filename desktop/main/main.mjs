@@ -206,7 +206,6 @@ const settings = createSettingsStore(
     : safeStorage,
 );
 const analyticsConfiguration = createDesktopAnalytics(join(profileRoot, 'analytics-id'), {
-  packaged: app.isPackaged,
   env: process.env,
 });
 let appOpeningAt;
@@ -1725,7 +1724,7 @@ function captureFreshAppOpen() {
     !freshLocalProfile ||
     !app.isPackaged ||
     testInstall ||
-    process.env.NOD_ANALYTICS_ENABLED === 'false' ||
+    process.env.NOD_ANALYTICS_ENABLED !== 'true' ||
     process.env.NOD_ANALYTICS_ID ||
     freshAppOpenCapture
   )

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Sparkles } from '../components/icons';
+import { api } from '../lib/api';
 
 
 type LiveData = { label: string; lines: string[] } | null;
@@ -30,12 +31,10 @@ async function fetchPrayerTimes(): Promise<string[]> {
 }
 
 async function fetchWeather(): Promise<string[]> {
-  const res = await fetch('https://wttr.in/Cairo?format=j1');
-  const json = (await res.json()) as {
-    current_condition?: { temp_C?: string; weatherDesc?: { value: string }[]; humidity?: string }[];
-  };
-  const c = json.current_condition?.[0] ?? {};
-  return [`Cairo: ${c.temp_C ?? '?'}°C, ${c.weatherDesc?.[0]?.value ?? ''}, humidity ${c.humidity ?? '?'}%`];
+  const c = await api<{ location: string; tempC: number; description: string; humidity: number }>(
+    '/api/weather?location=Cairo',
+  );
+  return [`${c.location}: ${c.tempC}°C, ${c.description}, humidity ${c.humidity}%`];
 }
 
 async function fetchHn(): Promise<string[]> {
@@ -75,7 +74,12 @@ function LivePreview({ title, data }: { title: string; data: LiveData }) {
   );
 }
 
-export const features: { name: string; command: string; description: string }[] = [
+export const features: {
+  name: string;
+  command: string;
+  description: string;
+  hidden?: true;
+}[] = [
   {
     name: 'Daily briefing',
     command: 'node scripts/daily-briefing.mjs --city Cairo',
@@ -155,6 +159,7 @@ export const features: { name: string; command: string; description: string }[] 
     name: 'HN top',
     command: 'node scripts/hn-top.mjs --n 10',
     description: 'Top Hacker News stories with scores and links, via the official free HN API.',
+    hidden: true,
   },
   {
     name: 'Summarize URL',
@@ -220,6 +225,7 @@ export const features: { name: string; command: string; description: string }[] 
     name: 'RAG chunker',
     command: 'node scripts/chunk-text.mjs --file doc.md',
     description: 'Split long documents into overlapping chunks for retrieval; idea from MIT LangChain.',
+    hidden: true,
   },
   {
     name: 'Doc search',
@@ -230,21 +236,25 @@ export const features: { name: string; command: string; description: string }[] 
     name: 'Spec kit',
     command: 'node scripts/spec-init.mjs new "ميزة-جديدة"',
     description: 'Spec-driven development scaffolds (spec, plan, tasks) with a checker; idea from MIT spec-kit.',
+    hidden: true,
   },
   {
     name: 'Design review',
     command: 'node scripts/design-review.mjs check --dir site/',
     description: 'Agent-style design review (hierarchy, spacing, focus styles); idea from Apache-2.0 elephant-goldfish.',
+    hidden: true,
   },
   {
     name: 'Lead score',
     command: 'node scripts/lead-score.mjs score --seo 1 --conversion 0.8',
     description: 'Score prospect businesses 0-100 with classification; from the NEXORA scoring model.',
+    hidden: true,
   },
   {
     name: 'Link check',
     command: 'node scripts/link-check.mjs check --dir site/',
     description: 'Find and verify links in pages, report broken ones; idea from Apache-2.0 lychee.',
+    hidden: true,
   },
   {
     name: 'Slide deck',
@@ -287,16 +297,32 @@ export const features: { name: string; command: string; description: string }[] 
     description: 'Repair malformed JSON from model output instead of retrying; idea from ISC jsonrepair.',
   },
   {
+    name: 'Self-improve',
+    command: 'node scripts/skill-learn.mjs save --task "مهمة" --prompt "..." --score 4',
+    description: 'Log and recall the best-scoring prompts per task; idea from MIT Hermes Agent.',
+    arabic: 'تحسين ذاتي للبرومبتات',
+  },
+  {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
     description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
   },
 ];
 
+export const visibleFeatures = features.filter((feature) => !feature.hidden);
+
+const livePreviews: { title: string; fetcher: () => Promise<string[]>; hidden?: true }[] = [
+  { title: 'Prayer times (Cairo)', fetcher: fetchPrayerTimes },
+  { title: 'Weather', fetcher: fetchWeather, hidden: true },
+  { title: 'Top Hacker News', fetcher: fetchHn, hidden: true },
+];
+
+function LiveCard({ title, fetcher }: { title: string; fetcher: () => Promise<string[]> }) {
+  const data = useLive(fetcher, title);
+  return <LivePreview title={title} data={data} />;
+}
+
 export function Features() {
-  const prayer = useLive(fetchPrayerTimes, 'prayer');
-  const weather = useLive(fetchWeather, 'weather');
-  const hn = useLive(fetchHn, 'hn');
   useEffect(() => {
     const previousTitle = document.title;
     document.title = 'Features · Nod';
@@ -320,9 +346,11 @@ export function Features() {
           marginBottom: 8,
         }}
       >
-        <LivePreview title="Prayer times (Cairo)" data={prayer} />
-        <LivePreview title="Weather" data={weather} />
-        <LivePreview title="Top Hacker News" data={hn} />
+        {livePreviews
+          .filter((preview) => !preview.hidden)
+          .map((preview) => (
+            <LiveCard key={preview.title} title={preview.title} fetcher={preview.fetcher} />
+          ))}
       </div>
       <div
         style={{
@@ -332,7 +360,7 @@ export function Features() {
           marginTop: 20,
         }}
       >
-        {features.map((feature) => (
+        {visibleFeatures.map((feature) => (
           <div
             key={feature.name}
             style={{
