@@ -28,6 +28,7 @@ export function createServerVoiceCalls(options: {
   lane?(signal?: AbortSignal): Promise<(() => Promise<void>) | undefined>;
 }) {
   const telephony = options.telephony?.id === 'loopback' ? options.telephony : undefined;
+  const live = new Set<{ turnId: string; stop: AbortController; ended: Promise<unknown> }>();
 
   async function approvalFor(turnId: string, digest: string, from: string) {
     const { rows } = await options.pool.query<{ id: string; args: unknown }>(
@@ -56,6 +57,8 @@ export function createServerVoiceCalls(options: {
   ) {
     if (!telephony) return { status: 'unavailable' as const, plan: voiceCallPlan(raw, '') };
     const from = (await telephony.numbers(signal)).find((number) => number.test)?.e164 ?? '';
+    const stop = new AbortController();
+    const callSignal = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
     let approved: { digest: string; id: string } | undefined;
     const calls = createVoiceCalls({
       telephony,
@@ -89,7 +92,20 @@ export function createServerVoiceCalls(options: {
       report: (usage) => options.record({ ...usage, turnId: turn.turnId }),
       ...(options.lane ? { lane: options.lane } : {}),
     });
-    return calls.place(raw, signal);
+    const placed = await calls.place(raw, callSignal);
+    if (placed.status === 'started') {
+      const entry = { turnId: turn.turnId, stop, ended: placed.call.ended };
+      live.add(entry);
+      void placed.call.ended.finally(() => live.delete(entry));
+    }
+    return placed;
+  }
+
+  async function hangup(turnIds?: readonly string[]) {
+    const stopped = [...live].filter((entry) => !turnIds || turnIds.includes(entry.turnId));
+    for (const entry of stopped) entry.stop.abort();
+    await Promise.all(stopped.map((entry) => entry.ended));
+    return stopped.length;
   }
 
   async function execute(
@@ -122,5 +138,5 @@ export function createServerVoiceCalls(options: {
     voiceCallRequest.parse(args);
   }
 
-  return { enabled: Boolean(telephony), place, execute, preflight };
+  return { enabled: Boolean(telephony), place, execute, preflight, hangup };
 }

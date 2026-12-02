@@ -3502,6 +3502,7 @@ async function initializeApplication(
     activity: activity.current,
     planningTasks: onboardingSuggestions.planning,
     phoneOffer: phoneOffer.pending,
+    hangupCalls: () => voiceCalls.hangup(),
     computer,
     saveLogin: (login) => vault.saveLogin(login),
     configuration: () => {
