@@ -143,6 +143,8 @@ import { createTrust } from './trust.ts';
 import { unrestrictedSettings, type UnrestrictedSettings } from './unrestricted.ts';
 import { ensureSelfReview } from './self-review.ts';
 import { createSelfImprovement } from './self-improvement.ts';
+import { createProjectMemory } from './project-memory.ts';
+import { createIdeaSeeker, createProjectResume, createResumeStarter } from './project-resume.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { createProactivity } from './proactivity.ts';
 import {
@@ -1350,6 +1352,7 @@ async function initializeApplication(
     },
     onTaskDone: (taskId) => {
       if (options.workers !== false) void procedureCurator.enqueue(taskId);
+      void projectResume?.settle();
     },
     ...(adapters.models
       ? { validateModel: (choice: ModelSelection) => adapters.models!.validateChoice(choice) }
@@ -1509,6 +1512,27 @@ async function initializeApplication(
     if (isQuietTime(prefs)) return 'it is quiet hours';
     return preparationBlocked();
   };
+  const projectMemory = createProjectMemory(pool, ownerId);
+  const projectResume =
+    process.env.NOD_PROJECT_RESUME === 'on' && options.workers !== false
+      ? createProjectResume({
+          memory: projectMemory,
+          ...createResumeStarter({
+            pool,
+            ownerId,
+            paused: async () =>
+              (await preparationPause()) ??
+              ((await ledger.reachedLimit()) ? 'the spending limit is reached' : undefined),
+            enqueue: (prompt, sourceId) =>
+              enqueueTurn(prompt, { source: 'event', sourceId, background: true, proactive: true }),
+          }),
+          seekIdeas: createIdeaSeeker({ memory: projectMemory, log: logFailure }),
+          evaluate: selfImprovement
+            ? (input: unknown) => selfImprovement.evaluate(input)
+            : undefined,
+          log: logFailure,
+        })
+      : undefined;
   const integrations = await createIntegrations(pool, {
     localFiles,
     mailCheck: async (...args) => {
@@ -3773,6 +3797,7 @@ async function initializeApplication(
     }
   }
   await startThreadConsumers?.();
+  projectResume?.begin(closing.signal);
   await onboardingSuggestions.initialize();
   if (adapters.model.configured)
     void admission.run(integrations.resumeWritingStyle)?.catch(() => {});

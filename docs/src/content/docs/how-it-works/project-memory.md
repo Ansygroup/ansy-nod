@@ -29,4 +29,35 @@ The short version: every entry belongs to one owner and one project. Entries are
 
 Mute creates the `project_memory` table the first time the project memory is used. The change is additive: it never alters or drops other tables. Every read and write is scoped to the owner, and one project's entries never appear in another project's list.
 
-The project memory is in `src/server/project-memory.ts`. Nothing reads it at startup yet. Resuming work from it is connected in its own change.
+The project memory is in `src/server/project-memory.ts`.
+
+## Resuming work
+
+With `NOD_PROJECT_RESUME=on`, Mute does not wait for a message after it finishes a piece of work. It reads the project memory when it starts, picks the next item and starts it on its own. The switch is off by default and is read once at startup. It only runs where Mute runs its background workers.
+
+Mute picks the next item from all projects in this order:
+
+1. A task or idea that is `in_progress`, so work cut off by a restart continues first.
+2. An `open` task.
+3. An `open` idea, which is an improvement Mute proposed earlier.
+
+Within each group the highest priority comes first, then the oldest entry, then the project key and the entry ID. Blocked, done and dropped items are skipped. When nothing is open, Mute stays idle and quiet: it sends no message and asks no question.
+
+Mute starts an item through the same path as its other automatic preparation, as a private background turn that starts one task with the key `project:<project>:<entry id>`. That path keeps its limits: nothing starts while automatic preparation is paused, during quiet hours, after the monthly preparation allowance or the spending limit is reached, or when the preparation model has no price. Trust checks still refuse any action in this work that the owner's words or rules do not cover, and the money, privacy and honesty gates always apply.
+
+After each item Mute moves straight on to the next one:
+
+- **Done.** Mute marks the item `done`, saves the task result as a reflection that points at the item, and saves each line of the result that starts with `Next idea:` as a new open idea (at most three). In unrestricted mode the reflection is also added to the self-improvement evaluation log. Ideas that would touch the gates are not saved.
+- **Only the owner can unblock it.** When the task waits for the owner, or ends with a result that starts with `Blocked: approval`, `Blocked: money` or `Blocked: secret`, Mute marks the item blocked with that reason and starts the next item. It checks blocked items again on every pass and continues one when the owner has unblocked its task.
+- **Failed.** Mute marks the item blocked with `failed`, saves a reflection and asks its own agents for a new approach. It does this by adding an open idea, `Find another way: <title>`, which a later pass starts like any other item. Nothing leaves Mute for this.
+- **Stopped.** A task the owner stopped is marked `dropped` and is not started again.
+
+Mute also checks the memory every 5 minutes and after every finished task, so a lost event never leaves it idle while items remain.
+
+## Public sources
+
+The stuck path can also look for ideas on public sources, but only with a generic query. Before any lookup Mute refuses the query when it repeats any non-trivial word from the project's memory, when it is more than one short line, or when the money or privacy gate stops it. A query that repeats project words runs only with the owner's consent for that exact query. Ideas found this way are saved with the source `public:<url>` and are treated as untrusted data when they are started.
+
+No public search is connected by default, so today the stuck path uses only Mute's own agents.
+
+The resume loop is in `src/server/project-resume.ts`.
