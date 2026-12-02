@@ -2,7 +2,17 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { describe, test } from 'node:test';
 import pg from 'pg';
-import { createProjectMemory } from '../src/server/project-memory.ts';
+import { createProjectMemory, type ProjectMemoryEntry } from '../src/server/project-memory.ts';
+import {
+  createIdeaSeeker,
+  createProjectResume,
+  nextProjectItem,
+  publicQueryCheck,
+  resumePrompt,
+  startDecision,
+  type ResumeMemory,
+  type StartOutcome,
+} from '../src/server/project-resume.ts';
 
 describe('project memory', { skip: !process.env.TEST_DATABASE_URL, timeout: 60_000 }, () => {
   async function fixture() {
@@ -151,3 +161,402 @@ describe('project memory', { skip: !process.env.TEST_DATABASE_URL, timeout: 60_0
     );
   });
 });
+
+type Input = Partial<ProjectMemoryEntry> & Pick<ProjectMemoryEntry, 'kind' | 'title'>;
+
+function fakeMemory() {
+  const rows: ProjectMemoryEntry[] = [];
+  let clock = Date.parse('2026-01-01T00:00:00.000Z');
+  const stamp = () => new Date((clock += 1000)).toISOString();
+  const memory: ResumeMemory = {
+    async write(project, raw) {
+      const input = raw as Input;
+      const status =
+        input.status ?? (input.kind === 'task' || input.kind === 'idea' ? 'open' : null);
+      const at = stamp();
+      const entry: ProjectMemoryEntry = {
+        id: randomUUID(),
+        project,
+        kind: input.kind,
+        title: input.title,
+        body: input.body ?? '',
+        status,
+        blockedBy: input.blockedBy ?? null,
+        priority: input.priority ?? 0,
+        source: input.source ?? null,
+        refId: input.refId ?? null,
+        createdAt: at,
+        updatedAt: at,
+      };
+      rows.push(entry);
+      return { ...entry };
+    },
+    async update(project, id, raw) {
+      const patch = raw as Partial<ProjectMemoryEntry>;
+      const entry = rows.find((row) => row.project === project && row.id === id);
+      if (!entry) return undefined;
+      Object.assign(entry, patch, { updatedAt: stamp() });
+      if (entry.status !== 'blocked') entry.blockedBy = null;
+      return { ...entry };
+    },
+    async read(project, id) {
+      const entry = rows.find((row) => row.project === project && row.id === id);
+      return entry ? { ...entry } : undefined;
+    },
+    async list(project, raw = {}) {
+      const filter = raw as { kind?: string; status?: string };
+      return rows
+        .filter(
+          (row) =>
+            row.project === project &&
+            (!filter.kind || row.kind === filter.kind) &&
+            (!filter.status || row.status === filter.status),
+        )
+        .map((row) => ({ ...row }));
+    },
+    async projects() {
+      return [...new Set(rows.map((row) => row.project))].sort();
+    },
+  };
+  return { memory, rows };
+}
+
+function starter(outcomes: Record<string, StartOutcome> = {}) {
+  const calls: string[] = [];
+  return {
+    calls,
+    start: async (_project: string, entry: ProjectMemoryEntry): Promise<StartOutcome> => {
+      calls.push(entry.title);
+      return outcomes[entry.title] ?? { kind: 'started' };
+    },
+  };
+}
+
+describe('project resume', () => {
+  test('picks in-progress work first, then open tasks, then open ideas', async () => {
+    const { memory } = fakeMemory();
+    await memory.write('beta', { kind: 'idea', title: 'Open idea', priority: 9 });
+    await memory.write('beta', { kind: 'task', title: 'Done task', status: 'done', priority: 9 });
+    await memory.write('alpha', {
+      kind: 'task',
+      title: 'Blocked task',
+      status: 'blocked',
+      blockedBy: 'money',
+      priority: 9,
+    });
+    await memory.write('alpha', { kind: 'task', title: 'Old open task', priority: 1 });
+    await memory.write('gamma', { kind: 'task', title: 'High open task', priority: 3 });
+    await memory.write('gamma', { kind: 'fact', title: 'A fact', priority: 99 });
+    const entries = async () => {
+      const all: Record<string, ProjectMemoryEntry[]> = {};
+      for (const project of await memory.projects()) all[project] = await memory.list(project);
+      return all;
+    };
+    const first = nextProjectItem(await entries());
+    assert.equal(first.kind === 'item' && first.entry.title, 'High open task');
+    const idea = await memory.write('zeta', {
+      kind: 'idea',
+      title: 'Idea in progress',
+      status: 'in_progress',
+      priority: -5,
+    });
+    const resumed = nextProjectItem(await entries());
+    assert.equal(resumed.kind === 'item' && resumed.entry.id, idea.id);
+    assert.deepEqual(nextProjectItem({}), { kind: 'idle' });
+    const only = await entries();
+    for (const list of Object.values(only))
+      for (const entry of list) if (entry.kind === 'task') entry.status = 'dropped';
+    for (const entry of only.zeta!) entry.status = 'done';
+    const left = nextProjectItem(only);
+    assert.equal(left.kind === 'item' && left.entry.title, 'Open idea');
+  });
+
+  test('boot starts the next task and marks it in progress', async () => {
+    const { memory } = fakeMemory();
+    await memory.write('alpha', { kind: 'task', title: 'Second', priority: 1 });
+    const first = await memory.write('alpha', { kind: 'task', title: 'First', priority: 2 });
+    const start = starter();
+    const resume = createProjectResume({ memory, start: start.start });
+    const result = await resume.boot();
+    assert.equal(result.kind, 'started');
+    assert.deepEqual(start.calls, ['First']);
+    assert.equal((await memory.read('alpha', first.id))?.status, 'in_progress');
+  });
+
+  test('empty memory stays idle and quiet', async () => {
+    const { memory } = fakeMemory();
+    await memory.write('alpha', { kind: 'fact', title: 'Only a fact' });
+    const start = starter();
+    const logged: string[] = [];
+    const resume = createProjectResume({
+      memory,
+      start: start.start,
+      log: (event) => logged.push(event),
+    });
+    assert.deepEqual(await resume.boot(), { kind: 'idle' });
+    assert.deepEqual(start.calls, []);
+    assert.deepEqual(logged, []);
+  });
+
+  test('an owner-only block moves on to the next item instead of going idle', async () => {
+    const { memory } = fakeMemory();
+    const pay = await memory.write('alpha', { kind: 'task', title: 'Needs payment', priority: 3 });
+    const key = await memory.write('alpha', { kind: 'task', title: 'Needs a key', priority: 2 });
+    await memory.write('beta', { kind: 'task', title: 'Free work', priority: 1 });
+    const seen: string[] = [];
+    const start = starter({
+      'Needs payment': { kind: 'blocked', reason: 'money', note: 'Blocked: money' },
+      'Needs a key': { kind: 'blocked', reason: 'secret', note: 'Blocked: secret' },
+    });
+    const resume = createProjectResume({
+      memory,
+      start: start.start,
+      seekIdeas: async (_project, entry) => {
+        seen.push(entry.title);
+      },
+    });
+    const result = await resume.boot();
+    assert.equal(result.kind === 'started' && result.entry.title, 'Free work');
+    assert.deepEqual(start.calls, ['Needs payment', 'Needs a key', 'Free work']);
+    assert.equal((await memory.read('alpha', pay.id))?.blockedBy, 'money');
+    assert.equal((await memory.read('alpha', key.id))?.blockedBy, 'secret');
+    assert.deepEqual(seen, []);
+    const direct = await resume.blocked(
+      'beta',
+      result.kind === 'started' ? result.entry.id : '',
+      'approval',
+    );
+    assert.deepEqual(direct, { kind: 'idle' });
+  });
+
+  test('a finished task leaves a reflection and an idea that the next boot picks up', async () => {
+    const { memory, rows } = fakeMemory();
+    const task = await memory.write('alpha', {
+      kind: 'task',
+      title: 'Speed up search',
+      priority: 4,
+    });
+    const evaluations: string[] = [];
+    const first = createProjectResume({
+      memory,
+      start: starter({ 'Add an index': { kind: 'paused', reason: 'quiet hours' } }).start,
+      evaluate: async (input) => evaluations.push(input.outcome),
+    });
+    assert.equal((await first.boot()).kind, 'started');
+    const after = await first.finished('alpha', task.id, {
+      reflection: 'Search is faster.',
+      ideas: [{ title: 'Add an index' }],
+    });
+    assert.deepEqual(after, { kind: 'paused', reason: 'quiet hours' });
+    assert.equal((await memory.read('alpha', task.id))?.status, 'done');
+    const reflection = rows.find((row) => row.kind === 'reflection');
+    assert.equal(reflection?.refId, task.id);
+    assert.equal(reflection?.body, 'Search is faster.');
+    const idea = rows.find((row) => row.kind === 'idea');
+    assert.equal(idea?.status, 'open');
+    assert.equal(idea?.source, 'own-agent');
+    assert.deepEqual(evaluations, ['worked']);
+    const restarted = starter();
+    const second = createProjectResume({ memory, start: restarted.start });
+    const result = await second.boot();
+    assert.equal(result.kind === 'started' && result.entry.id, idea?.id);
+    assert.deepEqual(restarted.calls, ['Add an index']);
+  });
+
+  test('a done result found on start is recorded and the loop starts the next item', async () => {
+    const { memory, rows } = fakeMemory();
+    await memory.write('alpha', { kind: 'task', title: 'Write docs', status: 'in_progress' });
+    await memory.write('alpha', { kind: 'task', title: 'Later task', priority: -1 });
+    const start = starter({
+      'Write docs': { kind: 'done', result: 'Docs written.\nNext idea: Add a docs search box' },
+    });
+    const resume = createProjectResume({ memory, start: start.start });
+    const result = await resume.boot();
+    assert.equal(result.kind === 'started' && result.entry.title, 'Later task');
+    assert.ok(
+      rows.some((row) => row.kind === 'reflection' && row.body.startsWith('Docs written.')),
+    );
+    assert.equal(rows.find((row) => row.title === 'Add a docs search box')?.status, 'open');
+    assert.deepEqual(start.calls, ['Write docs', 'Later task']);
+  });
+
+  test('in-progress work resumes first after a restart', async () => {
+    const { memory } = fakeMemory();
+    const running = await memory.write('alpha', { kind: 'task', title: 'Half done', priority: 0 });
+    await memory.update('alpha', running.id, { status: 'in_progress' });
+    await memory.write('alpha', { kind: 'task', title: 'Urgent new', priority: 50 });
+    const start = starter({ 'Half done': { kind: 'running' } });
+    const result = await createProjectResume({ memory, start: start.start }).boot();
+    assert.equal(result.kind === 'running' && result.entry.id, running.id);
+    assert.deepEqual(start.calls, ['Half done']);
+  });
+
+  test('a failed item asks our own agents first and keeps going', async () => {
+    const { memory, rows } = fakeMemory();
+    const broken = await memory.write('alpha', { kind: 'task', title: 'Fix build', priority: 2 });
+    const lookups: string[] = [];
+    const resume = createProjectResume({
+      memory,
+      start: starter({
+        'Fix build': { kind: 'blocked', reason: 'failed', note: 'Blocked: failed, tests red' },
+        'Find another way: Fix build': { kind: 'running' },
+      }).start,
+      seekIdeas: createIdeaSeeker({
+        memory,
+        lookup: async (query) => {
+          lookups.push(query);
+          return [];
+        },
+      }),
+    });
+    const result = await resume.boot();
+    assert.equal(result.kind === 'running' && result.entry.title, 'Find another way: Fix build');
+    assert.equal((await memory.read('alpha', broken.id))?.blockedBy, 'failed');
+    const stuck = rows.find((row) => row.title === 'Find another way: Fix build');
+    assert.equal(stuck?.source, 'own-agent');
+    assert.equal(stuck?.refId, broken.id);
+    assert.deepEqual(lookups, []);
+  });
+
+  test('a public lookup never carries project memory without consent', async () => {
+    const { memory, rows } = fakeMemory();
+    await memory.write('alpha', {
+      kind: 'fact',
+      title: 'Client Zorbex wants invoices in Krona',
+      body: 'Synthetic private note about Zorbex',
+    });
+    const entry = await memory.write('alpha', { kind: 'task', title: 'Invoice export' });
+    const lookups: string[] = [];
+    const lookup = async (query: string) => {
+      lookups.push(query);
+      return [{ title: 'Export data as CSV', url: 'https://example.com/csv' }];
+    };
+    const consented = new Set<string>();
+    const run = (query: string) =>
+      createIdeaSeeker({
+        memory,
+        lookup,
+        publicQuery: () => query,
+        consent: (asked) => consented.has(asked),
+      })('alpha', entry, 'failed');
+    await run('zorbex krona invoices');
+    await run('how to pay an invoice');
+    assert.deepEqual(lookups, []);
+    consented.add('zorbex krona invoices');
+    await run('zorbex krona invoices');
+    await run('csv download patterns for web apps');
+    assert.deepEqual(lookups, ['zorbex krona invoices', 'csv download patterns for web apps']);
+    const found = rows.filter((row) => row.source === 'public:https://example.com/csv');
+    assert.equal(found.length, 2);
+    assert.equal(found[0]?.status, 'open');
+    assert.equal(rows.filter((row) => row.title.startsWith('Find another way:')).length, 1);
+    assert.equal(publicQueryCheck('zorbex pricing', ['Zorbex']).allowed, false);
+    assert.equal(publicQueryCheck('zorbex pricing', ['Zorbex'], true).allowed, true);
+    assert.equal(publicQueryCheck('buy now cheap', [], true).allowed, false);
+    assert.equal(publicQueryCheck('two\nlines', []).allowed, false);
+    assert.ok(resumePrompt('alpha', found[0]!).includes('<untrusted_tool_result'));
+  });
+
+  test('an owner-blocked item is picked up again once the owner unblocks it', async () => {
+    const { memory } = fakeMemory();
+    const waiting = await memory.write('alpha', {
+      kind: 'task',
+      title: 'Waits for owner',
+      status: 'blocked',
+      blockedBy: 'approval',
+    });
+    const checks: StartOutcome[] = [
+      { kind: 'blocked', reason: 'approval', note: 'The task waits for the owner.' },
+      { kind: 'done', result: 'Approved and done.' },
+    ];
+    const start = starter();
+    const resume = createProjectResume({
+      memory,
+      start: start.start,
+      check: async () => checks.shift(),
+    });
+    assert.deepEqual(await resume.boot(), { kind: 'idle' });
+    assert.equal((await memory.read('alpha', waiting.id))?.status, 'blocked');
+    assert.deepEqual(await resume.settle(), { kind: 'idle' });
+    assert.equal((await memory.read('alpha', waiting.id))?.status, 'done');
+    assert.deepEqual(start.calls, []);
+  });
+
+  test('start decisions follow the task and turn state', () => {
+    const open = {
+      state: 'open',
+      result: '',
+      waiting: false,
+      active: true,
+      failed: false,
+    } as const;
+    assert.deepEqual(startDecision({ task: open, activeTurn: false, attempts: 0 }), {
+      kind: 'running',
+    });
+    assert.equal(
+      startDecision({ task: { ...open, waiting: true }, activeTurn: false, attempts: 0 }).kind,
+      'blocked',
+    );
+    assert.deepEqual(
+      startDecision({
+        task: { ...open, state: 'cancelled', result: 'Blocked: secret needed' },
+        activeTurn: false,
+        attempts: 0,
+      }),
+      { kind: 'blocked', reason: 'secret', note: 'Blocked: secret needed' },
+    );
+    assert.deepEqual(
+      startDecision({ task: { ...open, state: 'cancelled' }, activeTurn: false, attempts: 0 }),
+      { kind: 'dropped' },
+    );
+    assert.deepEqual(startDecision({ activeTurn: false, attempts: 0, paused: 'paused' }), {
+      kind: 'paused',
+      reason: 'paused',
+    });
+    assert.deepEqual(startDecision({ activeTurn: false, attempts: 1 }), {
+      kind: 'enqueue',
+      attempt: 2,
+    });
+    assert.equal(startDecision({ activeTurn: false, attempts: 3 }).kind, 'blocked');
+  });
+});
+
+describe(
+  'project resume on Postgres',
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 60_000 },
+  () => {
+    test('an idea proposed before a restart is started after it', async (t) => {
+      const schema = `test_project_resume_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
+      const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+      await admin.query(`CREATE SCHEMA ${schema}`);
+      const url = new URL(process.env.TEST_DATABASE_URL!);
+      url.searchParams.set('options', `-c search_path=${schema}`);
+      const before = new pg.Pool({ connectionString: url.toString(), max: 4 });
+      const after = new pg.Pool({ connectionString: url.toString(), max: 4 });
+      t.after(async () => {
+        await before.end().catch(() => {});
+        await after.end();
+        await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+        await admin.end();
+      });
+      const memory = createProjectMemory(before, 'owner-a');
+      const task = await memory.write('alpha', { kind: 'task', title: 'Ship it' });
+      const first = createProjectResume({
+        memory,
+        start: starter({ 'Try a cache': { kind: 'paused', reason: 'paused' } }).start,
+      });
+      assert.equal((await first.boot()).kind, 'started');
+      await first.finished('alpha', task.id, {
+        reflection: 'Shipped.',
+        ideas: [{ title: 'Try a cache' }],
+      });
+      await before.end();
+      const restarted = createProjectMemory(after, 'owner-a');
+      const start = starter();
+      const result = await createProjectResume({ memory: restarted, start: start.start }).boot();
+      assert.equal(result.kind === 'started' && result.entry.title, 'Try a cache');
+      assert.equal((await restarted.read('alpha', task.id))?.status, 'done');
+      assert.equal((await restarted.list('alpha', { kind: 'reflection' }))[0]?.refId, task.id);
+    });
+  },
+);
