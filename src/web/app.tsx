@@ -31,8 +31,7 @@ const Scheduled = lazyPage(() => import('./pages/tasks').then((m) => ({ default:
 const PreparedWork = lazyPage(() => import('./pages/prepared').then((m) => ({ default: m.PreparedWork as AnyComponent })));
 const BrowserWindow = lazyPage(() => import('./pages/browser').then((m) => ({ default: m.BrowserWindow as AnyComponent })));
 const Privacy = lazyPage(() => import('./pages/privacy').then((m) => ({ default: m.Privacy as AnyComponent })));
-const Features = lazyPage(() => import('./pages/features').then((m) => ({ default: m.Features as AnyComponent })));
-import { features as featureList } from './pages/features';
+import { visibleFeatures as featureList } from './pages/features';
 const Onboarding = lazyPage(() => import('./pages/onboarding').then((m) => ({ default: m.Onboarding as AnyComponent })));
 import { SetupProgress } from './components/setup-progress';
 import { ServerAccess } from './components/server-access';
@@ -44,7 +43,13 @@ import { SidebarToggle } from './components/sidebar-toggle';
 import { CommandPalette, type PaletteAction } from './components/command-palette';
 import { FeedbackDialog } from './components/feedback';
 import { createFeedbackCapture } from './lib/feedback-capture';
-import { navigate, replaceNavigation, sidebarItems, subscribeNavigation } from './lib/navigation';
+import {
+  currentPath,
+  navigate,
+  replaceNavigation,
+  sidebarItems,
+  subscribeNavigation,
+} from './lib/navigation';
 import { appPagePath, preparedWorkId } from '../shared/app-links';
 import { readUiPreference, writeUiPreference } from './lib/ui-preferences';
 import type { AccountPreferences, AccountUpdate, SessionResponse } from '../shared/account';
@@ -300,7 +305,6 @@ function Workspace({
               <Apps key={session.user!.id} configuration={state?.configuration} onAsk={askInChat} />
             )}
             {path === '/channels' && <Channels />}
-            {path === '/features' && <Features />}
             {path === '/tasks' && (
               <Scheduled onAsk={askInChat} activity={connected ? state?.activity : undefined} />
             )}
@@ -783,7 +787,7 @@ function AccountApp({
 }
 
 export function App({ sessionState }: { sessionState: ReturnType<typeof useSession> }) {
-  const [path, setPath] = useState(window.location.pathname);
+  const [path, setPath] = useState(currentPath);
   const [feedbackRequest, setFeedbackRequest] = useState(0);
   const [updating, setUpdating] = useState(false);
   useEffect(() => {
@@ -800,7 +804,7 @@ export function App({ sessionState }: { sessionState: ReturnType<typeof useSessi
     return stop;
   }, []);
   useLayoutEffect(() => {
-    return subscribeNavigation(() => setPath(window.location.pathname));
+    return subscribeNavigation(() => setPath(currentPath()));
   }, []);
   const sessionReady = !sessionState.loading && Boolean(sessionState.session?.user);
   useEffect(() => {

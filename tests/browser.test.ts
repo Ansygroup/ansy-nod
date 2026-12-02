@@ -9830,4 +9830,52 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
     });
     assert.equal(result.exitCode, 0, result.stderr || result.stdout);
   });
+
+  test('retired features page redirects home and leaves hidden tools out of the palette list', async () => {
+    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+      timeoutMs: 60_000,
+      input: String.raw`
+      import assert from 'node:assert/strict';
+      import { JSDOM } from 'jsdom';
+      const dom = new JSDOM('', { url: 'https://nod.fixture.invalid/features' });
+      Object.assign(globalThis, { window: dom.window, PopStateEvent: dom.window.PopStateEvent });
+      const { currentPath, navigate, navigationShortcut, redirectedPath, sidebarItems, subscribeNavigation } =
+        await import('./src/web/lib/navigation.ts');
+      const { features, visibleFeatures } = await import('./src/web/pages/features.tsx');
+      const seen = [];
+      let unsubscribe = () => {};
+      try {
+        assert.equal(sidebarItems.some((item) => item.path === '/features'), false);
+        assert.equal(sidebarItems.some((item) => item.key === '7'), false);
+        const shortcut = { metaKey: false, ctrlKey: true, shiftKey: false, altKey: false, key: '7', repeat: false, isComposing: false };
+        assert.equal(navigationShortcut(shortcut, false), null);
+        assert.equal(redirectedPath('/features'), '/');
+        assert.equal(redirectedPath('/apps'), null);
+        const length = window.history.length;
+        assert.equal(currentPath(), '/');
+        assert.equal(window.location.pathname, '/');
+        assert.equal(window.history.length, length);
+        unsubscribe = subscribeNavigation(() => seen.push(currentPath()));
+        navigate('/apps');
+        navigate('/features');
+        assert.deepEqual(seen, ['/apps', '/']);
+        assert.equal(window.location.pathname, '/');
+        const hidden = ['HN top', 'RAG chunker', 'Spec kit', 'Design review', 'Lead score', 'Link check'];
+        const kept = ['Prayer times', 'Next prayer', 'Adhkar', 'Quran verse of the day', 'Hadith of the day', 'Quick note', 'Reminders', 'Pomodoro', 'Currency convert', 'Summarize URL', 'Price watch'];
+        const names = visibleFeatures.map((feature) => feature.name);
+        for (const name of hidden) {
+          assert.ok(features.some((feature) => feature.name === name), name);
+          assert.equal(names.includes(name), false, name);
+        }
+        for (const name of kept) assert.ok(names.includes(name), name);
+        assert.equal(names.length, features.length - hidden.length);
+        assert.equal(names.some((name) => /weather|hacker news/i.test(name)), false);
+      } finally {
+        unsubscribe();
+        dom.window.close();
+      }
+    `,
+    });
+    assert.equal(result.exitCode, 0, result.stderr || result.stdout);
+  });
 });
