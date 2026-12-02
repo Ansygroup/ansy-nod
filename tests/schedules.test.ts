@@ -535,7 +535,12 @@ test(
           assert.deepEqual(await saved(schedule.id), {
             ...schedule,
             lastRun: run,
-            activeRun: { turnId: run!.turnId, status: 'queued', questionMessageId: null },
+            activeRun: {
+              turnId: run!.turnId,
+              status: 'queued',
+              createdAt: (await saved(schedule.id)).activeRun!.createdAt,
+              questionMessageId: null,
+            },
           });
           assert.equal((await jobFor(schedule.id)).id, job.id);
           assert.equal((await runNow(schedule)).statusCode, 409);
@@ -1514,7 +1519,16 @@ test(
           const active = async () => {
             const response = await request('GET', '/api/schedules');
             assert.equal(response.statusCode, 200, response.body);
-            return response.json<Schedule[]>().find((item) => item.id === schedule.id)!.activeRun;
+            const run = response
+              .json<Schedule[]>()
+              .find((item) => item.id === schedule.id)!.activeRun;
+            if (!run) return run;
+            assert.ok(
+              Number.isFinite(Date.parse(run.createdAt ?? '')),
+              'active run has a start time',
+            );
+            const { createdAt: _createdAt, ...rest } = run;
+            return rest;
           };
           const question = async (turnId: string, text: string) => {
             const id = randomUUID();

@@ -199,6 +199,7 @@ export function ScheduleRow({
   return (
     <article
       className="schedule-row"
+      id={`schedule-${schedule.id}`}
       data-open={open || undefined}
       data-paused={!schedule.enabled || undefined}
     >

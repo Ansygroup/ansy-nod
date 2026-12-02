@@ -346,6 +346,7 @@ export interface Schedule {
   activeRun: {
     turnId: string;
     status: 'queued' | 'running' | 'waiting';
+    createdAt?: string;
     questionMessageId: string | null;
   } | null;
   baselineObservation: ScheduleObservation | null;

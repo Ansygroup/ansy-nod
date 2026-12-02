@@ -28,7 +28,7 @@
   border-color: var(--input-hover);
 }
 .ob-chip:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 .ob-chip[aria-pressed='true'] {
@@ -95,7 +95,7 @@
 }
 .ob-chip-action:focus-visible,
 .ob-reply-edit:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 .ob-reply {

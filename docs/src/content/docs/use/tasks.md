@@ -23,7 +23,7 @@ Tasks share one [workspace](/use/workspace/#one-workspace-for-all-tasks) and own
 
 ## Scheduled work
 
-Open **Scheduled** to review tasks and upcoming schedules. Open tasks appear first, and a working task shows a live line of what it is doing. Expand **Finished** for tasks that are done or stopped, and **Inactive** for paused schedules. Select a schedule’s name for its runs. See [Schedules](/use/schedules/).
+Open **Scheduled** to review tasks and upcoming schedules. At the top, **Running now** lists the work in progress, oldest first, with when it started and how long it has run, and **Scheduled** lists the next runs, soonest first, with how often each repeats. Select **Open** to jump to the task or schedule below, or to chat for a chat reply. Open tasks appear first, and a working task shows a live line of what it is doing. Expand **Finished** for tasks that are done or stopped, and **Inactive** for paused schedules. Select a schedule’s name for its runs. See [Schedules](/use/schedules/).
 
 ![The Scheduled page with a working task and a task that needs you above two recurring schedules, each with its model, and three ideas for another schedule.](../../../assets/screens/scheduled-open-tasks.png)
 
