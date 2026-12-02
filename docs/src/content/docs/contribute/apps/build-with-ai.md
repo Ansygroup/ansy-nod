@@ -1,6 +1,6 @@
 ---
 title: Build an app with AI
-description: Use the repository's Agent Skill and scaffold command to create and check a Nod app.
+description: Use the repository's Agent Skill and scaffold command to create and check a Mute app.
 sidebar:
   order: 9
 ---
@@ -38,6 +38,6 @@ AI output still needs the [approval review](/contribute/apps/approval/). The ski
 
 ## Related resources
 
-- [Build an app for Nod](/contribute/apps/)
+- [Build an app for Mute](/contribute/apps/)
 - [Build your first app](/contribute/apps/build/)
 - [Test the app](/contribute/apps/test/)
