@@ -24,6 +24,7 @@ export type ProjectMemoryEntry = {
   priority: number;
   source: string | null;
   refId: string | null;
+  wakeAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -40,6 +41,8 @@ const title = z.string().trim().min(1).max(200);
 const body = z.string().max(20_000);
 const priority = z.number().int().min(-1_000_000).max(1_000_000);
 const reference = z.string().trim().min(1).max(200);
+const wakeAt = z.iso.datetime({ offset: true }).nullable();
+const maxWakeMs = 30 * 24 * 60 * 60 * 1000;
 
 const entryInput = z
   .object({
@@ -51,6 +54,7 @@ const entryInput = z
     priority: priority.optional(),
     source: reference.nullable().optional(),
     refId: reference.nullable().optional(),
+    wakeAt: wakeAt.optional(),
   })
   .strict();
 
@@ -61,6 +65,7 @@ const entryPatch = z
     status: itemStatus.optional(),
     blockedBy: blockReason.nullable().optional(),
     priority: priority.optional(),
+    wakeAt: wakeAt.optional(),
   })
   .strict();
 
@@ -85,6 +90,7 @@ type Row = {
   priority: number;
   source: string | null;
   ref_id: string | null;
+  wake_at: Date | null;
   created_at: Date;
   updated_at: Date;
 };
@@ -110,6 +116,14 @@ function checkState(
     throw failure('Only a blocked entry can have blockedBy.');
 }
 
+function checkWake(entryKind: ProjectMemoryKind, value: string | null) {
+  if (value === null) return;
+  if (!hasStatus(entryKind)) throw failure(`A ${entryKind} entry has no wakeAt.`);
+  const at = Date.parse(value);
+  if (!(at > Date.now())) throw failure('wakeAt must be in the future.');
+  if (at - Date.now() > maxWakeMs) throw failure('wakeAt can be at most 30 days ahead.');
+}
+
 function entry(row: Row): ProjectMemoryEntry {
   return {
     id: row.id,
@@ -122,13 +136,14 @@ function entry(row: Row): ProjectMemoryEntry {
     priority: row.priority,
     source: row.source,
     refId: row.ref_id,
+    wakeAt: row.wake_at?.toISOString() ?? null,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   };
 }
 
 const columns =
-  'id,project,kind,title,body,status,blocked_by,priority,source,ref_id,created_at,updated_at';
+  'id,project,kind,title,body,status,blocked_by,priority,source,ref_id,wake_at,created_at,updated_at';
 
 export function createProjectMemory(pool: Pool, ownerId: string) {
   let initialized: Promise<unknown> | undefined;
@@ -153,6 +168,7 @@ export function createProjectMemory(pool: Pool, ownerId: string) {
       await client.query(
         'CREATE INDEX IF NOT EXISTS project_memory_owner ON project_memory(owner_id,project,kind,status)',
       );
+      await client.query('ALTER TABLE project_memory ADD COLUMN IF NOT EXISTS wake_at timestamptz');
     }, pool).catch((error: unknown) => {
       initialized = undefined;
       throw error;
@@ -166,10 +182,11 @@ export function createProjectMemory(pool: Pool, ownerId: string) {
     const status = input.status ?? (hasStatus(input.kind) ? 'open' : null);
     const blockedBy = input.blockedBy ?? null;
     checkState(input.kind, status, blockedBy);
+    checkWake(input.kind, input.wakeAt ?? null);
     await ready();
     const result = await pool.query<Row>(
-      `INSERT INTO project_memory(id,owner_id,project,kind,title,body,status,blocked_by,priority,source,ref_id)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING ${columns}`,
+      `INSERT INTO project_memory(id,owner_id,project,kind,title,body,status,blocked_by,priority,source,ref_id,wake_at)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING ${columns}`,
       [
         randomUUID(),
         ownerId,
@@ -182,6 +199,7 @@ export function createProjectMemory(pool: Pool, ownerId: string) {
         input.priority ?? 0,
         input.source ?? null,
         input.refId ?? null,
+        input.wakeAt ?? null,
       ],
     );
     return entry(result.rows[0]!);
@@ -212,8 +230,9 @@ export function createProjectMemory(pool: Pool, ownerId: string) {
           ? current.blockedBy
           : null;
     checkState(current.kind, status, blockedBy);
+    if (patch.wakeAt !== undefined) checkWake(current.kind, patch.wakeAt);
     const result = await pool.query<Row>(
-      `UPDATE project_memory SET title=$4,body=$5,status=$6,blocked_by=$7,priority=$8,updated_at=clock_timestamp()
+      `UPDATE project_memory SET title=$4,body=$5,status=$6,blocked_by=$7,priority=$8,wake_at=$9,updated_at=clock_timestamp()
        WHERE owner_id=$1 AND project=$2 AND id=$3 RETURNING ${columns}`,
       [
         ownerId,
@@ -224,6 +243,7 @@ export function createProjectMemory(pool: Pool, ownerId: string) {
         status,
         blockedBy,
         patch.priority ?? current.priority,
+        patch.wakeAt !== undefined ? patch.wakeAt : current.wakeAt,
       ],
     );
     const row = result.rows[0];
