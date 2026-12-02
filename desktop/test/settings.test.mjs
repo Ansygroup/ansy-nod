@@ -1276,6 +1276,7 @@ test('fresh packaged Welcome captures one bounded opening and preserves an uncer
           packaged: true,
           buildMetadata: { release: true },
           version: '0.1.17',
+          environment: { NOD_ANALYTICS_ENABLED: 'true' },
           nativeAnalyticsResponse: accepted
             ? undefined
             : async () => {
@@ -1403,6 +1404,7 @@ test('opting out on Welcome stops later startup path events', async (t) => {
     packaged: true,
     buildMetadata: { release: true },
     version: '0.1.17',
+    environment: { NOD_ANALYTICS_ENABLED: 'true' },
   });
   try {
     await f.launch();
@@ -1441,6 +1443,7 @@ test('native local setup observes early runtime failure and recovery without pri
     packaged: true,
     buildMetadata: { release: true },
     version: '0.1.17',
+    environment: { NOD_ANALYTICS_ENABLED: 'true' },
     prepareRuntime: async ({ onStatus }) => {
       onStatus({ stage: privateText, message: privateText, progress: 0.1 });
       if (++attempts === 1)
@@ -1576,7 +1579,7 @@ test('queued native local setup observations stop after consent or path changes 
         packaged: true,
         buildMetadata: { release: true },
         version: '0.1.17',
-        environment: action === 'disabled' ? { NOD_ANALYTICS_ENABLED: 'false' } : {},
+        environment: { NOD_ANALYTICS_ENABLED: action === 'disabled' ? 'false' : 'true' },
         nativeMetadataRead: () => {
           if (!hold) return;
           loading.resolve();
@@ -1639,6 +1642,7 @@ test(
             packaged: true,
             buildMetadata: { release: true },
             version: '0.1.17',
+            environment: { NOD_ANALYTICS_ENABLED: 'true' },
             existingProfileRoot: event === 'startup_path_selected',
             nativeMetadataRead: () => {
               if (++metadataReads === 1) return;
@@ -1698,6 +1702,7 @@ test('a later local choice replaces an earlier remote startup path under the sam
     packaged: true,
     buildMetadata: { release: true },
     version: '0.1.17',
+    environment: { NOD_ANALYTICS_ENABLED: 'true' },
   };
   const first = await runningDesktop(t, async () => Response.json({ ok: true }), options);
   let distinctId;
@@ -1778,7 +1783,10 @@ test('a later local choice replaces an earlier remote startup path under the sam
 test('native first open waits for consent on disabled and returning profiles', async (t) => {
   for (const scenario of [
     { name: 'disabled', environment: { NOD_ANALYTICS_ENABLED: 'false' } },
-    { name: 'injected ID', environment: { NOD_ANALYTICS_ID: randomUUID() } },
+    {
+      name: 'injected ID',
+      environment: { NOD_ANALYTICS_ENABLED: 'true', NOD_ANALYTICS_ID: randomUUID() },
+    },
     { name: 'prior profile root', existingProfileRoot: true },
     {
       name: 'returning opted-out profile',
@@ -1802,6 +1810,7 @@ test('native first open waits for consent on disabled and returning profiles', a
           packaged: true,
           buildMetadata: { release: true },
           version: '0.1.17',
+          environment: { NOD_ANALYTICS_ENABLED: 'true' },
           ...scenario,
         },
       );
@@ -1830,6 +1839,36 @@ test('native first open waits for consent on disabled and returning profiles', a
         await f.close();
       }
     });
+  }
+});
+
+test('a packaged release sends no analytics without the opt-in', async (t) => {
+  const f = await runningDesktop(
+    t,
+    async (url) =>
+      Response.json(
+        new URL(url).pathname === '/api/account' ? { settings: { usageData: true } } : { ok: true },
+      ),
+    {
+      initialState: 'fresh',
+      allowStart: true,
+      packaged: true,
+      buildMetadata: { release: true },
+      version: '0.1.17',
+    },
+  );
+  try {
+    await f.launch();
+    await f.prepare();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.deepEqual(f.nativeAnalytics, []);
+    assert.deepEqual(
+      f.children.map((child) => child.kind),
+      ['engine'],
+    );
+    assert.ok(f.children.every((child) => child.environment.NOD_ANALYTICS_ENABLED === 'false'));
+  } finally {
+    await f.close();
   }
 });
 
@@ -5417,6 +5456,7 @@ test('verified server connections use the desktop ID and require both sharing ga
           packaged: true,
           buildMetadata: { release: true },
           version: '0.1.17',
+          environment: { NOD_ANALYTICS_ENABLED: 'true' },
           prepareRuntime: () => assert.fail('A remote client must not prepare a local runtime.'),
         },
       );
@@ -5532,6 +5572,7 @@ test('server consent changes during native capture suppress a verified connectio
           packaged: true,
           buildMetadata: { release: true },
           version: '0.1.17',
+          environment: { NOD_ANALYTICS_ENABLED: 'true' },
           prepareRuntime: () => assert.fail('A remote client must not prepare a local runtime.'),
           nativeMetadataRead: () => {
             if (!capturePending) return;
