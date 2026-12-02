@@ -332,6 +332,8 @@ export function Chat({
   onReadLatest,
   requestedMessage,
   onRequestHandled,
+  requestedDraft,
+  onDraftHandled,
   onFeedback,
   onDismissFeedbackDiscovery,
   onReturnToMemory,
@@ -353,6 +355,8 @@ export function Chat({
   onReadLatest?(threadId: string): void;
   requestedMessage?: { id: string; text: string };
   onRequestHandled?(id: string): void;
+  requestedDraft?: { id: string; text: string };
+  onDraftHandled?(id: string): void;
   onFeedback?(): void;
   onDismissFeedbackDiscovery?(): void;
   onReturnToMemory?(): void;
@@ -1814,6 +1818,13 @@ export function Chat({
       composer.current?.focus();
     });
   }, [requestedMessage, state.configuration.llmReady, welcoming]);
+  useEffect(() => {
+    if (!requestedDraft || !visible) return;
+    onDraftHandled?.(requestedDraft.id);
+    if (!composer.current?.prependText(requestedDraft.text))
+      setText((current) => [requestedDraft.text, current].filter(Boolean).join('\n\n'));
+    composer.current?.focus('end');
+  }, [requestedDraft, visible]);
   function cancelHistory() {
     const request = historyRequest.current;
     if (!request) return;
