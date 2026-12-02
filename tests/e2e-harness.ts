@@ -51,6 +51,18 @@ const requestData = (text: string) => {
   }
 };
 
+const recalled = (block: string | undefined) => {
+  if (!block) return 'none';
+  try {
+    const brief = JSON.parse(block.slice(block.indexOf('{'), block.lastIndexOf('}') + 1)) as {
+      facts?: Array<{ text: string }>;
+    };
+    return brief.facts?.map((fact) => fact.text).join('; ') || 'none';
+  } catch {
+    return 'none';
+  }
+};
+
 function scriptedReply(messages: Entry[]) {
   const finished = messages.findLastIndex(
     (entry) => entry.role === 'assistant' && entry.stopReason === 'stop',
@@ -58,6 +70,7 @@ function scriptedReply(messages: Entry[]) {
   const current = messages.slice(finished + 1);
   let task: { id: string } | undefined;
   let background = false;
+  let memory: string | undefined;
   const pending: OwnerRequest[] = [];
   for (const entry of current) {
     if (entry.role !== 'user') continue;
@@ -66,6 +79,7 @@ function scriptedReply(messages: Entry[]) {
     const id = data?.messageId ?? data?.currentMessageId;
     if (data?.task && typeof data.task === 'object') task = data.task as { id: string };
     if (data?.mode === 'background') background = true;
+    if (typeof data?.memoryForThisRequest === 'string') memory = data.memoryForThisRequest;
     if (typeof text === 'string') pending.push({ id: typeof id === 'string' ? id : '', text });
   }
   const calls = current.flatMap((entry) =>
@@ -136,6 +150,11 @@ for (const id of ids) await tools.nod({ action: 'schedule_pause', args: { id } }
       hold: unacknowledged.text.startsWith('hold:') ? unacknowledged.text : undefined,
       call: tool('react_to_message', { messageId: unacknowledged.id, reaction: '👍' }),
     };
+  const learning = pending.find(
+    (request) =>
+      request.text.startsWith('remember:') && !calls.some((call) => call.includes('memory_learn')),
+  );
+  if (learning) return { call: tool('memory', { action: 'memory_learn', args: {} }) };
   const unstarted = pending.find(
     (request) =>
       request.text.startsWith('task:') &&
@@ -154,7 +173,10 @@ for (const id of ids) await tools.nod({ action: 'schedule_pause', args: { id } }
     };
   const answers = pending
     .filter((request) => !request.text.startsWith('task:'))
-    .map((request) => `Answer: ${request.text}`);
+    .map(
+      (request) =>
+        `Answer: ${request.text}${request.text.startsWith('recall:') ? ` | Memory: ${recalled(memory)}` : ''}`,
+    );
   return {
     hold: pending.find(
       (request) => request.text.startsWith('task:') && request.text.includes('linger:'),
@@ -225,6 +247,32 @@ async function serve() {
         : { run: false };
     },
   };
+  const remembering = {
+    id: 'scripted-memory',
+    configured: true,
+    async curate(request: { task: string; input: object }) {
+      const current = (request.input as { current?: { m: number; text: string } }).current;
+      if (request.task !== 'remember' || !current) return undefined;
+      const said = current.text.startsWith('remember:') ? current.text.slice(9).trim() : '';
+      return {
+        ops: said
+          ? [
+              {
+                op: 'add',
+                area: 'preferences',
+                slug: 'scripted-preference',
+                text: said[0]!.toUpperCase() + said.slice(1),
+                fact: { kind: 'preference', entities: [] },
+                m: [current.m],
+                quote: said,
+                sensitive: false,
+              },
+            ]
+          : [],
+      };
+    },
+  };
+  const recalling = { id: 'scripted-recall', configured: false, curate: async () => undefined };
   const traces = createModelTraces();
   const application = await createApplication(
     {
@@ -282,6 +330,9 @@ async function serve() {
       keyStore: { id: 'scripted', configured: true, getKey: async () => key },
       model: { provider: 'openai', name: 'scripted', configured: true },
       ...(process.env.NOD_E2E_CHECKER === '1' ? { onboardingCurator: checker } : {}),
+      ...(process.env.NOD_E2E_MEMORY === '1'
+        ? { memoryCurator: remembering, recallCurator: recalling }
+        : {}),
     },
     { heartbeat: false },
   );
@@ -297,7 +348,9 @@ async function freePort() {
   return port;
 }
 
-export async function startNod(options: { checker?: boolean; nodeEnv?: string } = {}) {
+export async function startNod(
+  options: { checker?: boolean; memory?: boolean; nodeEnv?: string } = {},
+) {
   const base = new URL(process.env.TEST_DATABASE_URL!);
   const suffix = randomUUID().replaceAll('-', '').slice(0, 16);
   const schema = `e2e_${suffix}`;
@@ -329,6 +382,7 @@ export async function startNod(options: { checker?: boolean; nodeEnv?: string } 
         PORT: String(port),
         NODE_ENV: options.nodeEnv ?? 'test',
         ...(options.checker ? { NOD_E2E_CHECKER: '1' } : {}),
+        ...(options.memory ? { NOD_E2E_MEMORY: '1' } : {}),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
