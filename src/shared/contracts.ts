@@ -285,6 +285,13 @@ export interface TaskWait {
   who: string;
   via: string;
 }
+export interface TaskHandoff {
+  goal?: string;
+  done?: string[];
+  open?: string[];
+  decisions?: string[];
+  ids?: string[];
+}
 export interface Task {
   id: string;
   title: string;
@@ -308,6 +315,7 @@ export interface Task {
   model?: ModelSelection | null;
   work?: WorkKind;
   scheduleModel?: ModelSelection;
+  handoff?: TaskHandoff;
 }
 export interface TaskDetail {
   task: Task;

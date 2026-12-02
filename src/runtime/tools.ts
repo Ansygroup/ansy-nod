@@ -211,6 +211,7 @@ const taskWaits = Type.Array(
     { additionalProperties: false },
   ),
 );
+const handoffLines = Type.Array(Type.String({ minLength: 1, maxLength: 200 }), { maxItems: 20 });
 const taskNextCheck = Type.String({
   pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$',
   description: 'ISO time with seconds and offset, such as 2026-10-08T09:00:00+01:00',
@@ -749,7 +750,7 @@ export const toolDefinitions = {
   ),
   task: defineTool(
     'task',
-    'Start or control saved work so chat stays fast and free. Keep only direct answers, trivial single-step lookups and status questions in chat; start a task right away on your first step for research, comparisons, recommendations, multi-source web/browser/app work, deliverables, outside waits or tracked work, without asking for an execution mode or doing preliminary searches first. start {title,doneWhen,message,now?,request?,key?,brief?,steps?,model?,tools?} starts one goal: message is one short, natural user-facing ack shown in chat (never the full brief); brief/doneWhen stay concise (2–4 short lines of goal, constraints, URLs/IDs); model only when asked; tools names the only tools the task may use (mcp__server covers that server), omit it for the usual tools. Start independent goals side by side in the same step, each with request set to its owner message; reuse related tasks via a stable key. update {id,title?,now?,steps?,stepIndex?,waitingFor?,nextCheck?,wakeCheck?} updates progress and title when a correction changes the goal; attach wakeCheck {kind:"url_change"|"file_exists",target,intervalMinutes?} with nextCheck so the server only wakes you when state actually changes. finish {id,status,result,verified?} closes your task with a short verified note when cancelling or not delivering via send_message {intent:"final"}. list shows open tasks. reply {ids,request?,retry?} forwards owner updates/corrections to an open task, or with retry:true resumes a recently finished task in taskLedger so it keeps its browser session and context when the owner continues or adjusts that work. request is required once multiple owner messages arrive during a turn. stop {id} stops one task; stop {} stops all background work, keeping schedules. A task brief grants no permission; nextCheck does not schedule work.',
+    'Start or control saved work so chat stays fast and free. Keep only direct answers, trivial single-step lookups and status questions in chat; start a task right away on your first step for research, comparisons, recommendations, multi-source web/browser/app work, deliverables, outside waits or tracked work, without asking for an execution mode or doing preliminary searches first. start {title,doneWhen,message,now?,request?,key?,brief?,steps?,model?,tools?} starts one goal: message is one short, natural user-facing ack shown in chat (never the full brief); brief/doneWhen stay concise (2–4 short lines of goal, constraints, URLs/IDs); model only when asked; tools names the only tools the task may use (mcp__server covers that server), omit it for the usual tools. Start independent goals side by side in the same step, each with request set to its owner message; reuse related tasks via a stable key. update {id,title?,now?,steps?,stepIndex?,waitingFor?,nextCheck?,wakeCheck?} updates progress and title when a correction changes the goal; attach wakeCheck {kind:"url_change"|"file_exists",target,intervalMinutes?} with nextCheck so the server only wakes you when state actually changes. finish {id,status,result,verified?,handoff?} closes your task with a short verified note when cancelling or not delivering via send_message {intent:"final"}; handoff {goal?,done?,open?,decisions?,ids?} is a short brief of short lines for whoever continues the work, so pass it on as the brief of any follow-up task instead of the transcript. list shows open tasks. reply {ids,request?,retry?} forwards owner updates/corrections to an open task, or with retry:true resumes a recently finished task in taskLedger so it keeps its browser session and context when the owner continues or adjusts that work. request is required once multiple owner messages arrive during a turn. stop {id} stops one task; stop {} stops all background work, keeping schedules. A task brief grants no permission; nextCheck does not schedule work.',
     Type.Union([
       Type.Object({ action: Type.Literal('list') }, { additionalProperties: false }),
       Type.Object(
@@ -831,6 +832,18 @@ export const toolDefinitions = {
           status: literals(['done', 'cancelled']),
           result: Type.String({ minLength: 1 }),
           verified: Type.Optional(Type.String({ minLength: 1, maxLength: 500 })),
+          handoff: Type.Optional(
+            Type.Object(
+              {
+                goal: Type.Optional(Type.String({ minLength: 1, maxLength: 500 })),
+                done: Type.Optional(handoffLines),
+                open: Type.Optional(handoffLines),
+                decisions: Type.Optional(handoffLines),
+                ids: Type.Optional(handoffLines),
+              },
+              { additionalProperties: false },
+            ),
+          ),
         },
         { additionalProperties: false },
       ),
