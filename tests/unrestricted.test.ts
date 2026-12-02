@@ -20,6 +20,7 @@ import {
   selfReviewRunsPerDay,
   selfReviewTitle,
 } from '../src/server/self-review.ts';
+import { createLoopbackTelephony } from '../src/providers/telephony/loopback.ts';
 import { createVoiceCalls, voiceCallDigest } from '../src/server/voice-call.ts';
 
 const on = unrestrictedSettings({ NOD_UNRESTRICTED: '1' });
@@ -173,25 +174,31 @@ test('(n) flag on, no owner words: only known reads run; anything else waits for
 
 test('(i) a call is refused until approval and always opens with the AI disclosure line', async () => {
   const approvedDigests = new Set<string>();
-  const started: Array<Record<string, unknown>> = [];
+  const telephony = createLoopbackTelephony();
+  const dialed: string[] = [];
   const calls = createVoiceCalls({
-    approved: async (digest) => approvedDigests.has(digest),
-    provider: {
-      start: async (plan) => {
-        started.push({ ...plan });
-        return { callId: 'synthetic-call' };
+    telephony: {
+      ...telephony,
+      dial: async (request, signal) => {
+        dialed.push(request.to);
+        return telephony.dial(request, signal);
       },
     },
+    policy: { enabled: true, allowlist: [], testNumbers: telephony.testNumbers },
+    from: '+15555550100',
+    approved: async (digest) => approvedDigests.has(digest),
+    claim: async () => true,
+    report: () => {},
   });
   const request = {
-    to: '+15550100123',
+    to: '+15555550199',
     purpose: 'Book a table',
     script: 'Ask for a table for two at 8 pm.',
     language: 'ar',
   };
   const first = await calls.place(request);
   assert.equal(first.status, 'needs_approval');
-  assert.equal(started.length, 0);
+  assert.equal(dialed.length, 0);
   assert.ok(
     first.status === 'needs_approval' &&
       ['money', 'privacy'].every((gate) => first.gates.some((hit) => hit.gate === gate)),
@@ -201,10 +208,11 @@ test('(i) a call is refused until approval and always opens with the AI disclosu
   approvedDigests.add(voiceCallDigest(first.plan));
   const second = await calls.place(request);
   assert.equal(second.status, 'started');
-  assert.equal(started[0]!.opening, callDisclosureLine.ar);
+  assert.equal(second.plan.opening, callDisclosureLine.ar);
+  if (second.status === 'started') await second.call.hangup();
   const changed = await calls.place({ ...request, script: 'Ask for a table for six.' });
   assert.equal(changed.status, 'needs_approval');
-  assert.equal(started.length, 1);
+  assert.equal(dialed.length, 1);
 });
 
 test('(j) honesty review fails closed and gate content is write-protected', async () => {

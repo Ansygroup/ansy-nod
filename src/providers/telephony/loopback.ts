@@ -43,6 +43,9 @@ function echoSession(id: string, to: string, from: string): CallSession {
       state = 'ended';
       notify();
     },
+    async costUsd() {
+      return 0;
+    },
   };
 }
 
