@@ -456,7 +456,7 @@ export function Scheduled({
         <LoadError what="tasks" refreshing={tasks.refreshing} retry={tasks.refresh} />
       )}
       {showBoard && (
-        <TasksBoard tasks={tasks.data} schedules={schedules.data} activity={activity} />
+        <TasksBoard tasks={tasks.data ?? []} schedules={schedules.data ?? []} activity={activity} />
       )}
       {open.length > 0 && (
         <div className="saved-plan-list open-task-list">
