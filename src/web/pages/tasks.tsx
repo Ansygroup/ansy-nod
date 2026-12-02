@@ -39,6 +39,7 @@ import { ScheduleRow } from './schedule';
 import { ScheduleIdeas } from '../components/schedule-ideas';
 import { LiveLine } from '../components/live-line';
 import { WorkModel } from '../components/model-choices';
+import { TasksBoard, upcomingSchedules } from './tasks-board';
 
 const icons = {
   queued: Clock,
@@ -167,7 +168,12 @@ export function TaskCard({ task, live }: { task: Task; live?: Activity }) {
       : taskHeadline(task);
   const showLive = live && (task.status === 'working' || task.status === 'queued') ? live : null;
   return (
-    <article className="task-preview" data-status={task.status} aria-labelledby={headingId}>
+    <article
+      className="task-preview"
+      id={`task-${task.id}`}
+      data-status={task.status}
+      aria-labelledby={headingId}
+    >
       <h2 className="task-preview-heading">
         <button
           type="button"
@@ -417,9 +423,7 @@ export function Scheduled({
   const tasks = usePageData<Task[]>('/api/tasks');
   const open = (tasks.data ?? []).filter((task) => !closed(task));
   const finished = (tasks.data ?? []).filter(closed);
-  const upcoming = (schedules.data ?? [])
-    .filter((schedule) => schedule.enabled && schedule.nextRun)
-    .sort((a, b) => a.nextRun!.localeCompare(b.nextRun!) || a.id.localeCompare(b.id));
+  const upcoming = upcomingSchedules(schedules.data ?? []);
   const inactive = (schedules.data ?? []).filter((schedule) => !upcoming.includes(schedule));
   const inactiveGroup = useRef<HTMLDetailsElement>(null);
   const showInactiveByDefault = upcoming.length === 0;
@@ -447,6 +451,9 @@ export function Scheduled({
       )}
       {tasks.error && (
         <LoadError what="tasks" refreshing={tasks.refreshing} retry={tasks.refresh} />
+      )}
+      {schedules.data && tasks.data && (tasks.data.length > 0 || !empty || activity.length > 0) && (
+        <TasksBoard tasks={tasks.data} schedules={schedules.data} activity={activity} />
       )}
       {open.length > 0 && (
         <div className="saved-plan-list open-task-list">
