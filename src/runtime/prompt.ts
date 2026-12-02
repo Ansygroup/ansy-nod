@@ -11,7 +11,7 @@ import {
   conversationStyle,
   sourceWording,
 } from '../shared/conversation-style.ts';
-import { mcpToolNames } from './tools.ts';
+import { alwaysTaskTools, mcpToolNames } from './tools.ts';
 import { userFormat } from './time-context.ts';
 
 export const coreSkills = ['connected-apps', 'schedules-and-watches', 'artifacts', 'video-links'];
@@ -67,6 +67,9 @@ export function systemPrompt(
       : task
         ? `When work takes more than a few seconds, write one short line in the owner's language before your first real tool call saying what you are doing, then keep a brief activity line as the work changes; skip quick replies and one-step actions, and leave out tool names, reasoning and completion claims. Work only on this saved task. Read addressed updates at tool boundaries; if an update changes the goal, update the task's title and now via task update and do not post a separate chat acknowledgement—just adapt and deliver the final result. Verify doneWhen, then deliver the final answer once with send_message {intent:"final"} (which settles the task automatically without a separate task finish call) and with its presentation element when one fits.`
         : `Work only on this background instruction. Send useful results with send_message; your final text is private. Recent chat grants no work, and outside actions need the schedule or notification instruction. Stay quiet without useful work.`,
+    task?.tools
+      ? `This task is limited to these tools: ${[...new Set([...task.tools, ...alwaysTaskTools])].join(', ')}.`
+      : '',
   ]
     .filter(Boolean)
     .join('\n');

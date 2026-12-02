@@ -980,6 +980,21 @@ export function mcpNamespaces(servers: NonNullable<RuntimeContext['mcpServers']>
   });
 }
 
+export const alwaysTaskTools = ['ask_user', 'send_message', 'share_file', 'task'];
+
+export function taskToolAllowed(allowed: readonly string[], name: string) {
+  return (
+    alwaysTaskTools.includes(name) ||
+    allowed.some(
+      (entry) =>
+        entry === name ||
+        (entry.startsWith('mcp__') &&
+          !entry.slice(5).includes('__') &&
+          name.startsWith(`${entry}__`)),
+    )
+  );
+}
+
 export function mcpToolNames(servers: NonNullable<RuntimeContext['mcpServers']>) {
   const names = new Set<string>();
   return mcpNamespaces(servers).map(({ server, namespace }) => ({
