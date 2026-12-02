@@ -7,10 +7,13 @@ import {
   createIdeaSeeker,
   createProjectResume,
   nextProjectItem,
+  nextWake,
   publicQueryCheck,
+  resumeIntervalMinutes,
   resumePrompt,
   startDecision,
   type ResumeMemory,
+  type ResumeTimers,
   type StartOutcome,
 } from '../src/server/project-resume.ts';
 
@@ -255,6 +258,48 @@ function starter(outcomes: Record<string, StartOutcome> = {}) {
   };
 }
 
+function fakeTimers(start: number) {
+  let now = start;
+  let next = 0;
+  const pending = new Map<number, { at: number; run: () => void; every?: number }>();
+  const waits: number[] = [];
+  const intervals: number[] = [];
+  const timers: ResumeTimers = {
+    now: () => now,
+    after(run, ms) {
+      const id = ++next;
+      waits.push(ms);
+      pending.set(id, { at: now + ms, run });
+      return () => pending.delete(id);
+    },
+    every(run, ms) {
+      const id = ++next;
+      intervals.push(ms);
+      pending.set(id, { at: now + ms, run, every: ms });
+      return () => pending.delete(id);
+    },
+  };
+  async function advance(ms: number) {
+    const end = now + ms;
+    const first = () =>
+      [...pending.entries()]
+        .filter(([, timer]) => timer.at <= end)
+        .sort((a, b) => a[1].at - b[1].at)[0];
+    for (let due = first(); due; due = first()) {
+      const [id, timer] = due;
+      now = timer.at;
+      if (timer.every) timer.at += timer.every;
+      else pending.delete(id);
+      timer.run();
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    now = end;
+  }
+  return { timers, pending, waits, intervals, advance };
+}
+
+const settled = () => new Promise((resolve) => setImmediate(resolve));
+
 describe('project resume', () => {
   test('picks in-progress work first, then open tasks, then open ideas', async () => {
     const { memory } = fakeMemory();
@@ -339,6 +384,97 @@ describe('project resume', () => {
     assert.equal(result.kind === 'started' && result.entry.id, parked.id);
     assert.deepEqual(start.calls, ['Parked task']);
     assert.deepEqual(logged, []);
+  });
+
+  test('a parked item starts at its wakeAt, not at the next pass', async () => {
+    const { memory } = fakeMemory();
+    const start = Date.parse('2026-06-01T12:00:00.000Z');
+    const clock = fakeTimers(start);
+    const parked = await memory.write('alpha', {
+      kind: 'task',
+      title: 'Parked task',
+      wakeAt: new Date(start + 90_000).toISOString(),
+    });
+    await memory.write('beta', {
+      kind: 'task',
+      title: 'Far task',
+      wakeAt: new Date(start + 2 * 60 * 60 * 1000).toISOString(),
+    });
+    const starts = starter();
+    const resume = createProjectResume({
+      memory,
+      start: starts.start,
+      tickMs: 300_000,
+      timers: clock.timers,
+    });
+    const stop = new AbortController();
+    resume.begin(stop.signal);
+    await settled();
+    assert.deepEqual(starts.calls, []);
+    assert.deepEqual(clock.intervals, [300_000]);
+    assert.deepEqual(clock.waits, [90_000]);
+    await clock.advance(89_999);
+    assert.deepEqual(starts.calls, []);
+    await clock.advance(1);
+    assert.deepEqual(starts.calls, ['Parked task']);
+    assert.equal((await memory.read('alpha', parked.id))?.status, 'in_progress');
+    assert.deepEqual(clock.waits, [90_000, 300_000]);
+    assert.equal(clock.pending.size, 2);
+    stop.abort();
+    assert.equal(clock.pending.size, 0);
+    assert.equal(nextWake({ alpha: await memory.list('alpha') }, start), undefined);
+    assert.equal(nextWake({ beta: await memory.list('beta') }, start), start + 7_200_000);
+  });
+
+  test('a bad resume interval falls back to 5 minutes', async (t) => {
+    for (const raw of [undefined, '', ' ', '0', '61', '-3', '2.5', 'abc', '5m'])
+      assert.equal(resumeIntervalMinutes(raw), 5, String(raw));
+    assert.equal(resumeIntervalMinutes('1'), 1);
+    assert.equal(resumeIntervalMinutes('60'), 60);
+    assert.equal(resumeIntervalMinutes('12'), 12);
+    const saved = process.env.NOD_PROJECT_RESUME_INTERVAL_MIN;
+    t.after(() => {
+      if (saved === undefined) delete process.env.NOD_PROJECT_RESUME_INTERVAL_MIN;
+      else process.env.NOD_PROJECT_RESUME_INTERVAL_MIN = saved;
+    });
+    const { memory } = fakeMemory();
+    const clock = fakeTimers(Date.parse('2026-06-01T12:00:00.000Z'));
+    for (const raw of ['bad', '2']) {
+      process.env.NOD_PROJECT_RESUME_INTERVAL_MIN = raw;
+      const stop = new AbortController();
+      createProjectResume({ memory, start: starter().start, timers: clock.timers }).begin(
+        stop.signal,
+      );
+      await settled();
+      stop.abort();
+    }
+    assert.deepEqual(clock.intervals, [300_000, 120_000]);
+  });
+
+  test('with the switch off no timer is ever armed', async () => {
+    const { memory } = fakeMemory();
+    const start = Date.parse('2026-06-01T12:00:00.000Z');
+    const clock = fakeTimers(start);
+    const task = await memory.write('alpha', {
+      kind: 'task',
+      title: 'Parked task',
+      wakeAt: new Date(start + 60_000).toISOString(),
+    });
+    const resume = createProjectResume({
+      memory,
+      start: starter().start,
+      tickMs: 300_000,
+      timers: clock.timers,
+    });
+    assert.deepEqual(await resume.boot(), { kind: 'idle' });
+    await resume.finished('alpha', task.id, { reflection: 'Done early.' });
+    const stopped = new AbortController();
+    stopped.abort();
+    resume.begin(stopped.signal);
+    await settled();
+    assert.deepEqual(clock.waits, []);
+    assert.deepEqual(clock.intervals, []);
+    assert.equal(clock.pending.size, 0);
   });
 
   test('boot starts the next task and marks it in progress', async () => {
