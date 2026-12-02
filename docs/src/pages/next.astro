@@ -21,11 +21,10 @@ import briefCollage from '../assets/landing/brief-collage.png';
 import replyCollage from '../assets/landing/reply-collage.png';
 import watchCollage from '../assets/landing/watch-collage.png';
 import socialImage from '../assets/banner-light.png';
-import { gtmSnippet } from '../gtm.mjs';
 import { formatStars } from '../scripts/star-count.js';
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-const github = 'https://github.com/n8n-io/nod';
+const github = 'https://github.com/Ansygroup/mute';
 const n8n = 'https://n8n.io';
 const installGuide = `${base}get-started/install-desktop/`;
 const benchmarkGuide = `${base}how-it-works/benchmarks/`;
@@ -33,10 +32,10 @@ const fonts = 'https://n8n.io/assets/fonts/baumer/variable';
 const title = 'Mute · Your personal agent';
 const description =
   'Mute is a personal agent that gets real-world jobs done. Open source, runs on Mac, Windows, Linux or your own server, with the model provider you choose.';
-const url = 'https://nod.n8n.io/';
+const url = github;
 const image = new URL(socialImage.src, Astro.site);
 const photo = { formats: ['webp'], fallbackFormat: 'jpg', quality: 80, alt: '', class: 'bg' } as const;
-const stars = await fetch('https://api.github.com/repos/n8n-io/nod', { signal: AbortSignal.timeout(10_000) })
+const stars = await fetch('https://api.github.com/repos/Ansygroup/mute', { signal: AbortSignal.timeout(10_000) })
   .then((response) => (response.ok ? response.json() : null))
   .then((repo) => (Number.isInteger(repo?.stargazers_count) ? formatStars(repo.stargazers_count) : null))
   .catch(() => null);
@@ -48,7 +47,6 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <script is:inline set:html={gtmSnippet} />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={url} />
@@ -587,8 +585,8 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
         <details class="lp-faq">
           <summary>Do I need n8n?</summary>
           <p>
-            No, Nod is its own app, made by the team behind <a href={n8n} target="_blank" rel="noopener">n8n</a>. It is
-            not the n8n AI Assistant.
+            No. Mute is a fork of Nod by <a href={n8n} target="_blank" rel="noopener">n8n</a>, under the Apache-2.0
+            license. It runs on its own and is not the n8n AI Assistant.
           </p>
         </details>
         <details class="lp-faq">
@@ -609,9 +607,11 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
           <summary>Where does my data go?</summary>
           <p>
             Mute <a href={`${base}trust/privacy/`} target="_blank" rel="noopener">stores your database, files, memory, and saved logins</a> on the computer or server that runs it.
-            Model services, apps, and websites receive the data they need for your tasks. App connections use n8n and Composio by default.
-            Beyond update checks, n8n receives usage data to improve Nod, which you can turn off anytime in Settings, and whatever you choose to share,
-            such as feedback, traces or your email.
+            Model services, apps, and websites receive the data they need for your tasks. App connections stay off unless a server or
+            source install sets <code>NOD_COMPOSIO_PROXY_URL</code> to a connection service you trust; there is no built-in default. Usage
+            analytics are off unless <code>NOD_ANALYTICS_ENABLED=true</code> is set; then usage data goes to the Nod team's PostHog project
+            at n8n, and each owner can still turn it off in Settings. Traces, onboarding email and bug reports send nothing until their
+            service URLs are configured. The desktop app checks GitHub releases for updates.
           </p>
         </details>
         <details class="lp-faq">
