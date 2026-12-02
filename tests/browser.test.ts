@@ -9137,6 +9137,95 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
     assert.equal(result.exitCode, 0, result.stdout + result.stderr);
   });
 
+  test('the tasks board lists running work by start time and upcoming schedules by next run', async () => {
+    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+      timeoutMs: 60_000,
+      input: String.raw`
+      import assert from 'node:assert/strict';
+      import { JSDOM } from 'jsdom';
+      const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://nod.fixture.invalid/tasks', pretendToBeVisual: true });
+      Object.assign(globalThis, { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage,
+        IS_REACT_ACT_ENVIRONMENT: true, getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+        requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window), cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window) });
+      for (const name of ['Node', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLTextAreaElement', 'HTMLButtonElement', 'Event', 'CustomEvent', 'MutationObserver', 'NodeFilter', 'DocumentFragment']) globalThis[name] = dom.window[name];
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });
+      window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+      window.HTMLElement.prototype.scrollIntoView = function() {};
+      const at = minutes => new Date(Date.now() + minutes * 60_000).toISOString();
+      const task = (id, title, status, created) => ({ id, title, doneWhen: '', now: '', result: '', status, question: null,
+        waitingFor: [], nextCheck: null, createdAt: at(created), updatedAt: at(created), closedAt: status === 'done' ? at(-1) : null });
+      const schedule = (id, title, extra) => ({ id, title, prompt: 'Synthetic prompt', kind: 'recurring', cron: '0 9 * * *', runAt: null,
+        timeZone: 'UTC', enabled: true, revision: 1, nextRun: null, lastRun: null, activeRun: null, baselineObservation: null,
+        watch: null, model: null, monthlyUsd: null, ...extra });
+      const fixtures = {
+        busy: {
+          tasks: [task('t-new', 'Synthetic newer task', 'working', -5), task('t-old', 'Synthetic queued task', 'queued', -90),
+            task('t-ask', 'Synthetic question task', 'needs_you', -30), task('t-done', 'Synthetic finished task', 'done', -200)],
+          schedules: [schedule('s-late', 'Synthetic weekly review', { cron: '0 9 * * 1', nextRun: at(600) }),
+            schedule('s-soon', 'Synthetic morning summary', { nextRun: at(60) }),
+            schedule('s-paused', 'Synthetic paused check', { enabled: false, nextRun: at(30) }),
+            schedule('s-run', 'Synthetic running report', { enabled: false, activeRun: { turnId: 'turn-s', status: 'running', questionMessageId: null } })],
+        },
+        quiet: { tasks: [task('t-done', 'Synthetic finished task', 'done', -200)], schedules: [schedule('s-paused', 'Synthetic paused check', { enabled: false })] },
+      };
+      let current = fixtures.busy;
+      globalThis.fetch = async (path, options = {}) => {
+        assert.equal(options.method ?? 'GET', 'GET');
+        if (path === '/api/tasks') return Response.json(current.tasks);
+        if (path === '/api/schedules') return Response.json(current.schedules);
+        if (path === '/api/models') return Response.json({ connections: [], selection: null });
+        if (path === '/api/usage/work') return Response.json({ lanes: {}, schedules: {}, tasks: {}, own: [] });
+        return Response.json(path.startsWith('/api/schedule-runs') ? { runs: [], nextCursor: null } : []);
+      };
+      const { createElement, act } = await import('react');
+      const { createRoot } = await import('react-dom/client');
+      const { Scheduled } = await import('./src/web/pages/tasks.tsx');
+      const { pageDataCache } = await import('./src/web/lib/page-data-cache.ts');
+      const { setRequestAccount } = await import('./src/web/lib/api.ts');
+      setRequestAccount('synthetic-owner');
+      const activity = [
+        { turnId: 'turn-t', taskId: 't-new', title: 'Synthetic newer task', step: null, site: null, since: at(-3), doing: 'tool', quietSince: at(-1) },
+        { turnId: 'turn-c', taskId: null, title: null, step: null, site: null, since: at(-45), doing: 'model', quietSince: at(-1) },
+      ];
+      const root = createRoot(document.querySelector('#root'));
+      const settle = async check => {
+        for (let i = 0; i < 100 && !check(); i++)
+          await act(async () => new Promise(resolve => setTimeout(resolve, 10)));
+        assert.ok(check(), 'Expected the board to settle');
+      };
+      const group = id => document.querySelector('[aria-labelledby="' + id + '"]');
+      const titles = id => [...group(id).querySelectorAll('li .tasks-board-title')].map(item => item.textContent);
+      try {
+        await act(async () => root.render(createElement(Scheduled, { onAsk() {}, activity })));
+        await settle(() => document.querySelector('.tasks-board') && document.querySelector('.schedule-row'));
+        assert.deepEqual(titles('tasks-board-running'), ['Synthetic queued task', 'Chat reply', 'Synthetic newer task', 'Synthetic running report']);
+        assert.deepEqual(titles('tasks-board-scheduled'), ['Synthetic morning summary', 'Synthetic weekly review']);
+        assert.match(group('tasks-board-running').querySelector('li').textContent, /Task · Queued · started .+, 1 h 30 min/);
+        assert.match(group('tasks-board-scheduled').querySelector('li').textContent, /next .+ · /);
+        assert.equal(document.querySelector('.tasks-board [role="status"]').textContent, '4 running now');
+        const open = [...group('tasks-board-scheduled').querySelectorAll('button')][1];
+        await act(async () => open.click());
+        assert.equal(document.activeElement, document.querySelector('#schedule-s-late h2 button'));
+        const openRunning = group('tasks-board-running').querySelector('button[aria-label="Open for Synthetic running report"]');
+        await act(async () => openRunning.click());
+        assert.ok(document.querySelector('#schedule-s-run').closest('details').open);
+        current = fixtures.quiet;
+        await act(async () => root.render(createElement(Scheduled, { onAsk() {}, activity: [] })));
+        await act(async () => { await pageDataCache.refresh('/api/tasks', true); await pageDataCache.refresh('/api/schedules', true); });
+        await settle(() => !group('tasks-board-running')?.querySelector('li') && !group('tasks-board-scheduled')?.querySelector('li'));
+        assert.ok(group('tasks-board-running').querySelector('.tasks-board-empty'));
+        assert.ok(group('tasks-board-scheduled').querySelector('.tasks-board-empty'));
+        assert.equal(document.querySelector('.tasks-board [role="status"]').textContent, 'Nothing running now');
+      } finally {
+        await act(async () => root.unmount());
+        pageDataCache.clear();
+        dom.window.close();
+      }
+    `,
+    });
+    assert.equal(result.exitCode, 0, result.stdout + result.stderr);
+  });
+
   test('a verified app connection opens chat only on request and keeps private details out of analytics', async () => {
     const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
       timeoutMs: 60_000,
