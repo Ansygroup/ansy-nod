@@ -41,6 +41,7 @@ import {
 } from './turn-chain.ts';
 import { resemblesTaskAcknowledgement } from '../shared/task-ack.ts';
 import { bareConfirmationAnswer } from './owner-instructions.ts';
+import { taskHandoff } from './task-handoff.ts';
 
 const now = z.string().trim().min(1);
 const waits = z.array(
@@ -103,6 +104,7 @@ const input = z.discriminatedUnion('action', [
       status: z.enum(['done', 'cancelled']),
       result: z.string().trim().min(1),
       verified: z.string().trim().min(1).max(500).optional(),
+      handoff: taskHandoff.optional(),
     })
     .strict(),
 ]);
@@ -131,6 +133,7 @@ type Row = {
   model: ModelSelection | null;
   work: WorkKind | null;
   schedule_model: ModelSelection | null;
+  handoff: Task['handoff'] | null;
 };
 
 function failure(message: string, statusCode = 400) {
@@ -167,6 +170,7 @@ function taskFacts(task: Task, detail: boolean) {
         : {}),
     ...(task.waitingFor.length ? { waitingFor: task.waitingFor } : {}),
     ...(task.nextCheck ? { nextCheck: task.nextCheck } : {}),
+    ...(task.handoff ? { handoff: task.handoff } : {}),
   };
 }
 
@@ -210,7 +214,7 @@ export function createTasks(options: {
            WHERE t.owner_id=$1 AND ($2::uuid IS NULL OR t.id=$2) AND ($3 OR t.state='open')
              AND ($4::uuid IS NULL OR u.thread_id=$4)
          )
-         SELECT t.id,t.title,t.done_when,t.now_text,t.result,t.state,t.waiting_for,t.next_check,
+         SELECT t.id,t.title,t.done_when,t.now_text,t.result,t.state,t.waiting_for,t.next_check,t.handoff,
            t.message_id,t.steps,t.step_index,t.revision,t.applied_revision,
            t.created_at,t.updated_at,t.closed_at,COALESCE((SELECT r.status FROM turns r WHERE r.owner_id=t.owner_id AND r.session_id=t.session_id AND r.status='running'),u.status) AS turn_status,
            EXISTS(SELECT 1 FROM turns n WHERE n.owner_id=u.owner_id AND n.thread_id=u.thread_id
@@ -268,6 +272,7 @@ export function createTasks(options: {
         createdAt: row.created_at.toISOString(),
         updatedAt: row.updated_at.toISOString(),
         closedAt: row.closed_at?.toISOString() ?? null,
+        ...(row.handoff ? { handoff: row.handoff } : {}),
         ...(row.work
           ? {
               model: row.model,
@@ -725,9 +730,16 @@ export function createTasks(options: {
               ],
             )
           : await client.query(
-              `UPDATE tasks SET state=$3,result=$4,verified_note=COALESCE($5,verified_note),wake_check=NULL,closed_at=now(),updated_at=now()
+              `UPDATE tasks SET state=$3,result=$4,verified_note=COALESCE($5,verified_note),handoff=COALESCE($6::jsonb,handoff),wake_check=NULL,closed_at=now(),updated_at=now()
            WHERE id=$1 AND owner_id=$2 AND state='open' AND applied_revision=revision`,
-              [id, ownerId, request.status, request.result, request.verified ?? null],
+              [
+                id,
+                ownerId,
+                request.status,
+                request.result,
+                request.verified ?? null,
+                request.handoff ? JSON.stringify(request.handoff) : null,
+              ],
             );
       if (!updated.rowCount)
         throw failure(
@@ -969,6 +981,7 @@ export function createTasks(options: {
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS activity_key text;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS model jsonb;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS tools jsonb;
+      ALTER TABLE tasks ADD COLUMN IF NOT EXISTS handoff jsonb;
       CREATE UNIQUE INDEX IF NOT EXISTS tasks_activity ON tasks(owner_id,activity_key) WHERE activity_key IS NOT NULL;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS steps jsonb NOT NULL DEFAULT '[]';
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS step_index integer NOT NULL DEFAULT 0;

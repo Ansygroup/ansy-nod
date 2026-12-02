@@ -144,6 +144,7 @@ import { unrestrictedSettings, type UnrestrictedSettings } from './unrestricted.
 import { ensureSelfReview } from './self-review.ts';
 import { createSelfImprovement } from './self-improvement.ts';
 import { createProjectMemory } from './project-memory.ts';
+import { recordTaskHandoff } from './task-handoff.ts';
 import { createIdeaSeeker, createProjectResume, createResumeStarter } from './project-resume.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { createProactivity } from './proactivity.ts';
@@ -1356,7 +1357,10 @@ async function initializeApplication(
     },
     onTaskDone: (taskId) => {
       if (options.workers !== false) void procedureCurator.enqueue(taskId);
-      void projectResume?.settle();
+      if (!projectResume) return;
+      void recordTaskHandoff(pool, ownerId, projectMemory, taskId)
+        .catch((error: unknown) => logFailure('project_task_handoff', error, { taskId }))
+        .then(() => projectResume?.settle());
     },
     ...(adapters.models
       ? { validateModel: (choice: ModelSelection) => adapters.models!.validateChoice(choice) }

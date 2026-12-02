@@ -239,7 +239,11 @@ function taskLedger(tasks: NonNullable<RuntimeContext['tasks']>) {
     title: task.title,
     status: task.status,
     ...(task.closedAt
-      ? { result: task.result.slice(0, 400), closedAt: task.closedAt }
+      ? {
+          result: task.result.slice(0, 400),
+          closedAt: task.closedAt,
+          ...(task.handoff ? { handoff: task.handoff } : {}),
+        }
       : task.status === 'failed'
         ? { lastFailedAt: task.updatedAt }
         : { now: task.now }),

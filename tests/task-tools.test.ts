@@ -8,6 +8,13 @@ import pg from 'pg';
 import type { Agent, AgentEvent, AgentSessionOptions, RuntimeContext } from '../src/ports/agent.ts';
 import { createAgentRuntime } from '../src/runtime/index.ts';
 import { fakeComputer, fakeWorkspace } from './runtime-fixtures.ts';
+import type { ProjectMemoryEntry } from '../src/server/project-memory.ts';
+import {
+  projectOfKey,
+  recordHandoff,
+  recordTaskHandoff,
+  taskHandoff,
+} from '../src/server/task-handoff.ts';
 
 async function runtimeFixture(
   run: (options: AgentSessionOptions, emit: (event: AgentEvent) => void) => Promise<void>,
@@ -219,3 +226,107 @@ test(
     );
   },
 );
+
+function handoffMemory() {
+  const rows: ProjectMemoryEntry[] = [];
+  const at = '2026-01-01T00:00:00.000Z';
+  const add = (project: string, input: Partial<ProjectMemoryEntry>): ProjectMemoryEntry => {
+    const kind = input.kind ?? 'fact';
+    const entry: ProjectMemoryEntry = {
+      id: randomUUID(),
+      project,
+      kind,
+      title: input.title ?? '',
+      body: input.body ?? '',
+      status: input.status ?? (kind === 'task' || kind === 'idea' ? 'open' : null),
+      blockedBy: null,
+      priority: input.priority ?? 0,
+      source: input.source ?? null,
+      refId: input.refId ?? null,
+      createdAt: at,
+      updatedAt: at,
+    } as ProjectMemoryEntry;
+    rows.push(entry);
+    return entry;
+  };
+  return {
+    rows,
+    add,
+    memory: {
+      read: async (project: string, id: string) =>
+        rows.find((row) => row.project === project && row.id === id),
+      list: async (project: string) => rows.filter((row) => row.project === project),
+      write: async (project: string, raw: unknown) =>
+        add(project, raw as Partial<ProjectMemoryEntry>),
+    },
+  };
+}
+
+test('a handoff is short lines with known fields only', () => {
+  assert.ok(
+    taskHandoff.safeParse({
+      goal: 'Synthetic goal',
+      done: ['Read the records'],
+      open: ['Compare the totals'],
+      decisions: ['Use the newest export'],
+      ids: ['record-7'],
+    }).success,
+  );
+  assert.equal(taskHandoff.safeParse({ notes: ['x'] }).success, false);
+  assert.equal(taskHandoff.safeParse({ open: ['x'.repeat(201)] }).success, false);
+  assert.equal(
+    taskHandoff.safeParse({ open: Array.from({ length: 21 }, () => 'x') }).success,
+    false,
+  );
+  assert.equal(taskHandoff.safeParse({ done: [' '] }).success, false);
+});
+
+test('a project task handoff lands once in its project memory', async () => {
+  const store = handoffMemory();
+  const item = store.add('alpha', { kind: 'task', title: 'Synthetic item', priority: 4 });
+  const key = `${randomUUID()}:project:alpha:${item.id}`;
+  assert.deepEqual(projectOfKey(key), { project: 'alpha', id: item.id });
+  assert.equal(projectOfKey(`${randomUUID()}:weekly-report`), undefined);
+  assert.equal(projectOfKey(null), undefined);
+  const handoff = {
+    done: ['Read the synthetic records'],
+    open: ['Compare the synthetic totals'],
+    decisions: ['Use the newest synthetic export'],
+    ids: ['record-7'],
+  };
+  assert.equal(await recordHandoff(store.memory, key, handoff), 2);
+  const saved = store.rows.filter((row) => row.source === 'handoff');
+  assert.deepEqual(
+    saved.map((row) => [row.kind, row.title, row.status, row.priority, row.refId]),
+    [
+      ['decision', 'Use the newest synthetic export', null, 0, item.id],
+      ['task', 'Compare the synthetic totals', 'open', 4, item.id],
+    ],
+  );
+  assert.equal(await recordHandoff(store.memory, key, handoff), 0);
+  assert.equal(await recordHandoff(store.memory, `${randomUUID()}:weekly-report`, handoff), 0);
+  assert.equal(await recordHandoff(store.memory, `x:project:alpha:${randomUUID()}`, handoff), 0);
+  assert.equal(await recordHandoff(store.memory, key, { open: 'not a list' }), 0);
+  assert.equal(store.rows.filter((row) => row.source === 'handoff').length, 2);
+});
+
+test('a finished task without a handoff or project key leaves project memory alone', async () => {
+  const store = handoffMemory();
+  const item = store.add('alpha', { kind: 'task', title: 'Synthetic item' });
+  const taskId = randomUUID();
+  const rows: Record<string, { activity_key: string | null; handoff: unknown }> = {
+    [taskId]: { activity_key: `${randomUUID()}:project:alpha:${item.id}`, handoff: null },
+  };
+  const pool = {
+    query: async (_text: string, values: unknown[]) => {
+      const row = rows[String(values[0])];
+      return { rows: row && values[1] === 'owner-a' ? [row] : [] };
+    },
+  } as unknown as Parameters<typeof recordTaskHandoff>[0];
+  assert.equal(await recordTaskHandoff(pool, 'owner-a', store.memory, taskId), 0);
+  rows[taskId]!.handoff = { open: ['Next synthetic step'] };
+  assert.equal(await recordTaskHandoff(pool, 'owner-b', store.memory, taskId), 0);
+  assert.equal(await recordTaskHandoff(pool, 'owner-a', store.memory, randomUUID()), 0);
+  assert.equal(await recordTaskHandoff(pool, 'owner-a', store.memory, taskId), 1);
+  assert.equal(store.rows.length, 2);
+});
