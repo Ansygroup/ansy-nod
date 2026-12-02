@@ -245,7 +245,7 @@ Mute is free and open source. You bring your own model provider, which bills you
 <summary><strong>Do I need n8n?</strong></summary>
 <br />
 
-No. Nod is its own app, made by the team behind [n8n](https://n8n.io). It is not the n8n AI Assistant.
+No. Mute is a fork of Nod by [n8n](https://n8n.io), under the Apache-2.0 license. It runs on its own and is not the n8n AI Assistant.
 
 </details>
 
@@ -253,7 +253,7 @@ No. Nod is its own app, made by the team behind [n8n](https://n8n.io). It is not
 <summary><strong>Where does my data go?</strong></summary>
 <br />
 
-Your files, memory, and saved logins stay on the machine running Mute. Your model provider gets what each task needs, and app connections go through a connection service that n8n hosts by default. Mute also shares basic usage data with n8n, on by default for new users. Turn off **Share usage data** in **Settings → Privacy & data** to stop new sends. [Your data and privacy](docs/src/content/docs/trust/privacy.md) lists exactly what is sent.
+Your files, memory, and saved logins stay on the machine running Mute. Your model provider gets what each task needs. App connections stay off unless a server or source install sets `NOD_COMPOSIO_PROXY_URL` to a connection service you trust; there is no built-in default. Usage analytics are off unless `NOD_ANALYTICS_ENABLED=true` is set. If you set it, usage data goes to the Nod team's PostHog project at n8n, and each owner can turn it off with **Share usage data** in **Settings → Privacy & data**. Conversation traces, onboarding email and bug reports send nothing until their service URLs are configured. The desktop app checks GitHub releases for updates.
 
 </details>
 
