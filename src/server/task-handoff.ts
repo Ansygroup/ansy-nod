@@ -1,7 +1,12 @@
 import type { Pool } from 'pg';
 import { z } from 'zod';
+import { untrustedBlock } from '../shared/untrusted.ts';
 import { protectsGate } from './gates.ts';
-import type { ProjectMemory } from './project-memory.ts';
+import {
+  projectMemoryKinds,
+  type ProjectMemory,
+  type ProjectMemoryEntry,
+} from './project-memory.ts';
 
 const line = z.string().trim().min(1).max(200);
 const lines = z.array(line).max(20);
@@ -88,4 +93,97 @@ export async function recordTaskHandoff(
   if (!row) return 0;
   const cancelled = row.state === 'cancelled' ? row.result : undefined;
   return recordHandoff(memory, row.activity_key, row.handoff, cancelled);
+}
+
+export async function taskProject(pool: Pick<Pool, 'query'>, ownerId: string, turnId: string) {
+  const row = (
+    await pool.query<{ activity_key: string | null }>(
+      'SELECT t.activity_key FROM tasks t JOIN turns u ON u.task_id=t.id AND u.owner_id=t.owner_id WHERE u.id=$1 AND t.owner_id=$2',
+      [turnId, ownerId],
+    )
+  ).rows[0];
+  return projectOfKey(row?.activity_key);
+}
+
+export const agentEntryLimit = 20;
+
+const memoryToolInput = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('write'),
+      kind: z.enum(['idea', 'task', 'decision', 'reflection']),
+      title: line,
+      body: z.string().max(2000).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('list'),
+      kind: z.enum(projectMemoryKinds).optional(),
+    })
+    .strict(),
+  z.object({ action: z.literal('read'), id: z.string().trim().min(1).max(200) }).strict(),
+]);
+
+const shown = (entry: ProjectMemoryEntry) => ({
+  id: entry.id,
+  kind: entry.kind,
+  title: entry.title,
+  ...(entry.status ? { status: entry.status } : {}),
+});
+
+export async function useProjectMemory(
+  memory: Pick<ProjectMemory, 'read' | 'list' | 'write'>,
+  target: { project: string; id: string },
+  raw: unknown,
+) {
+  const input = memoryToolInput.parse(raw);
+  const { project } = target;
+  if (input.action === 'read') {
+    const entry = await memory.read(project, input.id);
+    if (!entry) return 'No such entry in this project.';
+    return untrustedBlock('project memory', JSON.stringify({ ...shown(entry), body: entry.body }));
+  }
+  const existing = await memory.list(project, { limit: 1000 });
+  if (input.action === 'list')
+    return untrustedBlock(
+      'project memory',
+      JSON.stringify(
+        existing
+          .filter(
+            (entry) =>
+              (!input.kind || entry.kind === input.kind) &&
+              (entry.status === null || entry.status === 'open'),
+          )
+          .slice(0, 50)
+          .map(shown),
+      ),
+    );
+  const body = input.body?.trim() ?? '';
+  if (protectsGate(`project-memory/${project}`, `${input.title}\n${body}`))
+    return 'Not saved: this entry would touch the gates.';
+  const same = existing.find(
+    (entry) =>
+      entry.kind === input.kind &&
+      entry.title.toLowerCase() === input.title.toLowerCase() &&
+      entry.status !== 'done' &&
+      entry.status !== 'dropped',
+  );
+  if (same) return { saved: false, id: same.id, note: 'Already in project memory.' };
+  if (
+    existing.filter((entry) => entry.source === 'agent' && entry.refId === target.id).length >=
+    agentEntryLimit
+  )
+    return `Not saved: this item already has ${agentEntryLimit} entries from its tasks.`;
+  const item = await memory.read(project, target.id);
+  if (!item) return 'Not saved: the item this task works on is no longer in project memory.';
+  const entry = await memory.write(project, {
+    kind: input.kind,
+    title: input.title,
+    body,
+    ...(input.kind === 'idea' || input.kind === 'task' ? { priority: item.priority } : {}),
+    source: 'agent',
+    refId: item.id,
+  });
+  return { saved: true, id: entry.id };
 }

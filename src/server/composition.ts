@@ -144,7 +144,7 @@ import { unrestrictedSettings, type UnrestrictedSettings } from './unrestricted.
 import { ensureSelfReview } from './self-review.ts';
 import { createSelfImprovement } from './self-improvement.ts';
 import { createProjectMemory } from './project-memory.ts';
-import { recordTaskHandoff } from './task-handoff.ts';
+import { recordTaskHandoff, taskProject, useProjectMemory } from './task-handoff.ts';
 import { createIdeaSeeker, createProjectResume, createResumeStarter } from './project-resume.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { createProactivity } from './proactivity.ts';
@@ -2742,7 +2742,12 @@ async function initializeApplication(
       memoryContext: memory.context,
       recall: personal.recall,
       learnedSkills: learnedSkills.index,
-      taskContext: tasks.context,
+      taskContext: async (turn) => {
+        const task = await tasks.context(turn);
+        if (!task?.project || projectResume) return task;
+        const { project: _project, ...rest } = task;
+        return rest;
+      },
       settleTask: tasks.settle,
       taskLedger: tasks.read,
       task: async (turn, raw, sourceMessageId, priorMessageId, priorHandoff, sourcePrompt) => {
@@ -2920,6 +2925,11 @@ async function initializeApplication(
       speech,
       audioReplies: async () => (await speechPreferences.get()).speechReply,
       manage: async (turn, action, args, { admit, signal, ...provenance }) => {
+        if (action === 'project_memory') {
+          const target = projectResume && (await taskProject(pool, ownerId, turn.turnId));
+          if (!target) throw new Error('Project memory is only for project tasks.');
+          return useProjectMemory(projectMemory, target, args);
+        }
         if (action === 'prepared_list')
           return untrustedBlock('prepared work', JSON.stringify(await proactivity.prepared(args)));
         if (action === 'prepared_update') {
