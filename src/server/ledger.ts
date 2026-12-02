@@ -1499,6 +1499,7 @@ export function createLedger({
     withPreparation,
     preparationLimit,
     flush: flushUsage,
+    recordUsage: (usage: ProviderUsageEvent) => record(usage),
     agent,
     curator,
     decisions,
