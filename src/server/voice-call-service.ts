@@ -25,6 +25,7 @@ export function createServerVoiceCalls(options: {
   ownerId: string;
   review: ModelReview;
   record(usage: ProviderUsageEvent): void;
+  lane?(signal?: AbortSignal): Promise<(() => Promise<void>) | undefined>;
 }) {
   const telephony = options.telephony?.id === 'loopback' ? options.telephony : undefined;
 
@@ -86,6 +87,7 @@ export function createServerVoiceCalls(options: {
         );
       },
       report: (usage) => options.record({ ...usage, turnId: turn.turnId }),
+      ...(options.lane ? { lane: options.lane } : {}),
     });
     return calls.place(raw, signal);
   }
@@ -108,7 +110,9 @@ export function createServerVoiceCalls(options: {
           ? 'Voice calls are off. Nothing was dialed.'
           : placed.status === 'refused'
             ? `The call was refused (${placed.reason}). Nothing was dialed.`
-            : 'This call has no matching approval. Nothing was dialed.',
+            : placed.status === 'busy'
+              ? 'Another call is already on the line. Nothing was dialed.'
+              : 'This call has no matching approval. Nothing was dialed.',
       ),
       { notRun: true },
     );

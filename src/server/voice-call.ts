@@ -71,6 +71,7 @@ export function createVoiceCalls(options: {
   claim(digest: string): Promise<boolean>;
   report(usage: ProviderUsageEvent): void;
   pricePerMinuteUsd?(to: string): number | undefined;
+  lane?(signal?: AbortSignal): Promise<(() => Promise<void>) | undefined>;
 }) {
   async function place(
     raw: unknown,
@@ -78,6 +79,7 @@ export function createVoiceCalls(options: {
   ): Promise<
     | { status: 'needs_approval'; digest: string; plan: VoiceCallPlan; gates: GateHit[] }
     | { status: 'unavailable'; plan: VoiceCallPlan }
+    | { status: 'busy'; plan: VoiceCallPlan }
     | {
         status: 'refused';
         plan: VoiceCallPlan;
@@ -98,30 +100,39 @@ export function createVoiceCalls(options: {
     const decision = outboundCallDecision(options.policy, request, { ...request, used: false });
     if (!decision.allowed) return { status: 'refused', plan, reason: decision.reason };
     signal?.throwIfAborted();
-    if (!(await options.claim(digest)))
-      return { status: 'refused', plan, reason: 'confirmation_used' };
-    const rate = options.pricePerMinuteUsd?.(plan.to);
-    const usage: ProviderUsageEvent = {
-      id: randomUUID(),
-      provider: telephony.id,
-      category: 'agent',
-      operation: 'voice_call',
-      status: 'failed',
-      durationMs: 0,
-      costUsd: null,
-      estimateUsd: rate === undefined ? null : rate * plan.maxMinutes,
-      pricing: 'unavailable',
-    };
-    const startedAt = Date.now();
-    let session: CallSession;
+    const release = options.lane ? await options.lane(signal) : async () => {};
+    if (!release) return { status: 'busy', plan };
+    let started = false;
     try {
-      session = await telephony.dial({ to: plan.to, from: plan.from }, signal);
-    } catch (error) {
-      options.report({ ...usage, status: signal?.aborted ? 'cancelled' : 'failed' });
-      throw error;
+      if (!(await options.claim(digest)))
+        return { status: 'refused', plan, reason: 'confirmation_used' };
+      const rate = options.pricePerMinuteUsd?.(plan.to);
+      const usage: ProviderUsageEvent = {
+        id: randomUUID(),
+        provider: telephony.id,
+        category: 'agent',
+        operation: 'voice_call',
+        status: 'failed',
+        durationMs: 0,
+        costUsd: null,
+        estimateUsd: rate === undefined ? null : rate * plan.maxMinutes,
+        pricing: 'unavailable',
+      };
+      const startedAt = Date.now();
+      let session: CallSession;
+      try {
+        session = await telephony.dial({ to: plan.to, from: plan.from }, signal);
+      } catch (error) {
+        options.report({ ...usage, status: signal?.aborted ? 'cancelled' : 'failed' });
+        throw error;
+      }
+      const call = supervise(session, plan.maxMinutes, usage, startedAt, signal);
+      started = true;
+      void call.ended.finally(() => release().catch(() => {}));
+      return { status: 'started', callId: session.id, plan, call };
+    } finally {
+      if (!started) await release().catch(() => {});
     }
-    const call = supervise(session, plan.maxMinutes, usage, startedAt, signal);
-    return { status: 'started', callId: session.id, plan, call };
   }
 
   function supervise(
