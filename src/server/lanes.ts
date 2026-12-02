@@ -1,5 +1,8 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
+import type { Agent } from '../ports/agent.ts';
+import type { Computer } from '../ports/computer.ts';
 import { lockSetup } from './locks.ts';
 import { transaction } from './transaction.ts';
 
@@ -181,6 +184,7 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
   }
 
   async function acquire(lane: LaneName, holder: string, signal?: AbortSignal) {
+    if (disposed) throw new Error('The lanes service is closed.');
     await listen();
     for (;;) {
       signal?.throwIfAborted();
@@ -230,4 +234,81 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
   }
 
   return { caps, ready, tryAcquire, acquire, withLane, held, dispose };
+}
+
+export type Lanes = Pick<ReturnType<typeof createLanes>, 'acquire' | 'tryAcquire'>;
+
+const heldLanes = new AsyncLocalStorage<ReadonlySet<LaneName>>();
+
+async function inLane<T>(
+  lanes: Lanes,
+  lane: LaneName,
+  holder: string,
+  signal: AbortSignal | undefined,
+  work: () => Promise<T>,
+) {
+  const held = heldLanes.getStore();
+  if (held?.has(lane)) return work();
+  const lease = await lanes.acquire(lane, holder, signal);
+  try {
+    return await heldLanes.run(new Set([...(held ?? []), lane]), work);
+  } finally {
+    await lease.release().catch(() => {});
+  }
+}
+
+export function laneComputer(base: Computer, lanes: Lanes): Computer {
+  return {
+    ...base,
+    act: (threadId, input, signal) =>
+      inLane(lanes, 'browser', threadId, signal, () => base.act(threadId, input, signal)),
+    download: (threadId, input, signal) =>
+      inLane(lanes, 'browser', threadId, signal, () => base.download(threadId, input, signal)),
+    upload: (threadId, input, signal) =>
+      inLane(lanes, 'browser', threadId, signal, () => base.upload(threadId, input, signal)),
+  };
+}
+
+export function laneAgent(base: Agent, lanes: Lanes): Agent {
+  return {
+    ...base,
+    open: async (options) => {
+      const opened = await base.open(options);
+      const waiting = new Set<AbortController>();
+      const stop = () => {
+        for (const controller of waiting)
+          controller.abort(new DOMException('The model request was stopped.', 'AbortError'));
+      };
+      return {
+        ...opened,
+        abort() {
+          stop();
+          return opened.abort();
+        },
+        dispose() {
+          stop();
+          return opened.dispose();
+        },
+        async prompt(...args) {
+          const controller = new AbortController();
+          waiting.add(controller);
+          try {
+            await inLane(lanes, 'model', options.turnId, controller.signal, () =>
+              opened.prompt(...args),
+            );
+          } finally {
+            waiting.delete(controller);
+          }
+        },
+      };
+    },
+  };
+}
+
+export function liveCallLane(lanes: Lanes, holder = 'voice-call') {
+  return async (signal?: AbortSignal) => {
+    signal?.throwIfAborted();
+    const lease = await lanes.tryAcquire('live_call', holder);
+    return lease?.release;
+  };
 }

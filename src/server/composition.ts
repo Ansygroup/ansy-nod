@@ -201,6 +201,7 @@ import {
   environmentSecrets,
 } from './redaction.ts';
 import { createLedger, limitsInput, spendingLimitReached } from './ledger.ts';
+import { createLanes, laneAgent, laneComputer, liveCallLane } from './lanes.ts';
 import { createActivityLog } from './activity-log.ts';
 import { actionTarget, objectIds, recordedTitle } from './action-presentation.ts';
 import { usageFileName, usagePdf } from './usage-report.ts';
@@ -941,7 +942,9 @@ async function initializeApplication(
   });
   await ledger.initialize();
   adapters.models?.setRequestBudget?.(ledger.reserve);
-  const { computer, workspace } = adapters;
+  const lanes = options.workers === false ? undefined : createLanes(pool, ownerId);
+  const { workspace } = adapters;
+  const computer = lanes ? laneComputer(adapters.computer, lanes) : adapters.computer;
   const curator = ledger.curator(memoryCurator);
   const taskClassification = createTaskClassification({
     pool,
@@ -983,6 +986,7 @@ async function initializeApplication(
     ownerId,
     review,
     record: ledger.recordUsage,
+    ...(lanes ? { lane: liveCallLane(lanes) } : {}),
   });
   const skillLibrary = createSkillLibrary(
     [
@@ -994,7 +998,7 @@ async function initializeApplication(
   const analyzeImages =
     adapters.imageCurator && createImageAnalysis(ledger.curator(adapters.imageCurator));
   const runtime = createAgentRuntime({
-    agent: ledger.agent(adapters.agent),
+    agent: lanes ? laneAgent(ledger.agent(adapters.agent), lanes) : ledger.agent(adapters.agent),
     withExecution: ledger.withExecution,
     prepareMemory: (context, execution, canContinue) =>
       ledger.withExecution(execution, () => memoryRecall.prepare(context, canContinue)),
@@ -3811,6 +3815,7 @@ async function initializeApplication(
       finishWork,
       () => runtime.dispose(),
       () => ledger.flush(),
+      () => lanes?.dispose(),
       () => artifacts.close(),
       () => {
         const seconds = process.uptime();
