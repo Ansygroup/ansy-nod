@@ -50,7 +50,13 @@ import {
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { shorten } from '../shared/text.ts';
 import { currentUserTime, localResultTimes } from './time-context.ts';
-import { connectedTools, mcpNamespaces, nodTools, normalizePresentationInput } from './tools.ts';
+import {
+  connectedTools,
+  mcpNamespaces,
+  nodTools,
+  normalizePresentationInput,
+  taskToolAllowed,
+} from './tools.ts';
 import type { ReplyDelivery, Turn } from './turn.ts';
 import type { ExecutionScope, WorkspaceCommandRecord } from '../shared/execution.ts';
 import type { MemoryBrief } from '../ports/memory-recall.ts';
@@ -127,17 +133,6 @@ const browserTools = new Set(['browser', 'browser_run', 'sign_in', 'pay']);
 const confirmationNotice = 'The confirmation question is in chat. Wait for the reply.';
 const reportingTools = new Set(['ask_user', 'send_message', 'share_file']);
 const reportingTaskActions = new Set(['finish', 'list', 'stop', 'update']);
-
-function taskToolAllowed(allowed: readonly string[], name: string) {
-  if (reportingTools.has(name) || name === 'task') return true;
-  return allowed.some(
-    (entry) =>
-      entry === name ||
-      (entry.startsWith('mcp__') &&
-        !entry.slice(5).includes('__') &&
-        name.startsWith(`${entry}__`)),
-  );
-}
 const limitActions = new Set(['usage_get', 'limits_update']);
 const dollars = (value: number) => `$${Number.isInteger(value) ? value : value.toFixed(2)}`;
 const delimitedTools = new Set([
@@ -966,6 +961,8 @@ export function createAgentRuntime(dependencies: {
           );
           return admitted ? pending.finally(admitted.settle) : pending;
         };
+      const taskTools = context.taskContext?.tools;
+      const allowTool = taskTools && ((name: string) => taskToolAllowed(taskTools, name));
       const bind = (turn: Turn, take: () => Promise<unknown>): AgentTool[] =>
         [
           ...nodTools(turn, skills, dependencies.documentation, dependencies.flights),
@@ -973,8 +970,11 @@ export function createAgentRuntime(dependencies: {
         ]
           .filter(
             (tool) =>
-              !context.proactivity ||
-              ['read_source', 'proactive_issue', 'memory', 'task', 'ask_user'].includes(tool.name),
+              (!context.proactivity ||
+                ['read_source', 'proactive_issue', 'memory', 'task', 'ask_user'].includes(
+                  tool.name,
+                )) &&
+              (!allowTool || allowTool(tool.name)),
           )
           .map((tool): AgentTool => {
             const { name, execute } = tool;
@@ -1228,6 +1228,7 @@ export function createAgentRuntime(dependencies: {
             ...(context.modelChosen ? {} : { lighterEffort: true }),
             automatic: Boolean(context.automatic),
             ephemeral: true,
+            ...(allowTool ? { allowTool } : {}),
             systemPrompt: system,
             ownerContext: ownerContext(context),
             compactInstructions,
@@ -1435,6 +1436,7 @@ export function createAgentRuntime(dependencies: {
         automatic: Boolean(context.automatic),
         contextRestart: context.contextRestart,
         ...(context.proactivity ? { restricted: true } : {}),
+        ...(allowTool ? { allowTool } : {}),
         newRequest: !context.resumed,
         ...(context.scheduleCache ? { scheduleCache: context.scheduleCache } : {}),
         ...(sessionId === threadId && !context.proactivity && dependencies.keepWarm

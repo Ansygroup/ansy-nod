@@ -5,9 +5,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import pg from 'pg';
-import type { Agent, AgentEvent, AgentSessionOptions, RuntimeContext } from '../src/ports/agent.ts';
+import { createAgentSession } from '@earendil-works/pi-coding-agent';
+import type {
+  Agent,
+  AgentEvent,
+  AgentSessionOptions,
+  AgentTool,
+  RuntimeContext,
+} from '../src/ports/agent.ts';
+import { createPiAgent } from '../src/providers/pi/index.ts';
 import { createAgentRuntime } from '../src/runtime/index.ts';
-import { fakeComputer, fakeWorkspace } from './runtime-fixtures.ts';
+import { alwaysTaskTools } from '../src/runtime/tools.ts';
+import { fakeComputer, fakeExecution, fakeWorkspace } from './runtime-fixtures.ts';
 import type { ProjectMemoryEntry } from '../src/server/project-memory.ts';
 import {
   projectOfKey,
@@ -131,6 +140,128 @@ test('a task without a tool list and the main chat keep their usual tools', asyn
     }, overrides);
     assert.equal(result.status, 'succeeded');
     assert.deepEqual(ran, ['write', 'mcp__mail__send']);
+  }
+});
+
+const syntheticServers: RuntimeContext['mcpServers'] = ['records', 'recordsx', 'mail'].map(
+  (service) => ({
+    connectionId: `synthetic-${service}`,
+    pathId: `synthetic-${service}`,
+    service,
+    name: `Synthetic ${service}`,
+    accountName: 'Synthetic account',
+    tools: (service === 'records' ? ['read', 'list'] : ['read', 'send']).map((name) => ({
+      name,
+      inputSchema: { type: 'object', properties: {} },
+    })),
+  }),
+);
+
+async function openedSession(overrides: Partial<RuntimeContext>) {
+  let opened: AgentSessionOptions;
+  const result = await runtimeFixture(
+    async (options, emit) => {
+      opened = options;
+      emit({ type: 'final', text: 'Synthetic work is done.' });
+    },
+    { mcpServers: syntheticServers, ...overrides },
+  );
+  assert.equal(result.status, 'succeeded');
+  return opened!;
+}
+
+test('a task with a tool list shows the model only listed and reporting tools', async () => {
+  const usual = (await openedSession(syntheticTask())).tools.map((tool) => tool.name);
+  const listed = usual.find(
+    (name) => !name.startsWith('mcp__') && !alwaysTaskTools.includes(name),
+  )!;
+  assert.ok(listed);
+  const limited = await openedSession(syntheticTask([listed, 'mcp__records']));
+  const shown = limited.tools.map((tool) => tool.name);
+  assert.deepEqual(
+    shown.toSorted(),
+    usual
+      .filter(
+        (name) =>
+          name === listed || alwaysTaskTools.includes(name) || name.startsWith('mcp__records__'),
+      )
+      .toSorted(),
+  );
+  assert.ok(shown.includes('mcp__records__read') && shown.includes('mcp__records__list'));
+  assert.ok(!shown.includes('mcp__recordsx__read') && !shown.includes('mcp__mail__send'));
+  for (const name of ['bash', 'write', 'tool_search', 'codemode', 'mcp__recordsx__read'])
+    assert.equal(limited.allowTool?.(name), false, name);
+  for (const name of ['mcp__records__list', listed, 'share_file', 'task'])
+    assert.equal(limited.allowTool?.(name), true, name);
+  assert.ok(
+    limited.systemPrompt.includes(
+      `This task is limited to these tools: ${[listed, 'mcp__records', ...alwaysTaskTools].join(', ')}.`,
+    ),
+  );
+});
+
+test('a task without a tool list and the main chat see every tool and no limit line', async () => {
+  for (const overrides of [syntheticTask(), {}]) {
+    const opened = await openedSession(overrides);
+    const shown = opened.tools.map((tool) => tool.name);
+    assert.equal(opened.allowTool, undefined);
+    for (const name of ['mcp__records__read', 'mcp__recordsx__read', 'mcp__mail__send'])
+      assert.ok(shown.includes(name), name);
+    assert.ok(!opened.systemPrompt.includes('This task is limited to these tools'));
+  }
+});
+
+test('a Pi session with a tool list registers only allowed tools and shows them directly', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'nod-task-tools-pi-'));
+  let captured: Parameters<typeof createAgentSession>[0];
+  const agent = createPiAgent({
+    provider: 'openai',
+    apiKey: 'synthetic-key',
+    sessionRoot: directory,
+    createSession: async (options) => {
+      captured = options;
+      return createAgentSession(options);
+    },
+  });
+  const allowed = new Set(['read', 'mcp__records__read', 'share_file']);
+  const tool = (name: string, deferred?: AgentTool['deferred']): AgentTool => ({
+    name,
+    description: 'Synthetic tool',
+    parameters: { type: 'object', properties: {} },
+    ...(deferred ? { deferred } : {}),
+    execute: async () => ({ content: [] }),
+  });
+  try {
+    const session = await agent.open({
+      ...fakeExecution(randomUUID(), randomUUID()),
+      workspace: {
+        path: '/workspace/fixture',
+        instructions: 'Fixture',
+        exec: async () => ({ exitCode: 0 }),
+      },
+      runTool: (_name, _params, run) => run(),
+      allowTool: (name) => allowed.has(name),
+      systemPrompt: 'Fixture',
+      tools: [
+        tool('mcp__records__read', { namespace: 'records', description: 'Synthetic records' }),
+        tool('share_file'),
+      ],
+      shouldStop: () => false,
+      onEvent: () => {},
+    });
+    const names = captured!.customTools!.map((definition) => definition.name);
+    assert.deepEqual(names.toSorted(), [...allowed].toSorted());
+    assert.deepEqual(
+      captured!
+        .resourceLoader!.getExtensions()
+        .extensions.flatMap((extension) => [...extension.tools.keys()]),
+      [],
+    );
+    assert.deepEqual(captured!.tools!.toSorted(), names.map((name) => `+${name}`).toSorted());
+    await session.dispose();
+  } finally {
+    await agent.dispose();
+    await rm(directory, { recursive: true, force: true });
   }
 });
 

@@ -378,6 +378,7 @@ export interface AgentSessionOptions extends ExecutionScope {
   lighterEffort?: boolean;
   automatic?: boolean;
   restricted?: boolean;
+  allowTool?(name: string): boolean;
   ephemeral?: boolean;
   newRequest?: boolean;
   scheduleCache?: 'short' | 'long';
