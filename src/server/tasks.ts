@@ -187,6 +187,7 @@ export function createTasks(options: {
     check: z.infer<typeof wakeCheck>,
   ) => Promise<{ changed: boolean; baseline?: string; summary?: string }>;
   onTaskDone?: (taskId: string) => void;
+  onTaskCancelled?: (taskId: string) => void;
   selfStart?: (
     client: PoolClient,
     request: { title: string; key?: string; doneWhen?: string; brief?: string },
@@ -519,9 +520,10 @@ export function createTasks(options: {
       [ownerId, task.session_id],
     );
     if (updated.rowCount)
-      afterCommit(client, () =>
-        capture?.({ event: 'task_finished', properties: { status: 'cancelled', actor } }),
-      );
+      afterCommit(client, () => {
+        capture?.({ event: 'task_finished', properties: { status: 'cancelled', actor } });
+        options.onTaskCancelled?.(id);
+      });
     return cancelled;
   }
 
@@ -752,6 +754,7 @@ export function createTasks(options: {
             properties: { status: request.status, actor: 'agent' },
           });
           if (request.status === 'done') options.onTaskDone?.(id);
+          else options.onTaskCancelled?.(id);
         });
     }
     const checkAt = 'nextCheck' in request ? request.nextCheck : undefined;

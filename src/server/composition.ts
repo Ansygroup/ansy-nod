@@ -1362,6 +1362,12 @@ async function initializeApplication(
         .catch((error: unknown) => logFailure('project_task_handoff', error, { taskId }))
         .then(() => projectResume?.settle());
     },
+    onTaskCancelled: (taskId) => {
+      if (!projectResume) return;
+      void recordTaskHandoff(pool, ownerId, projectMemory, taskId).catch((error: unknown) =>
+        logFailure('project_task_handoff', error, { taskId }),
+      );
+    },
     ...(adapters.models
       ? { validateModel: (choice: ModelSelection) => adapters.models!.validateChoice(choice) }
       : {}),
