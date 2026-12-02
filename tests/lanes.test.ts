@@ -83,7 +83,7 @@ function fakeAgent(prompt: (options: AgentSessionOptions) => Promise<void>): Age
 
 const session = (turnId: string) =>
   ({
-    ...fakeExecution('thread-lanes', turnId),
+    ...fakeExecution('thread-lanes', turnId as ReturnType<typeof randomUUID>),
     systemPrompt: 'Synthetic session.',
     tools: [],
   }) as unknown as AgentSessionOptions;
