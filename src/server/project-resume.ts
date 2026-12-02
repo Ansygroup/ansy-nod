@@ -33,10 +33,11 @@ export type PublicIdea = { title: string; url: string };
 const stuckTitle = 'Find another way: ';
 const maxSteps = 100;
 
-function group(entry: ProjectMemoryEntry) {
+function group(entry: ProjectMemoryEntry, now: number) {
   if (entry.kind !== 'task' && entry.kind !== 'idea') return undefined;
   if (entry.status === 'in_progress') return 0;
   if (entry.status !== 'open') return undefined;
+  if (entry.wakeAt && Date.parse(entry.wakeAt) > now) return undefined;
   return entry.kind === 'task' ? 1 : 2;
 }
 
@@ -58,11 +59,12 @@ function compare(a: Ranked, b: Ranked) {
 
 export function nextProjectItem(
   entries: Readonly<Record<string, readonly ProjectMemoryEntry[]>>,
+  now = Date.now(),
 ): ResumePick {
   let best: Ranked | undefined;
   for (const project of Object.keys(entries).sort(order))
     for (const entry of entries[project] ?? []) {
-      const rank = group(entry);
+      const rank = group(entry, now);
       if (rank === undefined) continue;
       const candidate = { rank, project, entry };
       if (!best || compare(candidate, best) < 0) best = candidate;

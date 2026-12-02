@@ -24,10 +24,11 @@ The short version: every entry belongs to one owner and one project. Entries are
 - Each entry has a whole-number priority (0 by default). Lists show the highest priority first, then the oldest entry.
 - A blocked task or idea says why in `blockedBy`: `approval`, `money` or `secret` (only the owner can unblock these) or `failed`.
 - An entry can name where it came from in `source`, such as a task ID, and point at another entry with `refId`. A reflection points at the task it looks back on.
+- A task or idea can be parked until a time with `wakeAt` (an ISO time with an offset, in the future and at most 30 days ahead). `null` clears it. Facts, decisions and reflections have no `wakeAt`.
 
 ## Storage
 
-Mute creates the `project_memory` table the first time the project memory is used. The change is additive: it never alters or drops other tables. Every read and write is scoped to the owner, and one project's entries never appear in another project's list.
+Mute creates the `project_memory` table the first time the project memory is used, and adds the `wake_at` column to an older table with `ADD COLUMN IF NOT EXISTS`. The change is additive: it never alters or drops other tables. Every read and write is scoped to the owner, and one project's entries never appear in another project's list.
 
 The project memory is in `src/server/project-memory.ts`.
 
@@ -41,7 +42,7 @@ Mute picks the next item from all projects in this order:
 2. An `open` task.
 3. An `open` idea, which is an improvement Mute proposed earlier.
 
-Within each group the highest priority comes first, then the oldest entry, then the project key and the entry ID. Blocked, done and dropped items are skipped. When nothing is open, Mute stays idle and quiet: it sends no message and asks no question.
+Within each group the highest priority comes first, then the oldest entry, then the project key and the entry ID. Blocked, done and dropped items are skipped. An `open` item whose `wakeAt` is still ahead is skipped until that time, so a parked item needs no schedule; an item already `in_progress` is never held back by `wakeAt`. When nothing is open, Mute stays idle and quiet: it sends no message and asks no question.
 
 Mute starts an item through the same path as its other automatic preparation, as a private background turn that starts one task with the key `project:<project>:<entry id>`. That path keeps its limits: nothing starts while automatic preparation is paused, during quiet hours, after the monthly preparation allowance or the spending limit is reached, or when the preparation model has no price. Trust checks still refuse any action in this work that the owner's words or rules do not cover, and the money, privacy and honesty gates always apply.
 
@@ -52,7 +53,7 @@ After each item Mute moves straight on to the next one:
 - **Failed.** Mute marks the item blocked with `failed`, saves a reflection and asks its own agents for a new approach. It does this by adding an open idea, `Find another way: <title>`, which a later pass starts like any other item. Nothing leaves Mute for this.
 - **Stopped.** A task the owner stopped is marked `dropped` and is not started again.
 
-Mute also checks the memory every 5 minutes and after every finished task, so a lost event never leaves it idle while items remain.
+Mute also checks the memory every 5 minutes and after every finished task, so a lost event never leaves it idle while items remain. A parked item starts on the first check after its `wakeAt`, so up to 5 minutes later.
 
 ## Public sources
 

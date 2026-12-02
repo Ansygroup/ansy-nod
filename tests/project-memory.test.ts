@@ -138,6 +138,28 @@ describe('project memory', { skip: !process.env.TEST_DATABASE_URL, timeout: 60_0
     );
   });
 
+  test('parks a task or idea until wakeAt and refuses a wake outside the window', async (t) => {
+    const db = await fixture();
+    t.after(() => db.close());
+    const memory = createProjectMemory(db.pool(), 'owner-a');
+    const later = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const task = await memory.write('alpha', { kind: 'task', title: 'Check later', wakeAt: later });
+    assert.equal(task.wakeAt, later);
+    assert.equal((await memory.read('alpha', task.id))?.wakeAt, later);
+    assert.equal((await memory.list('alpha', { kind: 'task' }))[0]?.wakeAt, later);
+    const past = new Date(Date.now() - 60_000).toISOString();
+    const tooFar = new Date(Date.now() + 31 * 24 * 60 * 60 * 1000).toISOString();
+    await assert.rejects(memory.write('alpha', { kind: 'task', title: 'x', wakeAt: past }));
+    await assert.rejects(memory.write('alpha', { kind: 'task', title: 'x', wakeAt: tooFar }));
+    await assert.rejects(memory.write('alpha', { kind: 'task', title: 'x', wakeAt: 'tomorrow' }));
+    await assert.rejects(memory.write('alpha', { kind: 'fact', title: 'x', wakeAt: later }));
+    await assert.rejects(memory.update('alpha', task.id, { wakeAt: past }));
+    assert.equal((await memory.update('alpha', task.id, { priority: 2 }))?.wakeAt, later);
+    assert.equal((await memory.update('alpha', task.id, { wakeAt: null }))?.wakeAt, null);
+    const fact = await memory.write('alpha', { kind: 'fact', title: 'Plain fact' });
+    assert.equal(fact.wakeAt, null);
+  });
+
   test('everything is still there after a restart with a new pool', async (t) => {
     const db = await fixture();
     t.after(() => db.close());
@@ -185,6 +207,7 @@ function fakeMemory() {
         priority: input.priority ?? 0,
         source: input.source ?? null,
         refId: input.refId ?? null,
+        wakeAt: input.wakeAt ?? null,
         createdAt: at,
         updatedAt: at,
       };
@@ -269,6 +292,53 @@ describe('project resume', () => {
     for (const entry of only.zeta!) entry.status = 'done';
     const left = nextProjectItem(only);
     assert.equal(left.kind === 'item' && left.entry.title, 'Open idea');
+  });
+
+  test('a parked item is skipped until its wakeAt and picked once it is due', async () => {
+    const { memory } = fakeMemory();
+    const now = Date.parse('2026-06-01T12:00:00.000Z');
+    const parked = await memory.write('alpha', {
+      kind: 'task',
+      title: 'Parked task',
+      priority: 9,
+      wakeAt: new Date(now + 60 * 60 * 1000).toISOString(),
+    });
+    await memory.write('alpha', { kind: 'idea', title: 'Open idea', priority: 1 });
+    const entries = { alpha: await memory.list('alpha') };
+    const before = nextProjectItem(entries, now);
+    assert.equal(before.kind === 'item' && before.entry.title, 'Open idea');
+    const due = nextProjectItem(entries, now + 60 * 60 * 1000);
+    assert.equal(due.kind === 'item' && due.entry.id, parked.id);
+    const onlyParked = { alpha: entries.alpha.filter((entry) => entry.id === parked.id) };
+    assert.deepEqual(nextProjectItem(onlyParked, now), { kind: 'idle' });
+    const working = { alpha: [{ ...parked, status: 'in_progress' as const }] };
+    const resumed = nextProjectItem(working, now);
+    assert.equal(resumed.kind === 'item' && resumed.entry.id, parked.id);
+  });
+
+  test('boot stays quiet while the only item is parked and starts it once due', async () => {
+    const { memory } = fakeMemory();
+    const parked = await memory.write('alpha', {
+      kind: 'task',
+      title: 'Parked task',
+      wakeAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    });
+    const start = starter();
+    const logged: string[] = [];
+    const resume = createProjectResume({
+      memory,
+      start: start.start,
+      log: (event) => logged.push(event),
+    });
+    assert.deepEqual(await resume.boot(), { kind: 'idle' });
+    assert.deepEqual(start.calls, []);
+    await memory.update('alpha', parked.id, {
+      wakeAt: new Date(Date.now() - 1000).toISOString(),
+    });
+    const result = await resume.settle();
+    assert.equal(result.kind === 'started' && result.entry.id, parked.id);
+    assert.deepEqual(start.calls, ['Parked task']);
+    assert.deepEqual(logged, []);
   });
 
   test('boot starts the next task and marks it in progress', async () => {
