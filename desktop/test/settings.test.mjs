@@ -7450,9 +7450,9 @@ function updateReleaseFixture(sourceUrl, arch = 'arm64', redirectAssets = false)
     runtime,
     update: { file: `nod-${arch}.zip`, bytes: 1000, sha256: 'e'.repeat(64) },
   };
-  const base = sourceUrl || 'https://github.com/n8n-io/nod/releases';
-  const direct = (tag, file) => `https://github.com/n8n-io/nod/releases/download/${tag}/${file}`;
-  const alias = `https://github.com/n8n-io/nod/releases/latest/download/${name('release')}`;
+  const base = sourceUrl || 'https://github.com/Ansygroup/mute/releases';
+  const direct = (tag, file) => `https://github.com/Ansygroup/mute/releases/download/${tag}/${file}`;
+  const alias = `https://github.com/Ansygroup/mute/releases/latest/download/${name('release')}`;
   const redirects = new Map([[alias, direct(release.tag_name, name('release'))]]);
   const feed = { url: direct(release.tag_name, `nod-${arch}.zip`), name: 'Nod 0.2.0' };
   const assetPath = (owner, entry) =>
@@ -7527,13 +7527,13 @@ test('desktop updates bind newer published releases and both source adapters to 
       candidate.downloadUrl,
       sourceUrl
         ? `${sourceUrl}/releases/18/assets/201/${f.runtime.archive.file}`
-        : `https://github.com/n8n-io/nod/releases/download/nod-v0.1.9/${f.runtime.archive.file}`,
+        : `https://github.com/Ansygroup/mute/releases/download/nod-v0.1.9/${f.runtime.archive.file}`,
     );
     assert.equal(
       candidate.feedUrl,
       sourceUrl
         ? `${sourceUrl}/releases/12/feed/103?version=0.1.0&platform=darwin-arm64`
-        : 'https://github.com/n8n-io/nod/releases/download/nod-v0.2.0/update.json',
+        : 'https://github.com/Ansygroup/mute/releases/download/nod-v0.2.0/update.json',
     );
     assert.equal(await f.source.latest('0.2.0'), undefined);
     f.manifest.runtime = { ...f.runtime, id: 'f'.repeat(64) };
@@ -7577,7 +7577,7 @@ test('public GitHub metadata redirects resolve to verified Mac runtime and Windo
   const macUpdate = await mac.source.latest('0.1.0');
   assert(mac.calls.includes(mac.alias));
   assert(
-    mac.calls.includes('https://github.com/n8n-io/nod/releases/download/nod-v0.2.0/release.json'),
+    mac.calls.includes('https://github.com/Ansygroup/mute/releases/download/nod-v0.2.0/release.json'),
   );
   assert(
     mac.calls.some((url) =>
@@ -7586,7 +7586,7 @@ test('public GitHub metadata redirects resolve to verified Mac runtime and Windo
   );
   assert.equal(
     macUpdate.downloadUrl,
-    `https://github.com/n8n-io/nod/releases/download/nod-v0.1.9/${mac.runtime.archive.file}`,
+    `https://github.com/Ansygroup/mute/releases/download/nod-v0.1.9/${mac.runtime.archive.file}`,
   );
   assert.equal(macUpdate.runtime.archive.bytes, mac.runtime.archive.bytes);
   assert.equal(macUpdate.runtime.archive.sha256, mac.runtime.archive.sha256);
@@ -7606,10 +7606,10 @@ test('public GitHub metadata redirects resolve to verified Mac runtime and Windo
   mac.feed.name = 'nod 0.2.0';
   assert.equal((await mac.source.latest('0.1.0')).version, '0.2.0');
   for (const redirect of [
-    'https://attacker.invalid/n8n-io/nod/releases/download/nod-v0.2.0/release.json',
+    'https://attacker.invalid/Ansygroup/mute/releases/download/nod-v0.2.0/release.json',
     'https://github.com/other/nod/releases/download/nod-v0.2.0/release.json',
-    'https://github.com/n8n-io/nod/releases/download/other-v0.2.0/release.json',
-    'https://github.com/n8n-io/nod/releases/download/nod-v0.2.0/update.json',
+    'https://github.com/Ansygroup/mute/releases/download/other-v0.2.0/release.json',
+    'https://github.com/Ansygroup/mute/releases/download/nod-v0.2.0/update.json',
   ]) {
     mac.redirects.set(mac.alias, redirect);
     await assert.rejects(mac.source.latest('0.1.0'), /latest desktop release is invalid/);
@@ -7619,7 +7619,7 @@ test('public GitHub metadata redirects resolve to verified Mac runtime and Windo
   assert(intel.calls.includes(intel.alias));
   assert(intel.alias.endsWith('/release-darwin-x64.json'));
 
-  const base = 'https://github.com/n8n-io/nod/releases';
+  const base = 'https://github.com/Ansygroup/mute/releases';
   const tag = 'nod-v0.5.2';
   const sha = 'e'.repeat(64);
   const alias = `${base}/latest/download/release-win32-x64.json`;
@@ -7677,7 +7677,7 @@ test('public GitHub metadata redirects resolve to verified Mac runtime and Windo
 });
 
 test('Linux updates read the public release manifest and carry its Flatpak commit', async () => {
-  const base = 'https://github.com/n8n-io/nod/releases';
+  const base = 'https://github.com/Ansygroup/mute/releases';
   const manifestUrl = `${base}/download/nod-v0.5.2/release-linux-x64.json`;
   const manifest = {
     version: '0.5.2',
@@ -7811,7 +7811,7 @@ test('a Flatpak install that waits on an unanswered desktop prompt stops after i
 });
 
 test('RPM updates read their own release manifest and carry no commit', async () => {
-  const base = 'https://github.com/n8n-io/nod/releases';
+  const base = 'https://github.com/Ansygroup/mute/releases';
   const manifestUrl = `${base}/download/nod-v0.5.2/release-linux-x64-rpm.json`;
   const manifest = {
     version: '0.5.2',
@@ -8935,7 +8935,7 @@ test('first installation resolves its exact published runtime without a newer ap
       await f.source.runtimeDownloadUrl(f.runtime),
       sourceUrl
         ? `${sourceUrl}/releases/18/assets/201/${f.runtime.archive.file}`
-        : `https://github.com/n8n-io/nod/releases/download/nod-v0.1.9/${f.runtime.archive.file}`,
+        : `https://github.com/Ansygroup/mute/releases/download/nod-v0.1.9/${f.runtime.archive.file}`,
     );
     for (const change of [
       (runtime) => (runtime.fingerprint = '../other'),
