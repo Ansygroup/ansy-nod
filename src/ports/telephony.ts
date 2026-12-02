@@ -24,6 +24,7 @@ export interface CallSession {
   send(frame: Uint8Array): void;
   frames(): AsyncIterable<Uint8Array>;
   hangup(): Promise<void>;
+  costUsd?(): Promise<number | undefined>;
 }
 
 export interface TelephonyProvider {

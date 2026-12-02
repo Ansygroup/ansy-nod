@@ -5,7 +5,7 @@ sidebar:
   order: 90
 ---
 
-Status: **design only**. Nothing here is built except the provider-agnostic stub in [`src/server/voice-call.ts`](https://github.com/Ansygroup/ansy-nod/blob/muse/unrestricted-mode/src/server/voice-call.ts): a call plan always opens with the fixed AI disclosure line, and a call does not start until the owner approves that exact plan. No telephony account, model download or spending is part of this change.
+Status: **design only**, apart from one call path in [`src/server/voice-call.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/voice-call.ts) that only reaches the loopback test line. A call plan always opens with the fixed AI disclosure line. A call is dialled only after the owner approves that exact plan, the outbound call policy in `src/server/calls.ts` allows the number, and the approval has not been used before; each approval places one call. The tool hangs up at the plan's time limit or when the call is stopped, and records one `voice_call` row in Usage with its duration, estimate and reported cost. No telephony account, model download or spending is part of this change.
 Scope: give the agent a live, two-way, real-time phone conversation, where it hears, understands and answers by voice during the call. Playing a recorded message is out of scope.
 
 **Sourcing convention.** Every fact links to its source. All links were read on **2026-12-01** with public web search and page reads (public text only, no accounts). When a figure comes from a third-party page rather than the vendor, the doc says so and gives the date that page states it was checked. Anything that could not be confirmed is marked **not verified** with the reason, and is listed again in section 10.

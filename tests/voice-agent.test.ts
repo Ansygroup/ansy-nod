@@ -3,6 +3,9 @@ import test from 'node:test';
 import Fastify from 'fastify';
 import { createLoopbackTelephony } from '../src/providers/telephony/loopback.ts';
 import { outboundCallDecision } from '../src/server/calls.ts';
+import type { ProviderUsageEvent } from '../src/ports/provider-usage.ts';
+import { createVoiceCalls, voiceCallDigest, type VoiceCallPlan } from '../src/server/voice-call.ts';
+import { callDisclosureLine } from '../src/server/gates.ts';
 import { businessFactsSchema, receptionistReply } from '../src/server/receptionist.ts';
 import { registerReceptionistDemo } from '../src/server/receptionist-demo.ts';
 
@@ -108,6 +111,104 @@ test('loopback telephony reaches only its echo line and echoes audio until hangu
   assert.deepEqual(received, [1, 2, 3]);
   assert.equal(call.state(), 'ended');
   assert.throws(() => call.send(new Uint8Array([4])), /ended/);
+});
+
+function loopbackCalls(policy?: Partial<{ enabled: boolean; allowlist: string[] }>) {
+  const telephony = createLoopbackTelephony();
+  const approvals = new Set<string>();
+  const claimed = new Set<string>();
+  const usage: ProviderUsageEvent[] = [];
+  const calls = createVoiceCalls({
+    telephony,
+    policy: { enabled: true, allowlist: [], testNumbers: telephony.testNumbers, ...policy },
+    from: '+15555550100',
+    approved: async (digest) => approvals.has(digest),
+    claim: async (digest) => !claimed.has(digest) && Boolean(claimed.add(digest)),
+    report: (event) => usage.push(event),
+    pricePerMinuteUsd: () => 0.01,
+  });
+  const approve = (plan: VoiceCallPlan) => approvals.add(voiceCallDigest(plan));
+  return { calls, approve, usage };
+}
+
+const echoCall = {
+  to: '+15555550199',
+  purpose: 'Test the call path',
+  script: 'Say hello and end the call.',
+  maxMinutes: 2,
+};
+
+test('one call path: approval, policy, single use, then dial on loopback', async () => {
+  const { calls, approve, usage } = loopbackCalls();
+  const asked = await calls.place(echoCall);
+  assert.equal(asked.status, 'needs_approval');
+  approve(asked.plan);
+  assert.equal(asked.plan.opening, callDisclosureLine.en);
+  assert.equal(asked.plan.from, '+15555550100');
+  const placed = await calls.place(echoCall);
+  assert.equal(placed.status, 'started');
+  if (placed.status !== 'started') return;
+  placed.call.session.send(new Uint8Array([7]));
+  const heard: number[] = [];
+  const reading = (async () => {
+    for await (const frame of placed.call.session.frames()) heard.push(...frame);
+  })();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(await placed.call.hangup(), 'completed');
+  await reading;
+  assert.deepEqual(heard, [7]);
+  assert.deepEqual(await calls.place(echoCall), {
+    status: 'refused',
+    plan: asked.plan,
+    reason: 'confirmation_used',
+  });
+  assert.equal(usage.length, 1);
+  assert.equal(usage[0]!.operation, 'voice_call');
+  assert.equal(usage[0]!.provider, 'loopback');
+  assert.equal(usage[0]!.status, 'succeeded');
+  assert.equal(usage[0]!.costUsd, 0);
+  assert.equal(usage[0]!.pricing, 'reported');
+  assert.equal(usage[0]!.estimateUsd, 0.02);
+});
+
+test('call policy refuses disabled calls and numbers off the allowlist before dialing', async () => {
+  const off = loopbackCalls({ enabled: false });
+  off.approve((await off.calls.place(echoCall)).plan);
+  assert.equal(((await off.calls.place(echoCall)) as { reason?: string }).reason, 'disabled');
+  const strict = loopbackCalls();
+  const real = { ...echoCall, to: '+12025550143' };
+  strict.approve((await strict.calls.place(real)).plan);
+  assert.equal(((await strict.calls.place(real)) as { reason?: string }).reason, 'not_allowlisted');
+  assert.equal(off.usage.length + strict.usage.length, 0);
+});
+
+test('a call hangs up at its time limit and logs its duration', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const { calls, approve, usage } = loopbackCalls();
+  approve((await calls.place(echoCall)).plan);
+  const placed = await calls.place(echoCall);
+  assert.equal(placed.status, 'started');
+  if (placed.status !== 'started') return;
+  t.mock.timers.tick(2 * 60_000 - 1);
+  assert.equal(placed.call.session.state(), 'answered');
+  t.mock.timers.tick(1);
+  assert.equal(await placed.call.ended, 'time_limit');
+  assert.equal(placed.call.session.state(), 'ended');
+  assert.equal(usage.length, 1);
+  assert.equal(usage[0]!.durationMs, 2 * 60_000);
+});
+
+test('a stopped call hangs up and is logged as cancelled', async () => {
+  const { calls, approve, usage } = loopbackCalls();
+  approve((await calls.place(echoCall)).plan);
+  const stop = new AbortController();
+  const placed = await calls.place(echoCall, stop.signal);
+  assert.equal(placed.status, 'started');
+  if (placed.status !== 'started') return;
+  stop.abort();
+  assert.equal(await placed.call.ended, 'cancelled');
+  assert.equal(placed.call.session.state(), 'ended');
+  assert.equal(usage[0]!.status, 'cancelled');
 });
 
 function demoApp(
