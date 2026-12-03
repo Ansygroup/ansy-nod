@@ -35,7 +35,7 @@ jobs:
       - run: pnpm run lint
       - run: pnpm test
       - name: Postgres tests
-        run: pnpm exec tsx --test tests/lanes.test.ts tests/project-memory.test.ts tests/task-tools.test.ts
+        run: pnpm exec tsx --test tests/lanes.test.ts tests/project-memory.test.ts tests/task-tools.test.ts tests/code-graph.test.ts
         env:
           TEST_DATABASE_URL: postgresql://nod:nod_ci@localhost:5432/nod_test
       - run: bash scripts/test-parallel.sh
