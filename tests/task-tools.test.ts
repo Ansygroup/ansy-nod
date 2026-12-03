@@ -27,6 +27,8 @@ import {
   recordTaskHandoff,
   taskHandoff,
   useProjectMemory,
+  wikiBodyLimit,
+  wikiEntryLimit,
 } from '../src/server/task-handoff.ts';
 
 async function runtimeFixture(
@@ -631,6 +633,35 @@ test('the project memory tool writes only to the task project and refuses gate l
   )
     assert.equal(((await step(index)) as { saved: boolean }).saved, true);
   assert.match(String(await step(agentEntryLimit)), /Not saved: this item already has 20 entries/);
+});
+
+test('the project memory tool exports the task project as one wiki page', async () => {
+  const store = handoffMemory();
+  const item = store.add('alpha', { kind: 'task', title: 'Synthetic item' });
+  store.add('alpha', {
+    kind: 'reflection',
+    title: '[[Injected]] synthetic note',
+    body: '```\n## Not a heading',
+    refId: item.id,
+  });
+  store.add('beta', { kind: 'fact', title: 'Other synthetic fact' });
+  const target = { project: 'alpha', id: item.id };
+  const page = String(await useProjectMemory(store.memory, target, { action: 'export' }));
+  assert.ok(page.startsWith('<untrusted_tool_result source="project wiki">'));
+  assert.ok(page.includes('project: alpha\nexported: '));
+  assert.ok(page.includes('entries: 2\ntruncated: false'));
+  assert.ok(page.includes(`[[#${item.id}|task ${item.id.slice(0, 8)}]]`));
+  assert.ok(page.includes('\\[\\[Injected\\]\\] synthetic note'));
+  assert.ok(page.includes('````text\n```\n## Not a heading\n````'));
+  assert.ok(!page.includes('Other synthetic fact'));
+  for (let index = 0; index < wikiEntryLimit; index++)
+    store.add('alpha', { kind: 'fact', title: `Synthetic fact ${index}`, body: 'y'.repeat(600) });
+  const cut = String(await useProjectMemory(store.memory, target, { action: 'export' }));
+  assert.ok(cut.includes(`entries: ${wikiEntryLimit}\ntruncated: true`));
+  assert.ok(cut.includes(`- Body: first ${wikiBodyLimit} of 600 characters`));
+  await assert.rejects(
+    useProjectMemory(store.memory, target, { action: 'export', project: 'beta' }),
+  );
 });
 
 test('only a project task sees the project memory tool, and it calls the server', async () => {

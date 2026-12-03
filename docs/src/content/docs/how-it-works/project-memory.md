@@ -66,6 +66,18 @@ A task that project memory started also gets a `project_memory` tool, so it can 
 
 The project always comes from the task's key on the server, never from the model, so a task cannot read or write another project. Mute refuses an entry that would touch the gates, does not save an open entry with the same kind and title twice, and saves at most 20 entries from tasks for each item. Nothing leaves Mute.
 
+## Wiki export
+
+`export {}` returns the task's project as one Obsidian-style markdown page, so the project memory can be read like a small wiki. The page is returned as text in the tool result; Mute writes no file. A task that should keep it saves it to its own workspace with its file tools, such as `project-wiki/<project>.md`, which an Obsidian vault can open.
+
+- The page starts with frontmatter: `project`, `exported` (an ISO time), `entries` and `truncated`.
+- An `Index` lists every entry by kind, then each kind has its own section: tasks, ideas, decisions, facts and reflections.
+- Each entry is a `### <entry id>` heading, so its link is stable: `[[#<entry id>|task 1a2b3c4d]]`. An entry whose `refId` is another entry's ID gets a `Links to` line, and the entry it points at gets a `Linked from` line. A `refId` that is not an entry ID is shown as plain text.
+- Titles and sources are escaped, and bodies sit in a code fence longer than any backtick run in the body, so entry text cannot add links, headings, tags or frontmatter.
+- The tool exports the first 100 entries in list order, and cuts each body at 500 characters. `truncated: true` says the project has more.
+
+The export is in `src/server/project-wiki.ts`. Nothing leaves Mute.
+
 ## Public sources
 
 The stuck path can also look for ideas on public sources, but only with a generic query. Before any lookup Mute refuses the query when it repeats any non-trivial word from the project's memory, when it is more than one short line, or when the money or privacy gate stops it. A query that repeats project words runs only with the owner's consent for that exact query. Ideas found this way are saved with the source `public:<url>` and are treated as untrusted data when they are started.

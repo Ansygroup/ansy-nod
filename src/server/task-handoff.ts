@@ -7,6 +7,7 @@ import {
   type ProjectMemory,
   type ProjectMemoryEntry,
 } from './project-memory.ts';
+import { projectWiki } from './project-wiki.ts';
 
 const line = z.string().trim().min(1).max(200);
 const lines = z.array(line).max(20);
@@ -106,6 +107,8 @@ export async function taskProject(pool: Pick<Pool, 'query'>, ownerId: string, tu
 }
 
 export const agentEntryLimit = 20;
+export const wikiEntryLimit = 100;
+export const wikiBodyLimit = 500;
 
 const memoryToolInput = z.discriminatedUnion('action', [
   z
@@ -123,6 +126,7 @@ const memoryToolInput = z.discriminatedUnion('action', [
     })
     .strict(),
   z.object({ action: z.literal('read'), id: z.string().trim().min(1).max(200) }).strict(),
+  z.object({ action: z.literal('export') }).strict(),
 ]);
 
 const shown = (entry: ProjectMemoryEntry) => ({
@@ -145,6 +149,14 @@ export async function useProjectMemory(
     return untrustedBlock('project memory', JSON.stringify({ ...shown(entry), body: entry.body }));
   }
   const existing = await memory.list(project, { limit: 1000 });
+  if (input.action === 'export')
+    return untrustedBlock(
+      'project wiki',
+      projectWiki(project, existing.slice(0, wikiEntryLimit), {
+        bodyLimit: wikiBodyLimit,
+        truncated: existing.length > wikiEntryLimit,
+      }),
+    );
   if (input.action === 'list')
     return untrustedBlock(
       'project memory',

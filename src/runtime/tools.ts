@@ -895,9 +895,9 @@ const selfImproveTool = defineTool(
 
 export const projectMemoryTool = defineTool(
   'project_memory',
-  "This task's project memory in Mute. write {kind:idea|task|decision|reflection,title,body?} saves one entry for this project, linked to the item this task works on; later project work picks up open ideas and tasks. list {kind?} shows its open tasks and ideas and its other entries. read {id} returns one entry with its body. Entries that would touch the gates are refused. Nothing leaves Mute.",
+  "This task's project memory in Mute. write {kind:idea|task|decision|reflection,title,body?} saves one entry for this project, linked to the item this task works on; later project work picks up open ideas and tasks. list {kind?} shows its open tasks and ideas and its other entries. read {id} returns one entry with its body. export {} returns the project's entries as one Obsidian-style markdown page with [[links]] between linked entries. Entries that would touch the gates are refused. Nothing leaves Mute.",
   Type.Object({
-    action: literals(['write', 'list', 'read']),
+    action: literals(['write', 'list', 'read', 'export']),
     kind: Type.Optional(literals(['fact', 'decision', 'task', 'reflection', 'idea'])),
     title: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
     body: Type.Optional(Type.String({ maxLength: 2000 })),
