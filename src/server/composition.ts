@@ -252,6 +252,7 @@ import {
   createVault,
   credentialOrigins,
   pageOrigin,
+  sameCredentialDomain,
   sealedDataExists,
 } from './vault.ts';
 import { createVaultAccess } from './vault-access.ts';
