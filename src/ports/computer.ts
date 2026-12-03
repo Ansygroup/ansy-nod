@@ -1,5 +1,6 @@
 import { browserErrorMessage, type BrowserErrorCode } from '../shared/browser-errors.ts';
 import type { BrowserHandoffInput } from '../shared/browser-handoff.ts';
+import type { LiveBrowserEvent } from '../shared/browser-live.ts';
 
 export class BrowserActionError extends Error {
   constructor(
@@ -167,7 +168,12 @@ export interface Computer {
     input: BrowserHandoffInput,
     signal?: AbortSignal,
   ): Promise<string | void>;
-  view(threadId: string, signal: AbortSignal): AsyncIterable<BrowserViewFrame>;
+  view(
+    threadId: string,
+    signal: AbortSignal,
+    options?: { maskPasswords?: boolean; maxFps?: number },
+  ): AsyncIterable<BrowserViewFrame>;
+  activity?(threadId: string, signal: AbortSignal): AsyncIterable<LiveBrowserEvent>;
   typedLogin?(threadId: string, since: number): Promise<TypedLogin | undefined>;
   screenStatus(threadId: string): {
     state: 'live' | 'last_known' | 'unavailable';
@@ -221,6 +227,16 @@ export interface WorkspaceSession {
     timeoutSeconds?: number,
   ): Promise<ConnectedCliResult>;
 }
+export interface WorkspaceFileEntry {
+  path: string;
+  size: number;
+  sha256?: string;
+  tooLarge?: true;
+}
+export interface WorkspaceFileList {
+  files: WorkspaceFileEntry[];
+  truncated: boolean;
+}
 export interface Workspace {
   connectedCliAvailable?: boolean;
   available?(): boolean;
@@ -236,6 +252,11 @@ export interface Workspace {
     maxBytes: number,
     purpose?: 'attachment' | 'publication',
   ): Promise<Uint8Array>;
+  listFiles?(
+    threadId: string,
+    path: string,
+    options: { maxFiles: number; maxBytes: number; signal?: AbortSignal },
+  ): Promise<WorkspaceFileList>;
   open(input: { threadId: string; workspacePath: string; signal: AbortSignal }): WorkspaceSession;
   dispose(): void | Promise<void>;
 }

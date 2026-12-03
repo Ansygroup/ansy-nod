@@ -700,6 +700,7 @@ async function runningDesktop(
       isPackaged: packaged,
       commandLine: { removeSwitch() {} },
       setName() {},
+      setAppUserModelId() {},
       setPath: (name, path) => paths.set(name, path),
       getPath: (name) => paths.get(name) || dirname(storage.path),
       getVersion: () => version,
@@ -1275,6 +1276,7 @@ test('fresh packaged Welcome captures one bounded opening and preserves an uncer
           packaged: true,
           buildMetadata: { release: true },
           version: '0.1.17',
+          environment: { NOD_ANALYTICS_ENABLED: 'true' },
           nativeAnalyticsResponse: accepted
             ? undefined
             : async () => {
@@ -1402,6 +1404,7 @@ test('opting out on Welcome stops later startup path events', async (t) => {
     packaged: true,
     buildMetadata: { release: true },
     version: '0.1.17',
+    environment: { NOD_ANALYTICS_ENABLED: 'true' },
   });
   try {
     await f.launch();
@@ -1440,6 +1443,7 @@ test('native local setup observes early runtime failure and recovery without pri
     packaged: true,
     buildMetadata: { release: true },
     version: '0.1.17',
+    environment: { NOD_ANALYTICS_ENABLED: 'true' },
     prepareRuntime: async ({ onStatus }) => {
       onStatus({ stage: privateText, message: privateText, progress: 0.1 });
       if (++attempts === 1)
@@ -1575,7 +1579,7 @@ test('queued native local setup observations stop after consent or path changes 
         packaged: true,
         buildMetadata: { release: true },
         version: '0.1.17',
-        environment: action === 'disabled' ? { NOD_ANALYTICS_ENABLED: 'false' } : {},
+        environment: { NOD_ANALYTICS_ENABLED: action === 'disabled' ? 'false' : 'true' },
         nativeMetadataRead: () => {
           if (!hold) return;
           loading.resolve();
@@ -1638,6 +1642,7 @@ test(
             packaged: true,
             buildMetadata: { release: true },
             version: '0.1.17',
+            environment: { NOD_ANALYTICS_ENABLED: 'true' },
             existingProfileRoot: event === 'startup_path_selected',
             nativeMetadataRead: () => {
               if (++metadataReads === 1) return;
@@ -1697,6 +1702,7 @@ test('a later local choice replaces an earlier remote startup path under the sam
     packaged: true,
     buildMetadata: { release: true },
     version: '0.1.17',
+    environment: { NOD_ANALYTICS_ENABLED: 'true' },
   };
   const first = await runningDesktop(t, async () => Response.json({ ok: true }), options);
   let distinctId;
@@ -1777,7 +1783,10 @@ test('a later local choice replaces an earlier remote startup path under the sam
 test('native first open waits for consent on disabled and returning profiles', async (t) => {
   for (const scenario of [
     { name: 'disabled', environment: { NOD_ANALYTICS_ENABLED: 'false' } },
-    { name: 'injected ID', environment: { NOD_ANALYTICS_ID: randomUUID() } },
+    {
+      name: 'injected ID',
+      environment: { NOD_ANALYTICS_ENABLED: 'true', NOD_ANALYTICS_ID: randomUUID() },
+    },
     { name: 'prior profile root', existingProfileRoot: true },
     {
       name: 'returning opted-out profile',
@@ -1801,6 +1810,7 @@ test('native first open waits for consent on disabled and returning profiles', a
           packaged: true,
           buildMetadata: { release: true },
           version: '0.1.17',
+          environment: { NOD_ANALYTICS_ENABLED: 'true' },
           ...scenario,
         },
       );
@@ -1829,6 +1839,36 @@ test('native first open waits for consent on disabled and returning profiles', a
         await f.close();
       }
     });
+  }
+});
+
+test('a packaged release sends no analytics without the opt-in', async (t) => {
+  const f = await runningDesktop(
+    t,
+    async (url) =>
+      Response.json(
+        new URL(url).pathname === '/api/account' ? { settings: { usageData: true } } : { ok: true },
+      ),
+    {
+      initialState: 'fresh',
+      allowStart: true,
+      packaged: true,
+      buildMetadata: { release: true },
+      version: '0.1.17',
+    },
+  );
+  try {
+    await f.launch();
+    await f.prepare();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.deepEqual(f.nativeAnalytics, []);
+    assert.deepEqual(
+      f.children.map((child) => child.kind),
+      ['engine'],
+    );
+    assert.ok(f.children.every((child) => child.environment.NOD_ANALYTICS_ENABLED === 'false'));
+  } finally {
+    await f.close();
   }
 });
 
@@ -5416,6 +5456,7 @@ test('verified server connections use the desktop ID and require both sharing ga
           packaged: true,
           buildMetadata: { release: true },
           version: '0.1.17',
+          environment: { NOD_ANALYTICS_ENABLED: 'true' },
           prepareRuntime: () => assert.fail('A remote client must not prepare a local runtime.'),
         },
       );
@@ -5531,6 +5572,7 @@ test('server consent changes during native capture suppress a verified connectio
           packaged: true,
           buildMetadata: { release: true },
           version: '0.1.17',
+          environment: { NOD_ANALYTICS_ENABLED: 'true' },
           prepareRuntime: () => assert.fail('A remote client must not prepare a local runtime.'),
           nativeMetadataRead: () => {
             if (!capturePending) return;
@@ -7408,9 +7450,9 @@ function updateReleaseFixture(sourceUrl, arch = 'arm64', redirectAssets = false)
     runtime,
     update: { file: `nod-${arch}.zip`, bytes: 1000, sha256: 'e'.repeat(64) },
   };
-  const base = sourceUrl || 'https://github.com/n8n-io/nod/releases';
-  const direct = (tag, file) => `https://github.com/n8n-io/nod/releases/download/${tag}/${file}`;
-  const alias = `https://github.com/n8n-io/nod/releases/latest/download/${name('release')}`;
+  const base = sourceUrl || 'https://github.com/Ansygroup/mute/releases';
+  const direct = (tag, file) => `https://github.com/Ansygroup/mute/releases/download/${tag}/${file}`;
+  const alias = `https://github.com/Ansygroup/mute/releases/latest/download/${name('release')}`;
   const redirects = new Map([[alias, direct(release.tag_name, name('release'))]]);
   const feed = { url: direct(release.tag_name, `nod-${arch}.zip`), name: 'Nod 0.2.0' };
   const assetPath = (owner, entry) =>
@@ -7485,13 +7527,13 @@ test('desktop updates bind newer published releases and both source adapters to 
       candidate.downloadUrl,
       sourceUrl
         ? `${sourceUrl}/releases/18/assets/201/${f.runtime.archive.file}`
-        : `https://github.com/n8n-io/nod/releases/download/nod-v0.1.9/${f.runtime.archive.file}`,
+        : `https://github.com/Ansygroup/mute/releases/download/nod-v0.1.9/${f.runtime.archive.file}`,
     );
     assert.equal(
       candidate.feedUrl,
       sourceUrl
         ? `${sourceUrl}/releases/12/feed/103?version=0.1.0&platform=darwin-arm64`
-        : 'https://github.com/n8n-io/nod/releases/download/nod-v0.2.0/update.json',
+        : 'https://github.com/Ansygroup/mute/releases/download/nod-v0.2.0/update.json',
     );
     assert.equal(await f.source.latest('0.2.0'), undefined);
     f.manifest.runtime = { ...f.runtime, id: 'f'.repeat(64) };
@@ -7535,7 +7577,7 @@ test('public GitHub metadata redirects resolve to verified Mac runtime and Windo
   const macUpdate = await mac.source.latest('0.1.0');
   assert(mac.calls.includes(mac.alias));
   assert(
-    mac.calls.includes('https://github.com/n8n-io/nod/releases/download/nod-v0.2.0/release.json'),
+    mac.calls.includes('https://github.com/Ansygroup/mute/releases/download/nod-v0.2.0/release.json'),
   );
   assert(
     mac.calls.some((url) =>
@@ -7544,7 +7586,7 @@ test('public GitHub metadata redirects resolve to verified Mac runtime and Windo
   );
   assert.equal(
     macUpdate.downloadUrl,
-    `https://github.com/n8n-io/nod/releases/download/nod-v0.1.9/${mac.runtime.archive.file}`,
+    `https://github.com/Ansygroup/mute/releases/download/nod-v0.1.9/${mac.runtime.archive.file}`,
   );
   assert.equal(macUpdate.runtime.archive.bytes, mac.runtime.archive.bytes);
   assert.equal(macUpdate.runtime.archive.sha256, mac.runtime.archive.sha256);
@@ -7564,10 +7606,10 @@ test('public GitHub metadata redirects resolve to verified Mac runtime and Windo
   mac.feed.name = 'nod 0.2.0';
   assert.equal((await mac.source.latest('0.1.0')).version, '0.2.0');
   for (const redirect of [
-    'https://attacker.invalid/n8n-io/nod/releases/download/nod-v0.2.0/release.json',
+    'https://attacker.invalid/Ansygroup/mute/releases/download/nod-v0.2.0/release.json',
     'https://github.com/other/nod/releases/download/nod-v0.2.0/release.json',
-    'https://github.com/n8n-io/nod/releases/download/other-v0.2.0/release.json',
-    'https://github.com/n8n-io/nod/releases/download/nod-v0.2.0/update.json',
+    'https://github.com/Ansygroup/mute/releases/download/other-v0.2.0/release.json',
+    'https://github.com/Ansygroup/mute/releases/download/nod-v0.2.0/update.json',
   ]) {
     mac.redirects.set(mac.alias, redirect);
     await assert.rejects(mac.source.latest('0.1.0'), /latest desktop release is invalid/);
@@ -7577,7 +7619,7 @@ test('public GitHub metadata redirects resolve to verified Mac runtime and Windo
   assert(intel.calls.includes(intel.alias));
   assert(intel.alias.endsWith('/release-darwin-x64.json'));
 
-  const base = 'https://github.com/n8n-io/nod/releases';
+  const base = 'https://github.com/Ansygroup/mute/releases';
   const tag = 'nod-v0.5.2';
   const sha = 'e'.repeat(64);
   const alias = `${base}/latest/download/release-win32-x64.json`;
@@ -7635,7 +7677,7 @@ test('public GitHub metadata redirects resolve to verified Mac runtime and Windo
 });
 
 test('Linux updates read the public release manifest and carry its Flatpak commit', async () => {
-  const base = 'https://github.com/n8n-io/nod/releases';
+  const base = 'https://github.com/Ansygroup/mute/releases';
   const manifestUrl = `${base}/download/nod-v0.5.2/release-linux-x64.json`;
   const manifest = {
     version: '0.5.2',
@@ -7769,7 +7811,7 @@ test('a Flatpak install that waits on an unanswered desktop prompt stops after i
 });
 
 test('RPM updates read their own release manifest and carry no commit', async () => {
-  const base = 'https://github.com/n8n-io/nod/releases';
+  const base = 'https://github.com/Ansygroup/mute/releases';
   const manifestUrl = `${base}/download/nod-v0.5.2/release-linux-x64-rpm.json`;
   const manifest = {
     version: '0.5.2',
@@ -8893,7 +8935,7 @@ test('first installation resolves its exact published runtime without a newer ap
       await f.source.runtimeDownloadUrl(f.runtime),
       sourceUrl
         ? `${sourceUrl}/releases/18/assets/201/${f.runtime.archive.file}`
-        : `https://github.com/n8n-io/nod/releases/download/nod-v0.1.9/${f.runtime.archive.file}`,
+        : `https://github.com/Ansygroup/mute/releases/download/nod-v0.1.9/${f.runtime.archive.file}`,
     );
     for (const change of [
       (runtime) => (runtime.fingerprint = '../other'),
@@ -10267,7 +10309,7 @@ test('the update notice shows failure recovery and keeps newer status after a la
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.match(document.body.textContent, /failure has changed/);
   view.flushSync(() => listener({ ...failed, failure: { ...failed.failure, dismissed: true } }));
-  assert.match(document.body.textContent, /Nod 0.5.1 is ready/);
+  assert.match(document.body.textContent, /Mute 0.5.1 is ready/);
   assert.equal(document.body.textContent.includes('failure has changed'), false);
   view.flushSync(() => listener({ phase: 'ready', checking: false, readyVersion: '0.5.2' }));
   assert.equal(document.body.textContent.includes('failure has changed'), false);
@@ -10275,9 +10317,9 @@ test('the update notice shows failure recovery and keeps newer status after a la
   view.flushSync(() => button('Dismiss').click());
   assert.deepEqual(dismissals, [2]);
   view.flushSync(() => listener({ ...failed, failure: { ...failed.failure, dismissed: true } }));
-  assert.match(document.body.textContent, /Nod 0.5.1 is ready/);
+  assert.match(document.body.textContent, /Mute 0.5.1 is ready/);
   view.flushSync(() => listener({ phase: 'ready', checking: false, readyVersion: '0.5.2' }));
-  assert.match(document.body.textContent, /Nod 0.5.2 is ready/);
+  assert.match(document.body.textContent, /Mute 0.5.2 is ready/);
   assert.equal(document.body.textContent.includes('failure has changed'), false);
   assert.equal(button('Restart to update').disabled, false);
   view.flushSync(() => button('Later').click());

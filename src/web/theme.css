@@ -149,6 +149,9 @@
   --switch-thumb: var(--black);
   --border: var(--gray-85);
   --ring: var(--brand-pink);
+  --destructive: #ff7f7f;
+  --destructive-hover: #ff9f9f;
+  --on-solid: var(--black);
   --selection: var(--pink-80);
   --dot-grid: var(--gray-80);
   --error: #ffacb9;

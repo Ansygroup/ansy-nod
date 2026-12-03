@@ -135,6 +135,7 @@ const testInstall =
     true;
 const appName = testInstall ? 'nod Setup Test' : 'Nod';
 app.setName(process.platform === 'darwin' && app.isPackaged && !testInstall ? 'nod' : appName);
+if (process.platform === 'win32') app.setAppUserModelId(process.execPath);
 const developmentDataRoot =
   !app.isPackaged || testInstall ? process.env.NOD_DESKTOP_USER_DATA : undefined;
 if (developmentDataRoot && !isAbsolute(developmentDataRoot))
@@ -205,7 +206,6 @@ const settings = createSettingsStore(
     : safeStorage,
 );
 const analyticsConfiguration = createDesktopAnalytics(join(profileRoot, 'analytics-id'), {
-  packaged: app.isPackaged,
   env: process.env,
 });
 let appOpeningAt;
@@ -1724,7 +1724,7 @@ function captureFreshAppOpen() {
     !freshLocalProfile ||
     !app.isPackaged ||
     testInstall ||
-    process.env.NOD_ANALYTICS_ENABLED === 'false' ||
+    process.env.NOD_ANALYTICS_ENABLED !== 'true' ||
     process.env.NOD_ANALYTICS_ID ||
     freshAppOpenCapture
   )

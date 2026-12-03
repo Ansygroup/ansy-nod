@@ -289,7 +289,7 @@
   text-decoration: underline;
 }
 .vault-delete:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 .vault-surface .vault-detail-status {
@@ -394,7 +394,7 @@
   cursor: pointer;
 }
 .vault-seg > button:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 .vault-days {
@@ -438,7 +438,7 @@ button.vault-use:hover {
   background: var(--nav-hover);
 }
 button.vault-use:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 .vault-glyph {
@@ -555,6 +555,6 @@ button.vault-use:focus-visible {
   cursor: pointer;
 }
 .vault-import-file:has(input:focus-visible) {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }

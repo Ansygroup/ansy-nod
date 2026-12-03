@@ -1,8 +1,8 @@
 {
   "name": "content",
   "roles": [
-    { "role": "باحث", "goal": "جمع النقاط الأساسية والمصادر للموضوع", "instruction": "لخّص أهم 5 نقاط عن الموضوع مع مصدر لكل نقطة، بالعربي، بدون حشو." },
-    { "role": "كاتب", "goal": "كتابة مسودة واضحة من النقاط", "instruction": "اكتب مسودة عربية بسيطة من النقاط المعطاة، بعنوان وفقرات قصيرة." },
-    { "role": "مراجع", "goal": "مراجعة المسودة وتحسينها", "instruction": "راجع المسودة: صحّح الأخطاء، احذف الحشو، وتأكد أن كل نقطة لها مصدر. أخرج النسخة النهائية فقط." }
+    { "role": "Researcher", "goal": "Gather key points and sources for the topic", "instruction": "Summarize the top 5 points about the topic with a source for each, in English, no filler." },
+    { "role": "Writer", "goal": "Write a clear draft from the points", "instruction": "Write a simple English draft from the given points, with a title and short paragraphs." },
+    { "role": "Reviewer", "goal": "Review and improve the draft", "instruction": "Review the draft: fix errors, remove filler, and make sure every point has a source. Output the final version only." }
   ]
 }

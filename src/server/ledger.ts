@@ -101,6 +101,20 @@ function messageTitle(value: string | null) {
     : '';
 }
 
+export function turnUsageOf(detail: unknown): Pick<TrustEntry, 'turnUsage' | 'contextBudget'> {
+  if (typeof detail !== 'string') return {};
+  try {
+    const parsed = JSON.parse(detail) as Pick<TrustEntry, 'turnUsage' | 'contextBudget'>;
+    if (!parsed?.turnUsage || !Array.isArray(parsed.turnUsage.models)) return {};
+    return {
+      turnUsage: parsed.turnUsage,
+      ...(parsed.contextBudget ? { contextBudget: parsed.contextBudget } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
 function describe(row: Record<string, any>): Pick<TrustEntry, 'title' | 'source'> {
   const id: string = row.source_id ?? '';
   const first = (text: string | null) => text?.trim().split('\n')[0]?.slice(0, 120);
@@ -1078,6 +1092,8 @@ export function createLedger({
          (SELECT json_build_object('title',t.title,'started',t.activity_key IS NOT NULL) FROM tasks t
            WHERE t.owner_id=$1 AND t.session_id=u.session_id LIMIT 1) AS task,
          EXISTS(SELECT 1 FROM turn_events e WHERE e.turn_id=u.id AND e.type='source_screened') AS screened,
+         (SELECT e.detail FROM turn_events e WHERE e.turn_id=u.id AND e.type='turn_usage'
+           ORDER BY e.created_at DESC LIMIT 1) AS turn_usage,
          (SELECT json_agg(json_build_object('action',a.action,'target',a.target,'basis',a.basis,'said',m.id IS NOT NULL,
              'whole',regexp_replace(lower(m.text),'[^[:alnum:]]+','','g')=regexp_replace(lower(a.basis->>'quote'),'[^[:alnum:]]+','','g')) ORDER BY a.created_at)
            FROM app_actions a LEFT JOIN messages m ON a.basis->>'kind' IN ('message','schedule')
@@ -1125,6 +1141,7 @@ export function createLedger({
           : row.unpriced
             ? { pricing: 'unpriced' }
             : {}),
+      ...turnUsageOf(row.turn_usage),
       models: (row.models ?? []).sort(
         (a: TrustEntry['models'][number], b: TrustEntry['models'][number]) =>
           `${a.provider ?? ''}:${a.model ?? ''}:${a.billing}`.localeCompare(
@@ -1482,6 +1499,7 @@ export function createLedger({
     withPreparation,
     preparationLimit,
     flush: flushUsage,
+    recordUsage: (usage: ProviderUsageEvent) => record(usage),
     agent,
     curator,
     decisions,

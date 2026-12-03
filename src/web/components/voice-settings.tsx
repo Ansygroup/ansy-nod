@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { AccountPreferences } from '../../shared/account';
 import type { SpeechVoice } from '../../shared/speech';
 import { useModels } from '../hooks/use-models';
@@ -19,6 +19,10 @@ import {
   type LocalVoiceStatus,
 } from './voice-picker';
 import { Button, Dialog, DialogContent, DialogTitle, Notice } from './ui';
+
+const ReceptionistDemo = lazy(() =>
+  import('./receptionist-demo').then((module) => ({ default: module.ReceptionistDemo })),
+);
 
 interface SpeechSettings {
   transcription: boolean;
@@ -58,6 +62,7 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
   const [preparationError, setPreparationError] = useState('');
   const [preparing, setPreparing] = useState(false);
   const [catalogRefreshing, setCatalogRefreshing] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
   const [catalogError, setCatalogError] = useState('');
   const catalogRequest = useRef<AbortController | null>(null);
   const catalogResult = useRef<Promise<SpeechSettings | undefined> | null>(null);
@@ -464,9 +469,27 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
               ))}
             </div>
           </div>
+          <div className="account-preference-row">
+            <span id={`${id}-receptionist`}>Receptionist demo</span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-describedby={`${id}-receptionist`}
+              aria-expanded={demoOpen}
+              onClick={() => setDemoOpen((open) => !open)}
+            >
+              {demoOpen ? 'Close demo' : 'Try sample'}
+            </Button>
+          </div>
         </>
       ) : (
         !loadError && <p className="field-hint">Loading voices…</p>
+      )}
+      {demoOpen && (
+        <Suspense fallback={null}>
+          <ReceptionistDemo onClose={() => setDemoOpen(false)} />
+        </Suspense>
       )}
       {!pickerOpen &&
         (loadError || error || catalogError || data?.voicesError || preparationError) && (
@@ -559,8 +582,8 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
           <p id={`${id}-permission-help`} className="field-hint">
             {desktopSettingsAvailable()
               ? /Mac/.test(navigator.platform)
-                ? 'Allow Nod in System Settings → Privacy & Security → Microphone.'
-                : 'Allow microphone access for Nod in your device’s privacy settings.'
+                ? 'Allow Mute in System Settings → Privacy & Security → Microphone.'
+                : 'Allow microphone access for Mute in your device’s privacy settings.'
               : 'Allow Microphone in this site’s browser permissions, then return here.'}
           </p>
           <div className="dialog-actions">

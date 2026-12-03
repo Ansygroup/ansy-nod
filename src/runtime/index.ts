@@ -48,8 +48,15 @@ import {
   systemPrompt,
 } from './prompt.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
+import { shorten } from '../shared/text.ts';
 import { currentUserTime, localResultTimes } from './time-context.ts';
-import { connectedTools, mcpNamespaces, nodTools, normalizePresentationInput } from './tools.ts';
+import {
+  connectedTools,
+  mcpNamespaces,
+  nodTools,
+  normalizePresentationInput,
+  taskToolAllowed,
+} from './tools.ts';
 import type { ReplyDelivery, Turn } from './turn.ts';
 import type { ExecutionScope, WorkspaceCommandRecord } from '../shared/execution.ts';
 import type { MemoryBrief } from '../ports/memory-recall.ts';
@@ -159,8 +166,7 @@ export function webTarget(name: string, params: unknown, redact: (text: string) 
       .replace(/["“”]/g, '')
       .replace(/\s+/g, ' ')
       .trim();
-    if (!text) return {};
-    return { detail: text.length > 40 ? `${text.slice(0, 39).trimEnd()}…` : text };
+    return text ? { detail: shorten(text, 40) } : {};
   }
   if (name !== 'fetch_content') return {};
   const url = first(input.url, input.urls);
@@ -407,6 +413,7 @@ export function createAgentRuntime(dependencies: {
       replyToMessageId?: string | null,
       presentation?: Presentation,
       handoff?: boolean,
+      retryable = false,
     ): Promise<ReplyDelivery> => {
       signal.throwIfAborted();
       const trimmed = stripToolMarkup(text);
@@ -418,8 +425,9 @@ export function createAgentRuntime(dependencies: {
         (sameTarget && restates(trimmed, lastReply) && (!visual || visual === lastPresentation))
       )
         return { delivered: false, presentation: outcome };
-      if (handoff) await context.reply(trimmed, id, replyToMessageId, presentation, true);
-      else await context.reply(trimmed, id, replyToMessageId, presentation);
+      const options = retryable ? { retryable: true } : undefined;
+      if (handoff) await context.reply(trimmed, id, replyToMessageId, presentation, true, options);
+      else await context.reply(trimmed, id, replyToMessageId, presentation, undefined, options);
       lastPresentation = visual;
       lastReplyTo = replyToMessageId;
       if (id) persistedStreams.add(id);
@@ -624,6 +632,11 @@ export function createAgentRuntime(dependencies: {
               'This tool is unavailable in proactive work. Only supported reads and private preparation are allowed.',
             );
         }
+        const allowedTools = context.taskContext?.tools;
+        if (allowedTools && !taskToolAllowed(allowedTools, name))
+          throw new Error(
+            `This task may use only these tools: ${allowedTools.join(', ')}. The ${label} tool is not on that list, so it was not run.`,
+          );
         if (
           context.spendingLimitReached &&
           !reportingTools.has(name) &&
@@ -732,6 +745,14 @@ export function createAgentRuntime(dependencies: {
             ? output
             : textResult(output);
           result = toolResult;
+          if (!nested && !reportingTools.has(name))
+            context.recordToolResult?.(
+              name,
+              fullOutput ??
+                result.content
+                  .flatMap((part) => (part.type === 'text' ? [part.text] : []))
+                  .join('\n'),
+            );
           if (!stopped)
             await context.emit(
               'tool_complete',
@@ -940,6 +961,8 @@ export function createAgentRuntime(dependencies: {
           );
           return admitted ? pending.finally(admitted.settle) : pending;
         };
+      const taskTools = context.taskContext?.tools;
+      const allowTool = taskTools && ((name: string) => taskToolAllowed(taskTools, name));
       const bind = (turn: Turn, take: () => Promise<unknown>): AgentTool[] =>
         [
           ...nodTools(turn, skills, dependencies.documentation, dependencies.flights),
@@ -947,8 +970,11 @@ export function createAgentRuntime(dependencies: {
         ]
           .filter(
             (tool) =>
-              !context.proactivity ||
-              ['read_source', 'proactive_issue', 'memory', 'task', 'ask_user'].includes(tool.name),
+              (!context.proactivity ||
+                ['read_source', 'proactive_issue', 'memory', 'task', 'ask_user'].includes(
+                  tool.name,
+                )) &&
+              (!allowTool || allowTool(tool.name)),
           )
           .map((tool): AgentTool => {
             const { name, execute } = tool;
@@ -1105,7 +1131,7 @@ export function createAgentRuntime(dependencies: {
           partial?: boolean,
         ) => {
           const chat = !context.taskContext && !handoff;
-          const delivery = await reply(text, id, replyToMessageId, presentation, handoff);
+          const delivery = await reply(text, id, replyToMessageId, presentation, handoff, true);
           if (delivery.delivered && chat && !partial) {
             spoke = true;
           }
@@ -1169,10 +1195,7 @@ export function createAgentRuntime(dependencies: {
               : JSON.stringify(output);
           const compact = text.trim();
           if (!compact) return;
-          const limit = 1_500;
-          childFindings.push(
-            `${name}: ${compact.length > limit ? `${compact.slice(0, limit)}…` : compact}`,
-          );
+          childFindings.push(`${name}: ${shorten(compact, 1_500)}`);
           if (childFindings.length > maxChildSteps) childFindings.shift();
         };
         const collectedAnswer = () =>
@@ -1205,6 +1228,7 @@ export function createAgentRuntime(dependencies: {
             ...(context.modelChosen ? {} : { lighterEffort: true }),
             automatic: Boolean(context.automatic),
             ephemeral: true,
+            ...(allowTool ? { allowTool } : {}),
             systemPrompt: system,
             ownerContext: ownerContext(context),
             compactInstructions,
@@ -1412,6 +1436,7 @@ export function createAgentRuntime(dependencies: {
         automatic: Boolean(context.automatic),
         contextRestart: context.contextRestart,
         ...(context.proactivity ? { restricted: true } : {}),
+        ...(allowTool ? { allowTool } : {}),
         newRequest: !context.resumed,
         ...(context.scheduleCache ? { scheduleCache: context.scheduleCache } : {}),
         ...(sessionId === threadId && !context.proactivity && dependencies.keepWarm
@@ -1707,6 +1732,17 @@ export function createAgentRuntime(dependencies: {
       stopped = true;
       completeStream();
       signal.removeEventListener('abort', abort);
+      const turnUsage = session?.turnUsage?.();
+      if (turnUsage?.models.length && !screened)
+        await context
+          .emit('turn_usage', 'Turn usage', {
+            execution,
+            detail: JSON.stringify({
+              turnUsage,
+              ...(session?.contextBudget ? { contextBudget: session.contextBudget } : {}),
+            }),
+          })
+          .catch(() => {});
       try {
         await Promise.resolve()
           .then(() => session?.dispose())

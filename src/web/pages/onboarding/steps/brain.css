@@ -97,7 +97,7 @@
   cursor: pointer;
 }
 .ob-brain-fallback > summary:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 .ob-brain-fallback > p,
@@ -193,7 +193,7 @@
   cursor: default;
 }
 .ob-brain-provider:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
 .ob-brain-provider-name {
@@ -275,7 +275,7 @@
   background: var(--nav-hover);
 }
 .ob-brain-back:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 .ob-brain-back:disabled {

@@ -360,3 +360,59 @@ test(
     assert.deepEqual(await nod.violations(), []);
   },
 );
+
+test(
+  'end to end, a preference stated in chat is saved and recalled in a new conversation',
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 120_000 },
+  async (t) => {
+    const nod = await startNod({ memory: true });
+    t.after(() => nod.close());
+    const fact = 'My favourite tea is synthetic jasmine';
+    const stated = await nod.send('remember: my favourite tea is synthetic jasmine');
+    await nod.settle();
+    const notes = async () =>
+      (
+        await nod.api<{
+          notes: Array<{ path: string; text: string; sources: Array<{ id: string }> }>;
+        }>('GET', '/api/memory')
+      ).notes;
+    const [saved, ...others] = await notes();
+    assert.deepEqual(others, []);
+    assert.equal(saved?.text, fact);
+    assert.match(saved!.path, /^preferences\//);
+    assert.deepEqual(
+      saved!.sources.map((source) => source.id),
+      [stated.messageId],
+    );
+    await nod.crash();
+    await nod.restart();
+    assert.deepEqual(
+      (await notes()).map((note) => note.text),
+      [fact],
+    );
+    const { threadId } = await nod.state();
+    const reset = await nod.api<{ threadId: string }>('POST', '/api/conversation/reset', {
+      threadId,
+    });
+    assert.notEqual(reset.threadId, threadId);
+    const fresh = await nod.state();
+    assert.equal(fresh.threadId, reset.threadId);
+    assert.deepEqual(fresh.messages, []);
+    await nod.send('recall: which tea should I brew');
+    await nod.settle();
+    await nod.send('recall: plan a museum day');
+    await nod.settle();
+    const replies = (await nod.state()).messages
+      .filter((message) => message.role === 'assistant')
+      .map((message) => message.text);
+    assert.ok(
+      replies.includes(`Answer: recall: which tea should I brew | Memory: ${fact}`),
+      replies.join('\n'),
+    );
+    assert.ok(
+      replies.includes('Answer: recall: plan a museum day | Memory: none'),
+      replies.join('\n'),
+    );
+    assert.deepEqual(await nod.violations(), []);
+  },
+);

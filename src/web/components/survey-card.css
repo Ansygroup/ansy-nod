@@ -133,7 +133,7 @@
 
 .survey-scale-option:focus-visible {
   box-shadow: var(--focus-halo);
-  outline: 1px solid var(--focus-border);
+  outline: 1px solid var(--ring);
 }
 
 .survey-scale-labels {

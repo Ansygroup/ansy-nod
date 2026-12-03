@@ -38,13 +38,14 @@ import { StatementValue } from '../components/statement-value';
 import { Button, Input, Loading, Notice } from '../components/ui';
 import { VaultUse } from '../components/vault-activity';
 import { money } from '../lib/money';
+import { TurnUsageSummary } from '../components/turn-usage-summary';
 import { WorkspaceCommandDialog, WorkspaceCommandLine } from '../components/workspace-command';
 
 const day = 86_400_000;
 const sources: Record<TrustSource, { icon: typeof Zap; label: string }> = {
   chat: { icon: MessageCircle, label: '' },
   task: { icon: MessageCircle, label: 'Task' },
-  started: { icon: ScanSearch, label: 'Task Nod started' },
+  started: { icon: ScanSearch, label: 'Task Mute started' },
   schedule: { icon: CalendarClock, label: 'Schedule' },
   event: { icon: Zap, label: '' },
   check: { icon: ScanSearch, label: 'Activity check' },
@@ -192,9 +193,9 @@ function Month({ view }: { view: TrustView }) {
   const notes = [
     month.planUsd > 0 &&
       `Your ChatGPT plan covered about ${money(month.planUsd)}${month.spentUsd > 0 ? ' more' : ''} at API prices.`,
-    month.unpriced && 'Some usage has no price in Nod, such as a local or free model.',
+    month.unpriced && 'Some usage has no price in Mute, such as a local or free model.',
     month.backgroundUsd > 0 &&
-      `${money(month.backgroundUsd)} was background work: source checks, schedules and tasks Nod started.`,
+      `${money(month.backgroundUsd)} was background work: source checks, schedules and tasks Mute started.`,
     month.outside.length > 0 &&
       `Of that, ${month.outside.map((item) => `${outsideNames[item.kind]} ${money(item.costUsd)}`).join(', ')} ran outside a check or task.`,
   ].filter((note): note is string => Boolean(note));
@@ -530,6 +531,13 @@ function TrustLog({
       : pages.get(Math.floor(index / stepPage))?.[index % stepPage];
   return (
     <div className="usage-log" id={`usage-log-${entry.id}`}>
+      {entry.turnUsage && (
+        <TurnUsageSummary
+          usage={entry.turnUsage}
+          budget={entry.contextBudget}
+          showCosts={showCosts}
+        />
+      )}
       {first.error ? (
         <Notice>{first.error}</Notice>
       ) : !first.data ? (

@@ -129,10 +129,10 @@
           <circle cx="16" cy="16" r="10" stroke="currentColor" stroke-width="4" />
           <circle cx="25" cy="6" r="4" fill="#ff91ac" />
         </svg>
-        <span>Nod</span>
+        <span>Mute</span>
       </div>
       <h1 id="title">Return to Nod</h1>
-      <p id="message">Check your connection in Nod.</p>
+      <p id="message">Check your connection in Mute.</p>
       <div class="actions">
         <a id="return" class="return" href="/apps">Return to Nod</a>
       </div>
@@ -173,10 +173,10 @@
         if (!succeeded)
           message.textContent =
             connection === 'expired'
-              ? 'Check your connection in Nod.'
+              ? 'Check your connection in Mute.'
               : connection === 'cancelled'
-                ? 'You can start again in Nod.'
-                : 'Try again in Nod.';
+                ? 'You can start again in Mute.'
+                : 'Try again in Mute.';
         const desktop = query.get('desktop') === '1';
         const returnLink = document.getElementById('return');
         returnLink.href = desktop ? 'nod://open/apps' : '/apps';
@@ -194,7 +194,7 @@
             window.close();
           } catch {}
         });
-        document.title = `${title} · Nod`;
+        document.title = `${title} · Mute`;
         try {
           history.replaceState(null, '', location.pathname);
         } catch {}

@@ -36,14 +36,14 @@ if (cmd === "get") {
     }
     if (!svg.trimStart().startsWith("<svg")) { console.error(`not an SVG: ${name}`); process.exit(1); }
     writeFileSync(join(dir, `${name}.svg`), svg);
-    console.log(`نزلت ${name}.svg في ${dir}`);
+    console.log(`Downloaded ${name}.svg to ${dir}`);
   }
-  console.log("الأيقونات من lucide برخصة ISC (lucide.dev) — اذكرها في LICENSES.md");
+  console.log("Icons from lucide, ISC license (lucide.dev) — credit them in LICENSES.md");
 } else if (cmd === "check") {
   const dir = opts["--dir"] || "assets/icons";
   const files = readdirSync(dir).filter((f) => f.endsWith(".svg"));
   if (argv.includes("--json")) { console.log(JSON.stringify({ count: files.length, icons: files }, null, 2)); process.exit(0); }
-  console.log(`${files.length} أيقونة في ${dir}`);
+  console.log(`${files.length} icons in ${dir}`);
   for (const f of files) console.log(`- ${f}`);
 } else {
   console.error("commands: get | check");

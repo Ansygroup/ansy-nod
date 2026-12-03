@@ -21,7 +21,7 @@ import {
 } from '../shared/answer-choices.ts';
 import { logFailure } from './failure-log.ts';
 import { cancelTurnOperations } from './turn-cancellation.ts';
-import { modelFailureReason, modelQuotaFailure } from '../shared/model-quota.ts';
+import { modelFailureAdvice, modelFailureReason } from '../shared/model-quota.ts';
 import { appPages } from '../shared/app-links.ts';
 import { errorCode } from '../shared/error-code.ts';
 import { loopbackHost } from '../shared/loopback.ts';
@@ -77,6 +77,7 @@ import {
 } from './analytics.ts';
 import { attachmentKind } from '../shared/attachment-kind.ts';
 import { inlineAppResult, noMailCheck, type MailCheck } from './integration-result.ts';
+import { createReplyGate } from './reply-gate.ts';
 import { saveIntegrationFiles } from './integration-files.ts';
 import { spendingLimitReached, spendingLimitText } from './ledger.ts';
 import type { ExecutionEvent } from '../shared/execution.ts';
@@ -352,6 +353,11 @@ export interface ThreadDependencies {
     input: Parameters<RuntimeContext['requestCredential']>[0],
     admit?: (asks: boolean, read?: boolean) => Promise<void>,
   ) => ReturnType<RuntimeContext['requestCredential']>;
+  selfImprovement?: (
+    turn: TurnRef,
+    action: string,
+    args: Record<string, unknown>,
+  ) => Promise<unknown>;
   requestPayment?: (
     turn: TurnRef,
     input: unknown,
@@ -1551,33 +1557,6 @@ async function finishTurn(
 
 const interrupted = 'Interrupted.';
 
-function modelRecoveryAdvice(text: string) {
-  const quota = modelQuotaFailure(text);
-  if (quota?.kind === 'credits_depleted')
-    return 'This account has no prepayment credits. Add credits with the provider or choose another connection.';
-  if (quota?.kind === 'zero_quota')
-    return 'This account has no quota for this model. Check its access or choose another model.';
-  const oversized = text.match(
-    /\brequest too large\b.{0,250}?\btokens per minute\s*\(TPM\):\s*Limit\s+(\d{1,9}),\s*Requested\s+(\d{1,9})/is,
-  );
-  if (oversized && Number(oversized[1]) > 0 && Number(oversized[2]) > Number(oversized[1]))
-    return 'Shorten the conversation or choose a model with a higher tokens-per-minute limit.';
-  if (quota?.kind !== 'daily_quota') return '';
-  const seconds = (quota.retryAfterMs ?? 0) / 1000;
-  if (!seconds) return 'Check this connection’s daily limit or choose another model.';
-  const amount =
-    seconds < 60
-      ? seconds
-      : seconds < 3600
-        ? Math.ceil(seconds / 60)
-        : seconds < 172800
-          ? Math.ceil(seconds / 3600)
-          : Math.ceil(seconds / 86400);
-  const unit =
-    seconds < 60 ? 'second' : seconds < 3600 ? 'minute' : seconds < 172800 ? 'hour' : 'day';
-  return `The provider's retry delay is about ${amount} ${unit}${amount === 1 ? '' : 's'}. Check its daily limit or choose another model.`;
-}
-
 const offlineCause =
   /\(transport cause: (ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ENETDOWN)\)\s*\[request phase: [^\]]*\]$/;
 const offlineHint = `Scheduled tasks run only while this computer is awake and online. To keep them running while it sleeps, [run Nod on a server](https://nod.n8n.io/docs/deploy/self-host/).`;
@@ -1655,7 +1634,7 @@ async function scheduleRunNotice(
 function failureText(error: unknown) {
   let text = error instanceof Error ? error.message || error.name : String(error);
   if (error instanceof ModelRequestError) text = modelFailureReason(text);
-  const advice = error instanceof ModelRequestError ? modelRecoveryAdvice(text) : '';
+  const advice = error instanceof ModelRequestError ? modelFailureAdvice(text) : '';
   const safe = redactSecretText(text).trim().slice(0, 2_000);
   if (!advice || safe.length + advice.length >= 2_000) return safe || 'Unknown error.';
   return `${safe} ${advice}`;
@@ -2366,6 +2345,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     sourceMessageId: string | null;
     handoff: boolean;
   }> = [];
+  const replyGate = createReplyGate();
   const post = async (
     text: string,
     attachments: Artifact[] = [],
@@ -2373,7 +2353,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     replyToMessageId?: string | null,
     presentation?: Presentation,
     handoff = false,
+    retryable = false,
   ) => {
+    text = replyGate.check(text, !attachments.length && !presentation, retryable);
     const source = text;
     const postedFor = sourceMessageId;
     let plain = !attachments.length && !presentation;
@@ -2553,6 +2535,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         nested,
       );
       operation.throwIfAborted();
+      replyGate.record(action, value);
       return value;
     };
     const confirmed = await dependencies.executeConfirmation?.(turnId, signal);
@@ -2784,11 +2767,20 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         return bytes;
       },
       emit,
-      reply: async (text, streamId, replyToMessageId, presentation, handoff) => {
+      reply: async (text, streamId, replyToMessageId, presentation, handoff, options) => {
         const pending = shared.slice();
-        await post(text, pending, streamId, replyToMessageId, presentation, handoff);
+        await post(
+          text,
+          pending,
+          streamId,
+          replyToMessageId,
+          presentation,
+          handoff,
+          options?.retryable === true,
+        );
         shared.splice(0, pending.length);
       },
+      recordToolResult: (tool, output) => replyGate.record(tool, output),
       delta: (text, streamId, done) => {
         if (!signal.aborted && !turn.background && turn.channel === 'web')
           delta({ ownerId, channel: turn.channel, threadId, turnId, text, streamId, done });
@@ -2826,6 +2818,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
             admit,
           ),
       ),
+      ...(dependencies.selfImprovement
+        ? {
+            selfImprovement: fenced((action: string, args: Record<string, unknown>) =>
+              dependencies.selfImprovement!(ref, action, args),
+            ),
+          }
+        : {}),
       ...(dependencies.requestPayment
         ? {
             requestPayment: fenced(
@@ -3000,15 +2999,17 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       },
       readWorkspaceFile:
         dependencies.readArtifact &&
-        fenced((path, maxBytes) =>
-          dependencies.readArtifact!(
+        fenced(async (path, maxBytes) => {
+          const bytes = await dependencies.readArtifact!(
             threadId,
             taskContext
               ? posix.resolve(`/workspace/${threadId}/tasks/${taskContext.id}`, path)
               : path,
             maxBytes,
-          ),
-        ),
+          );
+          replyGate.record('read_workspace_file', bytes);
+          return bytes;
+        }),
       publishScreenshot: async (bytes, name) => {
         const fileName =
           name && /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.png$/.test(name) ? name : 'screenshot.png';

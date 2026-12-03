@@ -15,7 +15,7 @@ for (let i = 0; i < args.length; i++) {
   if (args[i] === "--count-budget") countBudget = Number(args[++i]);
   if (args[i] === "--size-budget-mb") sizeBudget = Number(args[++i]);
 }
-const HEAVY = ["@huggingface/transformers", "playwright", "playwright-core", "agent-browser", "puppeteer", "sharp", "electron", "ffmpeg-static", "@whiskeysockets/baileys", "onnxruntime-node", "onnxruntime-web"];
+const HEAVY = ["@huggingface/transformers", "playwright", "playwright-core", "agent-browser", "puppeteer", "sharp", "electron", "ffmpeg-static", "@whiskeysockets/baileys", "onnxruntime-node", "onnxruntime-web", "typescript"];
 
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const deps = Object.keys(pkg.dependencies || {});

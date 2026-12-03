@@ -9,6 +9,7 @@ import { fileBytes } from '../../shared/files.ts';
 import { threadIdentity } from '../../ports/thread-identity.ts';
 import type { CommandProcess } from '../command-process.ts';
 import { browserUrl } from '../agent-browser/network.ts';
+import { createLiveActivity } from '../agent-browser/live-activity.ts';
 import {
   browserFrame,
   browserCredentialInput,
@@ -628,7 +629,13 @@ export function createBridgeComputer(options: {
     return result;
   }
 
-  async function* view(id: string, signal: AbortSignal): AsyncGenerator<BrowserViewFrame> {
+  const live = createLiveActivity();
+
+  async function* view(
+    id: string,
+    signal: AbortSignal,
+    viewOptions: { maskPasswords?: boolean; maxFps?: number } = {},
+  ): AsyncGenerator<BrowserViewFrame> {
     const threadId = threadIdentity(id);
     await options.ready?.(signal);
     signal.throwIfAborted();
@@ -644,6 +651,8 @@ export function createBridgeComputer(options: {
       threadId,
       id: randomUUID(),
       namespace: options.namespace,
+      ...(viewOptions.maskPasswords ? { live: true } : {}),
+      ...(viewOptions.maskPasswords && viewOptions.maxFps ? { fps: viewOptions.maxFps } : {}),
     });
     const child = options.launch({ method: 'view', threadId });
     let closed = false;
@@ -713,7 +722,9 @@ export function createBridgeComputer(options: {
           const result = browserViewResult.parse(JSON.parse(buffered.slice(0, end)));
           buffered = buffered.slice(end + 1);
           if (result.id !== request.id) return cancel();
-          if ('frame' in result) {
+          if ('event' in result) {
+            live.publish(threadId, result.event);
+          } else if ('frame' in result) {
             latest = {
               image: Buffer.from(result.frame, 'base64'),
               ...(result.origin ? { origin: result.origin } : {}),
@@ -788,6 +799,7 @@ export function createBridgeComputer(options: {
       return await send(input, signal);
     },
     view,
+    activity: (id, signal) => live.subscribe(threadIdentity(id), signal),
     upload: async (id, input, signal) => {
       if (!input.bytes.length || input.bytes.length > fileBytes)
         throw new Error('The browser file is too large.');

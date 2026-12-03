@@ -46,9 +46,9 @@ if (!result.og.image) missing.push("og:image");
 if (!result.twitter.card) missing.push("twitter:card");
 result.missing = missing;
 if (json) { console.log(JSON.stringify(result, null, 2)); process.exit(0); }
-const AR = { title: "العنوان", description: "الوصف", canonical: "الرابط الأساسي", "og:title": "عنوان المشاركة", "og:image": "صورة المشاركة", "twitter:card": "بطاقة تويتر" };
-console.log(`فحص SEO${result.url ? ` لـ ${result.url}` : ""}`);
-console.log(`العنوان: ${result.title || "(مفيش)"}`);
-console.log(`الوصف: ${result.description ? result.description.slice(0, 80) : "(مفيش)"}`);
-if (missing.length === 0) console.log("كله تمام — مفيش وسوم ناقصة.");
-else console.log(`ناقص: ${missing.map((m) => AR[m] || m).join("، ")}`);
+const AR = { title: "Title", description: "Description", canonical: "Canonical URL", "og:title": "Social title", "og:image": "Social image", "twitter:card": "Twitter card" };
+console.log(`SEO check${result.url ? ` for ${result.url}` : ""}`);
+console.log(`Title: ${result.title || "(none)"}`);
+console.log(`Description: ${result.description ? result.description.slice(0, 80) : "(none)"}`);
+if (missing.length === 0) console.log("All good — no missing tags.");
+else console.log(`Missing: ${missing.map((m) => AR[m] || m).join(", ")}`);

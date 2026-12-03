@@ -36,8 +36,10 @@ import {
   type ToolDefinition,
 } from '@earendil-works/pi-coding-agent';
 import { createPiModelRuntime } from './models.ts';
-import { createTurnFallback, modelKey } from './fallback.ts';
+import { createTurnFallback, modelKey, truncationFinishTurn } from './fallback.ts';
 import { modelContext } from './context.ts';
+import { earlierResultCharacters, fitFixedOverhead } from './compression.ts';
+import { createTurnUsageTracker } from '../../shared/turn-usage.ts';
 import { createContextOutput, toolOutputReference } from './context-output.ts';
 import { audioContext, audioEntries, audioMessage, readsNativeAudio } from './audio.ts';
 import { modelFailure, piModelTrace, recordPiModelCall } from './traces.ts';
@@ -406,9 +408,7 @@ function recentImages(pi: ExtensionAPI) {
   });
 }
 
-const keptResultCharacters = 2000;
-
-function earlierResults(started: number) {
+function earlierResults(started: number, keptResultCharacters: number) {
   const prune = <T extends { role: string }>(messages: T[]) =>
     messages.map((message) => {
       if (message.role !== 'toolResult') return message;
@@ -510,6 +510,9 @@ export function createPiAgent(options: {
       }
       if (!access && !options.apiKey)
         throw new Error('Configure the selected model provider to enable the assistant.');
+      const turnUsage = createTurnUsageTracker(input.turnId);
+      const report = input.onEvent;
+      input = { ...input, onEvent: (event) => report(turnUsage.record(event)) };
       let billing = (_provider: string, _model: string) => access?.method;
       if (chain.some((item) => item.method === 'subscription')) {
         const observe = input.onEvent;
@@ -735,10 +738,13 @@ export function createPiAgent(options: {
           priorTokens,
         );
       if (input.newRequest && cold) startRequest(manager);
-      const sandboxTools = input.restricted ? [] : createSandbox(input.workspace, input.timeZone);
+      const allowTool = input.allowTool;
+      const sandboxTools = (
+        input.restricted ? [] : createSandbox(input.workspace, input.timeZone)
+      ).filter((tool) => !allowTool || allowTool(tool.name));
       const compactTools = [
         ...sandboxTools.map((tool) => tool.name),
-        'nod_tool_search',
+        ...(allowTool ? [] : ['nod_tool_search']),
         ...['apps', 'send_message'].filter((name) =>
           input.tools.some((tool) => tool.name === name),
         ),
@@ -790,7 +796,7 @@ export function createPiAgent(options: {
             : tool.deferred
               ? toolSchema(tool.parameters)
               : tool.parameters) as ToolDefinition['parameters'],
-          ...((!input.restricted && !tool.eager) || tool.deferred || budget.compact
+          ...(!allowTool && ((!input.restricted && !tool.eager) || tool.deferred || budget.compact)
             ? {
                 exposure: 'deferred' as const,
                 namespace: tool.deferred
@@ -832,7 +838,8 @@ export function createPiAgent(options: {
       ];
       const guided = new Set<string>();
       const deferred =
-        !input.restricted || budget.compact || input.tools.some((tool) => tool.deferred);
+        !allowTool &&
+        (!input.restricted || budget.compact || input.tools.some((tool) => tool.deferred));
       const retry = {
         enabled: true,
         baseDelayMs: 4000,
@@ -910,7 +917,7 @@ export function createPiAgent(options: {
                   }),
               ]
             : []),
-          earlierResults(requestStart(manager)),
+          earlierResults(requestStart(manager), earlierResultCharacters(model.contextWindow)),
           recentImages,
           draft2020Tools,
           audioContext(manager, readsNativeAudio(model) && Boolean(input.readAudio)),
@@ -1024,12 +1031,17 @@ export function createPiAgent(options: {
       for (const extension of extensions.extensions) {
         const web = extension.path === webExtension;
         for (const [name, registered] of extension.tools) {
+          if (allowTool && !allowTool(name === 'nod_tool_search' ? 'tool_search' : name)) {
+            extension.tools.delete(name);
+            continue;
+          }
           const search = name === 'web_search';
           extension.tools.set(name, {
             ...registered,
             definition: {
               ...registered.definition,
-              ...((!input.restricted || budget.compact) &&
+              ...(!allowTool &&
+              (!input.restricted || budget.compact) &&
               !['nod_tool_search', 'codemode'].includes(name)
                 ? { exposure: 'deferred' as const, namespace: { name: web ? 'web' : 'workspace' } }
                 : {}),
@@ -1184,7 +1196,16 @@ export function createPiAgent(options: {
         sessionManager: manager,
         settingsManager: settings,
       });
-      if (budget.compact) session.setActiveToolsByName(compactTools);
+      if (budget.compact && !allowTool) session.setActiveToolsByName(compactTools);
+      const activeTools = session.getActiveToolNames();
+      const contextBudget = fitFixedOverhead(
+        model.contextWindow,
+        budget.compaction,
+        session.systemPrompt,
+        session.getAllTools().filter((tool) => activeTools.includes(tool.name)),
+        ['nod_tool_search', 'send_message', 'apps'],
+      );
+      if (contextBudget.dropped.length) session.setActiveToolsByName(contextBudget.kept);
       if (disposed) {
         session.dispose();
         throw new Error('The agent service has stopped.');
@@ -1235,6 +1256,9 @@ export function createPiAgent(options: {
           )
         )
           return { action: 'end' as const };
+        const truncated =
+          result?.action === 'end' ? undefined : truncationFinishTurn(fallback, turn.message);
+        if (truncated) return truncated;
         if (
           input.nextMessages &&
           result?.action !== 'end' &&
@@ -1488,6 +1512,8 @@ export function createPiAgent(options: {
         readsImages: model.input.includes('image'),
         readsAudio: readsNativeAudio(model) && Boolean(input.readAudio),
         compactContext: budget.compact,
+        contextBudget,
+        turnUsage: () => turnUsage.totals(),
         async prompt(text, images, audio, stablePrefixes) {
           cached.stable = stablePrefixes;
           const owner = input.ownerContext;

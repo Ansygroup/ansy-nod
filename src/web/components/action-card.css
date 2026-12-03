@@ -414,6 +414,9 @@ button.choice-card-row[aria-disabled='true'] {
 .action-card-settled .action-card-fields dt {
   color: color-mix(in srgb, var(--muted-foreground) 62%, var(--surface));
 }
+:root[data-theme='dark'] .action-card-settled .action-card-fields dt {
+  color: color-mix(in srgb, var(--muted-foreground) 80%, var(--surface));
+}
 .action-card button {
   transition: none;
 }
