@@ -81,22 +81,28 @@ export function ChatSkeleton({
             <span className="sr-only">Opening Mute…</span>
           )}
         </p>
-        <div className="composer ghost-composer" aria-hidden="true">
-          <p>Message Mute…</p>
-          <div className="composer-tools">
-            <div className="composer-left" />
-            <div className="composer-right">
-              <span className="button button-ghost button-icon">
-                <Paperclip size={16} />
-              </span>
-              <span className="button button-ghost button-icon">
-                <Mic size={16} />
-              </span>
-              <span className="button button-icon send-button ghost-send">
-                <ArrowUp size={18} />
-              </span>
-            </div>
-          </div>
+        <GhostComposer />
+      </div>
+    </div>
+  );
+}
+
+export function GhostComposer() {
+  return (
+    <div className="composer ghost-composer" aria-hidden="true">
+      <p>Message Mute…</p>
+      <div className="composer-tools">
+        <div className="composer-left" />
+        <div className="composer-right">
+          <span className="button button-ghost button-icon">
+            <Paperclip size={16} />
+          </span>
+          <span className="button button-ghost button-icon">
+            <Mic size={16} />
+          </span>
+          <span className="button button-icon send-button ghost-send">
+            <ArrowUp size={18} />
+          </span>
         </div>
       </div>
     </div>
