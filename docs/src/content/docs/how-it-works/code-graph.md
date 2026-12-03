@@ -9,7 +9,7 @@ This page explains the store behind Mute's code graph: a map of files, symbols a
 
 The short version: Mute keeps one graph for each owner, project and repo folder. The graph is rows in Mute's Postgres database. It holds paths, names and line numbers, never file contents, and nothing in it leaves Mute.
 
-The store is in `src/server/code-graph.ts`. The parser, the workspace listing and the `code_graph` tool that use it come in separate changes; until the tool exists, nothing calls the store.
+The store is in `src/server/code-graph.ts`, the parser in `src/providers/typescript/code-graph-parser.ts` and the `code_graph` tool in `src/server/code-graph-tool.ts`.
 
 ## What is stored
 
@@ -49,5 +49,21 @@ The blast radius of a change is every file that can reach it through imports, ca
 - Changed paths that are not parsed or not indexed are listed separately.
 
 On a synthetic graph of 5,000 files and 50,000 links on a local database, a full index took about 2.3 seconds, re-indexing 20 files about 0.1 seconds, and a blast radius of depth 6 about 0.2 seconds.
+
+## The code graph tool
+
+With `NOD_CODE_GRAPH=on`, a task that project memory started also gets a `code_graph` tool. The switch is off by default and is read once at startup. The tool also needs `NOD_PROJECT_RESUME=on`, because only those tasks have a project. A task with a tool list gets it only when the list names it. Like `project_memory`, it is not eager: its description and parameters, about 1.5 KB, are sent only when the task loads the tool.
+
+Mute looks up the task's project on the server from the running turn. The model never names the owner or the project, and input with extra fields is refused. Every action takes a `root`: a folder inside the task's own folder, such as `repo`.
+
+- `index {root}` lists the folder with the workspace file listing, skipping hidden files and `node_modules`, `dist`, `build`, `coverage` and `vendor`, and reads only the TypeScript and JavaScript files that changed since the last index. Files of up to 512 KB are parsed; bigger ones are stored as `too_large` without reading them. One call reads at most 1,500 files and saves them in batches of 400; the result says how many are left. If the workspace cannot list files, the tool says so and stores nothing.
+- `update {root}` does the same for a folder that is already indexed.
+- `query {root, symbol}` returns up to 50 matching symbols and the callers of that name. `query {root, file}` returns the files and tests that import that file.
+- `blast_radius {root, paths?, symbols?, depth?}` returns the blast radius described above.
+- `stats {root}` returns the file counts by status, the symbol and link counts, and when and from which thread the folder was indexed.
+
+Indexing only reads files. It never runs code, installs packages or calls git. Every result is wrapped as data, not instructions, and holds paths, names and line numbers only, never file contents.
+
+The parser also records the names each import binds, such as `cost` for `import { price as cost }`. That is what lets a call to `cost()` count as a call to `price` in the imported file. A default import binds the name `default`, so callers of a default export are found under `default`, not under the function's own name.
 
 The idea is inspired by code-review-graph (MIT) and graphify (Apache-2.0/MIT); no code was copied.
