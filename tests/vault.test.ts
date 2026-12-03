@@ -699,6 +699,68 @@ test(
         }
       });
 
+      await t.test('related subdomains fill only through the domain-match path', async (t) => {
+        t.after(() => {
+          observedOrigin = 'https://example.com';
+        });
+        const saved = await vault.saveLogin({
+          label: 'Synthetic domain account',
+          origin: 'https://contoso-example.com:8443',
+          username: 'domain-account@example.test',
+          password: 'domain-password',
+          authenticatorKey: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP',
+        });
+        const destination = 'https://login.contoso-example.com:8443';
+        observedOrigin = destination;
+        // The default exact path still refuses a subdomain the entry was not saved for.
+        await assert.rejects(vault.fill(await turn(), owner, saved.id, password(destination)));
+        const before = injections.length;
+        // The explicit domain-match path fills on a related subdomain of the same site.
+        assert.equal(
+          await vault.fill(await turn(), owner, saved.id, password(destination), {
+            relatedOrigin: true,
+          }),
+          true,
+        );
+        assert.equal(injections.length, before + 1);
+        assert.equal(injections.at(-1)?.origin, destination);
+        assert.equal(injections.at(-1)?.password, 'domain-password');
+        // The authenticator lookup follows the same domain fallback.
+        assert.equal(
+          (await vault.authenticatorLogin(await turn(), owner, destination))?.id,
+          saved.id,
+        );
+        // A different site and a lookalike host never match, even on the domain path.
+        for (const refused of [
+          'https://login.other-site.com:8443',
+          'https://contoso-example.com.evil.com:8443',
+        ]) {
+          observedOrigin = refused;
+          const length = injections.length;
+          await assert.rejects(
+            vault.fill(await turn(), owner, saved.id, password(refused), {
+              relatedOrigin: true,
+            }),
+          );
+          assert.equal(await vault.authenticatorLogin(await turn(), owner, refused), undefined);
+          assert.equal(injections.length, length);
+        }
+        // Plain HTTP stays rejected outright.
+        observedOrigin = 'http://login.contoso-example.com:8443';
+        await assert.rejects(
+          vault.fill(
+            await turn(),
+            owner,
+            saved.id,
+            password('http://login.contoso-example.com:8443'),
+            { relatedOrigin: true },
+          ),
+        );
+        await assert.rejects(
+          vault.authenticatorLogin(await turn(), owner, 'http://login.contoso-example.com:8443'),
+        );
+      });
+
       await t.test('saved logins stay with their owner, live task and actual page', async () => {
         const foreign = {
           id: randomUUID(),

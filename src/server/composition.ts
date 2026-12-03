@@ -3204,20 +3204,32 @@ async function initializeApplication(
       },
       requestCredential: async (turn, { savedLoginId, ...request }, admit) => {
         const origin = pageOrigin(request.origin);
-        const saved = async () =>
-          (await vault.list(ownerId)).filter((entry) =>
-            credentialOrigins(origin).includes(entry.origin),
-          );
-        const login =
+        const saved = async () => {
+          const entries = await vault.list(ownerId);
+          const exact = entries.filter((entry) => credentialOrigins(origin).includes(entry.origin));
+          return {
+            related: exact.length === 0,
+            entries: exact.length
+              ? exact
+              : entries.filter((entry) => sameCredentialDomain(entry.origin, origin)),
+          };
+        };
+        const found =
           request.kind === 'otp'
-            ? await vault.authenticatorLogin(turn, ownerId, origin, savedLoginId)
-            : await saved().then((entries) =>
-                savedLoginId !== undefined
-                  ? entries.find((entry) => entry.id === savedLoginId)
-                  : entries.length === 1
-                    ? entries[0]
-                    : undefined,
-              );
+            ? {
+                related: true,
+                login: await vault.authenticatorLogin(turn, ownerId, origin, savedLoginId),
+              }
+            : await saved().then(({ entries, related }) => ({
+                related,
+                login:
+                  savedLoginId !== undefined
+                    ? entries.find((entry) => entry.id === savedLoginId)
+                    : entries.length === 1
+                      ? entries[0]
+                      : undefined,
+              }));
+        const login = found.login;
         const handoff = async () => {
           await admit?.(true);
           return { handoff: true as const };
@@ -3234,7 +3246,18 @@ async function initializeApplication(
           admit,
         );
         if ('question' in access) return { [appConfirmation]: access.question };
-        if (!(await vault.fill(turn, ownerId, login.id, { ...request, origin }))) return handoff();
+        if (
+          !(await vault.fill(
+            turn,
+            ownerId,
+            login.id,
+            { ...request, origin },
+            {
+              relatedOrigin: found.related,
+            },
+          ))
+        )
+          return handoff();
         await vaultAccess.record(turn, {
           action: request.kind === 'otp' ? 'code' : 'sign_in',
           origin,
