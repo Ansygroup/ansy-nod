@@ -59,7 +59,7 @@ After each check Mute also sets one timer for the earliest `wakeAt` of an open i
 
 ## The project memory tool
 
-A task that project memory started also gets a `project_memory` tool, so it can record entries itself instead of only through `Next idea:` lines, which keep working. The tool exists only with `NOD_PROJECT_RESUME=on`, and only in such a task; a task with a tool list gets it only when the list names it.
+A task that project memory started also gets a `project_memory` tool, so it can record entries itself instead of only through `Next idea:` lines, which keep working. The resume prompt asks for the task's brief to mention the tool. The tool exists only with `NOD_PROJECT_RESUME=on`, and only in such a task; a task with a tool list gets it only when the list names it.
 
 - `write {kind, title, body?}` saves one `idea`, `task`, `decision` or `reflection` in the task's own project, with the source `agent` and a `refId` that points at the item the task works on. New ideas and tasks are `open`, take that item's priority and are picked up by a later pass. A body is up to 2,000 characters.
 - `list {kind?}` shows up to 50 entries of that project: its open tasks and ideas and its facts, decisions and reflections. `read {id}` returns one entry with its body. Both return the entries as data, not instructions.

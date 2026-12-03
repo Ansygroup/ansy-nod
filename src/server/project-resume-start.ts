@@ -64,6 +64,7 @@ export function resumePrompt(project: string, entry: ProjectMemoryEntry) {
     `Resume work from Mute's project memory. Project: ${project}. Item: ${entry.kind}.`,
     entry.source?.startsWith('public:') ? untrustedBlock(entry.source, item) : item,
     `Start exactly one task for it with key ${resumeKey(project, entry)}. Put everything the task needs in its brief.`,
+    'Say in the brief that the task can use the project_memory tool to save ideas, decisions and follow-up tasks for this project while it works.',
     'When the task is done, finish it with a short reflection as the result: what worked, what failed, and up to three lines that start with "Next idea:" for the next improvements.',
     'If only the owner can unblock it, finish it as cancelled with a result that starts with "Blocked: approval", "Blocked: money" or "Blocked: secret". If it failed for another reason, start the result with "Blocked: failed".',
     "Never spend money, publish, or send the owner's or the project's data outside Mute.",
