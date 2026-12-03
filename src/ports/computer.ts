@@ -227,6 +227,16 @@ export interface WorkspaceSession {
     timeoutSeconds?: number,
   ): Promise<ConnectedCliResult>;
 }
+export interface WorkspaceFileEntry {
+  path: string;
+  size: number;
+  sha256?: string;
+  tooLarge?: true;
+}
+export interface WorkspaceFileList {
+  files: WorkspaceFileEntry[];
+  truncated: boolean;
+}
 export interface Workspace {
   connectedCliAvailable?: boolean;
   available?(): boolean;
@@ -242,6 +252,11 @@ export interface Workspace {
     maxBytes: number,
     purpose?: 'attachment' | 'publication',
   ): Promise<Uint8Array>;
+  listFiles?(
+    threadId: string,
+    path: string,
+    options: { maxFiles: number; maxBytes: number; signal?: AbortSignal },
+  ): Promise<WorkspaceFileList>;
   open(input: { threadId: string; workspacePath: string; signal: AbortSignal }): WorkspaceSession;
   dispose(): void | Promise<void>;
 }
