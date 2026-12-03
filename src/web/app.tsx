@@ -31,7 +31,9 @@ const Scheduled = lazyPage(() => import('./pages/tasks').then((m) => ({ default:
 const PreparedWork = lazyPage(() => import('./pages/prepared').then((m) => ({ default: m.PreparedWork as AnyComponent })));
 const BrowserWindow = lazyPage(() => import('./pages/browser').then((m) => ({ default: m.BrowserWindow as AnyComponent })));
 const Privacy = lazyPage(() => import('./pages/privacy').then((m) => ({ default: m.Privacy as AnyComponent })));
-const Features = lazyPage(() => import('./pages/features').then((m) => ({ default: m.Features as AnyComponent })));
+const Templates = lazyPage(() => import('./pages/templates').then((m) => ({ default: m.Templates as AnyComponent })));
+import { taskTemplates } from './lib/task-templates';
+import { visibleFeatures as featureList } from './pages/features';
 const Onboarding = lazyPage(() => import('./pages/onboarding').then((m) => ({ default: m.Onboarding as AnyComponent })));
 import { SetupProgress } from './components/setup-progress';
 import { ServerAccess } from './components/server-access';
@@ -40,9 +42,16 @@ import { DesktopToolbar } from './components/desktop-toolbar';
 import { ComputerNotice } from './components/computer-notice';
 import { DesktopUpdateToast } from './components/desktop-update-toast';
 import { SidebarToggle } from './components/sidebar-toggle';
-import { FeedbackDialog } from './components/feedback-lazy';
+import { CommandPalette, type PaletteAction } from './components/command-palette';
+import { FeedbackDialog } from './components/feedback';
 import { createFeedbackCapture } from './lib/feedback-capture';
-import { navigate, replaceNavigation, sidebarItems, subscribeNavigation } from './lib/navigation';
+import {
+  currentPath,
+  navigate,
+  replaceNavigation,
+  sidebarItems,
+  subscribeNavigation,
+} from './lib/navigation';
 import { appPagePath, preparedWorkId } from '../shared/app-links';
 import { readUiPreference, writeUiPreference } from './lib/ui-preferences';
 import type { AccountPreferences, AccountUpdate, SessionResponse } from '../shared/account';
@@ -156,6 +165,11 @@ function Workspace({
   const [chatRequests, setChatRequests] = useState<Array<{ id: string; text: string }>>([]);
   const askInChat = (text: string) => {
     setChatRequests((current) => [...current, { id: crypto.randomUUID(), text }]);
+    navigate('/');
+  };
+  const [chatDraft, setChatDraft] = useState<{ id: string; text: string }>();
+  const draftInChat = (text: string) => {
+    setChatDraft({ id: crypto.randomUUID(), text });
     navigate('/');
   };
   useEffect(() => subscribeDesktopFocusMessage(setNotificationTarget), []);
@@ -276,6 +290,10 @@ function Workspace({
                   onRequestHandled={(id) =>
                     setChatRequests((current) => current.filter((request) => request.id !== id))
                   }
+                  requestedDraft={chatDraft}
+                  onDraftHandled={(id) =>
+                    setChatDraft((current) => (current?.id === id ? undefined : current))
+                  }
                 />
               ) : error ? (
                 <div className="initial-loading">
@@ -298,7 +316,7 @@ function Workspace({
               <Apps key={session.user!.id} configuration={state?.configuration} onAsk={askInChat} />
             )}
             {path === '/channels' && <Channels />}
-            {path === '/features' && <Features />}
+            {path === '/templates' && <Templates onDraft={draftInChat} />}
             {path === '/tasks' && (
               <Scheduled onAsk={askInChat} activity={connected ? state?.activity : undefined} />
             )}
@@ -323,6 +341,36 @@ function Workspace({
           </main>
         </div>
       </div>
+      <CommandPalette
+        actions={[
+          ...sidebarItems.map(
+            (item): PaletteAction => ({
+              id: `nav-${item.path}`,
+              label: `Go to ${item.label}`,
+              hint: item.key,
+              run: () => navigate(item.path),
+            }),
+          ),
+          ...featureList.map(
+            (feature): PaletteAction => ({
+              id: `feature-${feature.name}`,
+              label: feature.name,
+              keywords: feature.description,
+              hint: 'run',
+              run: () => askInChat(`Run ${feature.command}`),
+            }),
+          ),
+          ...taskTemplates.map(
+            (template): PaletteAction => ({
+              id: `template-${template.id}`,
+              label: `Template: ${template.title}`,
+              keywords: `${template.project} ${template.summary}`,
+              hint: 'draft',
+              run: () => draftInChat(template.brief),
+            }),
+          ),
+        ]}
+      />
     </div>
   );
 }
@@ -732,14 +780,14 @@ function AccountApp({
     else
       return (
         <main className="empty-state">
-          <p>Open Nod in the desktop app.</p>
+          <p>Open Mute in the desktop app.</p>
         </main>
       );
-  if (sessionState.loading) return <SetupProgress title="Opening Nod…" />;
+  if (sessionState.loading) return <SetupProgress title="Opening Mute…" />;
   if (!session?.user || !session.settings)
     return (
       <main className="initial-loading">
-        <Notice>{sessionState.error || 'Nod could not be opened.'}</Notice>
+        <Notice>{sessionState.error || 'Mute could not be opened.'}</Notice>
         <Button variant="outline" onClick={() => void sessionState.refresh()}>
           Try again
         </Button>
@@ -760,7 +808,7 @@ function AccountApp({
 }
 
 export function App({ sessionState }: { sessionState: ReturnType<typeof useSession> }) {
-  const [path, setPath] = useState(window.location.pathname);
+  const [path, setPath] = useState(currentPath);
   const [feedbackRequest, setFeedbackRequest] = useState(0);
   const [updating, setUpdating] = useState(false);
   useEffect(() => {
@@ -777,7 +825,7 @@ export function App({ sessionState }: { sessionState: ReturnType<typeof useSessi
     return stop;
   }, []);
   useLayoutEffect(() => {
-    return subscribeNavigation(() => setPath(window.location.pathname));
+    return subscribeNavigation(() => setPath(currentPath()));
   }, []);
   const sessionReady = !sessionState.loading && Boolean(sessionState.session?.user);
   useEffect(() => {
@@ -791,7 +839,7 @@ export function App({ sessionState }: { sessionState: ReturnType<typeof useSessi
     <>
       {desktopSettingsAvailable() && <div className="desktop-titlebar" aria-hidden="true" />}
       {updating ? (
-        <SetupProgress title="Updating Nod…" description="Nod reopens when it’s done." />
+        <SetupProgress title="Updating Mute…" description="Mute reopens when it’s done." />
       ) : /^\/privacy\/?$/.test(path) ? (
         <Privacy />
       ) : (
