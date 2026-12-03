@@ -43,7 +43,7 @@ import { ComputerNotice } from './components/computer-notice';
 import { DesktopUpdateToast } from './components/desktop-update-toast';
 import { SidebarToggle } from './components/sidebar-toggle';
 import { CommandPalette, type PaletteAction } from './components/command-palette';
-import { FeedbackDialog } from './components/feedback';
+import { FeedbackDialog } from './components/feedback-lazy';
 import { createFeedbackCapture } from './lib/feedback-capture';
 import {
   currentPath,

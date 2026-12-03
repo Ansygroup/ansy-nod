@@ -2,6 +2,8 @@ import { Tooltip } from '../components/tooltip';
 import { ResetChat } from '../components/reset-chat';
 import {
   Fragment,
+  lazy,
+  Suspense,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -33,7 +35,8 @@ import { presentationChoices, presentationPick, presentationText } from '../../s
 import { classifyVerificationReply, securityCodeIn } from '../../shared/verification-code';
 import { ChatTools } from '../components/chat-tools';
 import { ServiceLogo } from '../components/service-logo';
-import { Composer, type ComposerHandle, type ComposerSendResult } from '../components/composer';
+import type { ComposerHandle, ComposerSendResult } from '../components/composer';
+import { GhostComposer } from '../components/startup';
 import { MessageBubble, WorkLabel, type MessageWork } from '../components/message';
 import { conversationFiles } from '../components/attachment-card';
 import { ArtifactWorkspace } from '../components/artifact-drawer';
@@ -68,6 +71,9 @@ import {
   unreadChatMessageIds,
   type ChatReadCursor,
 } from '../lib/chat-unread';
+
+const composerModule = import('../components/composer');
+const Composer = lazy(() => composerModule.then((m) => ({ default: m.Composer })));
 
 type ComposerReply = NonNullable<Message['replyTo']> & { answerQuestion?: true };
 type UnreadVisit = {
@@ -2877,49 +2883,51 @@ export function Chat({
               unreadPositioned.current = currentUnreadVisit.current;
             }}
           >
-            <Composer
-              key={`${ownerId}.${threadId}`}
-              active={visible}
-              ref={composer}
-              draftKey={`nod.chat-draft.${ownerId}.${threadId}`}
-              privateReply={Boolean(state.verificationRequests?.length)}
-              restoreReply={(saved) => {
-                if (!saved || !hiddenMessageIds.current.has(saved.id)) setReplyTo(saved);
-              }}
-              ready={
-                (state.configuration.llmReady || text.trim().toLowerCase() === '/clear') &&
-                !welcoming &&
-                !recovering
-              }
-              busy={connected && working}
-              text={text}
-              setText={setText}
-              replyTo={replyTo}
-              replyPreviewPending={Boolean(
-                replyTo && replyNeedsValidation(replyTo.id) && !replyValidationFailed(replyTo.id),
-              )}
-              retryReplyPreview={
-                replyTo && replyNeedsValidation(replyTo.id) && replyValidationFailed(replyTo.id)
-                  ? () => setFailedReplyValidation(null)
-                  : undefined
-              }
-              clearReply={() => {
-                taskReply.current = null;
-                setReplyTo(null);
-              }}
-              onSend={(value, attachments, recording, displayText) =>
-                send(value, attachments, replyTo, undefined, recording, undefined, displayText)
-              }
-              onStop={
-                working ||
-                state.tasks?.some((task) =>
-                  ['queued', 'working', 'needs_you'].includes(task.status),
-                )
-                  ? () => void stop()
-                  : undefined
-              }
-              stopping={stopping}
-            />
+            <Suspense fallback={<GhostComposer />}>
+              <Composer
+                key={`${ownerId}.${threadId}`}
+                active={visible}
+                ref={composer}
+                draftKey={`nod.chat-draft.${ownerId}.${threadId}`}
+                privateReply={Boolean(state.verificationRequests?.length)}
+                restoreReply={(saved) => {
+                  if (!saved || !hiddenMessageIds.current.has(saved.id)) setReplyTo(saved);
+                }}
+                ready={
+                  (state.configuration.llmReady || text.trim().toLowerCase() === '/clear') &&
+                  !welcoming &&
+                  !recovering
+                }
+                busy={connected && working}
+                text={text}
+                setText={setText}
+                replyTo={replyTo}
+                replyPreviewPending={Boolean(
+                  replyTo && replyNeedsValidation(replyTo.id) && !replyValidationFailed(replyTo.id),
+                )}
+                retryReplyPreview={
+                  replyTo && replyNeedsValidation(replyTo.id) && replyValidationFailed(replyTo.id)
+                    ? () => setFailedReplyValidation(null)
+                    : undefined
+                }
+                clearReply={() => {
+                  taskReply.current = null;
+                  setReplyTo(null);
+                }}
+                onSend={(value, attachments, recording, displayText) =>
+                  send(value, attachments, replyTo, undefined, recording, undefined, displayText)
+                }
+                onStop={
+                  working ||
+                  state.tasks?.some((task) =>
+                    ['queued', 'working', 'needs_you'].includes(task.status),
+                  )
+                    ? () => void stop()
+                    : undefined
+                }
+                stopping={stopping}
+              />
+            </Suspense>
           </div>
           {!state.configuration.llmReady &&
             !working &&

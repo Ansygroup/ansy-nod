@@ -3,7 +3,7 @@ import { useSession } from '../hooks/use-session';
 import { desktopRendererReady } from '../lib/desktop';
 import { captureAnalytics } from '../lib/analytics';
 import { recordFeedbackError } from '../lib/feedback-errors';
-import { FeedbackDialog } from './feedback';
+import { FeedbackDialog } from './feedback-lazy';
 
 class AppBoundary extends Component<
   { children: ReactNode; ownerId: string | null },
