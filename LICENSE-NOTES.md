@@ -67,13 +67,12 @@ Not checked: the licence of every transitive npm dependency. The lockfile does n
 
 ## How changed files are marked
 
-- **Upstream-derived files that this fork changed** get a short header comment where the file format allows one:
-  `// Modified by Ansygroup (ansy-nod fork of n8n-io/nod), 2026. See MODIFIED-FILES.md.`
-- **The central list** is in [`MODIFIED-FILES.md`](MODIFIED-FILES.md): every changed or added file, by branch or PR. It is kept up to date with each merge.
-- **The `NOTICE` line** "MODIFIED VERSION: modified fork of n8n-io/nod … Changes by Ansygroup" stays.
-- **New files written for the fork** (not derived from upstream) need no notice. They are listed for clarity.
+- **The record of changes is the git history** of this repository: every changed or added file, with its commit and pull request. `git log --follow <file>` shows who changed a file and when.
+- **The `NOTICE` line** "MODIFIED VERSION: modified fork of n8n-io/nod … Changes by Ansygroup" stays and states that this is a modified version.
+- **New files written for the fork** (not derived from upstream) need no notice.
+- The separate `MODIFIED-FILES.md` list was removed on 2026-12-03: it had not been updated since 2026-11-30 while more than 40 pull requests merged, so it no longer matched the code. Git history replaces it.
 
-Section 4(b) asks for a notice *in* each changed file. Until the per-file headers are added, the central list alone is the weaker form.
+Section 4(b) asks for a prominent notice *in* each changed file. This fork does not add per-file header comments (the repository keeps code free of comments), so the `NOTICE` line plus the git history are the notice. That is a weaker form than per-file notices; add per-file notices before giving out copies if a stricter reading is wanted.
 
 ## Third-party notices on fork branches (checked)
 
