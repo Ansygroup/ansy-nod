@@ -1021,7 +1021,7 @@ export async function createVault(pool: Pool, options: VaultOptions) {
     ownerId: string,
     entryId: string,
     raw: SignInInput,
-    options: { relatedOrigin?: boolean } = {},
+    fillOptions: { relatedOrigin?: boolean } = {},
   ) {
     if (ownerId !== owner) throw new VaultError('This task belongs to another owner.', 409);
     const input = await inspectRequest(browserOf(turn), raw);
@@ -1044,15 +1044,18 @@ export async function createVault(pool: Pool, options: VaultOptions) {
             throw new VaultError('This task step is no longer active.', 409);
           const row = (
             await client.query<EntryRow>(
-              options.relatedOrigin
+              fillOptions.relatedOrigin
                 ? 'SELECT * FROM vault_entries WHERE id=$1 AND owner_id=$2 FOR SHARE'
                 : 'SELECT * FROM vault_entries WHERE id=$1 AND owner_id=$2 AND origin=ANY($3::text[]) FOR SHARE',
-              options.relatedOrigin
+              fillOptions.relatedOrigin
                 ? [entryId, ownerId]
                 : [entryId, ownerId, credentialOrigins(input.origin)],
             )
           ).rows[0];
-          if (!row || (options.relatedOrigin && !sameCredentialDomain(row.origin, input.origin)))
+          if (
+            !row ||
+            (fillOptions.relatedOrigin && !sameCredentialDomain(row.origin, input.origin))
+          )
             throw new VaultError('This saved login is no longer available.', 404);
           secret = openCredential(credentialKey, row);
           const value =
