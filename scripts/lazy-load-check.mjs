@@ -12,7 +12,7 @@ for (let i = 0; i < args.length; i++) {
   if (args[i] === "--root") root = args[++i];
   if (args[i] === "--src") srcDir = args[++i];
 }
-const HEAVY = ["@huggingface/transformers", "playwright", "playwright-core", "puppeteer", "sharp", "electron", "ffmpeg-static", "@whiskeysockets/baileys", "onnxruntime-node", "onnxruntime-web", "agent-browser"];
+const HEAVY = ["@huggingface/transformers", "playwright", "playwright-core", "puppeteer", "sharp", "electron", "ffmpeg-static", "@whiskeysockets/baileys", "onnxruntime-node", "onnxruntime-web", "agent-browser", "typescript"];
 
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const heavy = Object.keys(pkg.dependencies || {}).filter((d) => HEAVY.includes(d));

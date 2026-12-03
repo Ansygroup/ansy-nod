@@ -167,6 +167,9 @@ importers:
       typebox:
         specifier: 1.4.4
         version: 1.4.4
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
       undici:
         specifier: ^8.12.4
         version: 8.12.4
@@ -321,9 +324,6 @@ importers:
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
       unist-util-visit:
         specifier: ^5.2.0
         version: 5.2.0
