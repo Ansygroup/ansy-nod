@@ -661,6 +661,7 @@ describe('project resume', () => {
     assert.equal(publicQueryCheck('buy now cheap', [], true).allowed, false);
     assert.equal(publicQueryCheck('two\nlines', []).allowed, false);
     assert.ok(resumePrompt('alpha', found[0]!).includes('<untrusted_tool_result'));
+    assert.ok(resumePrompt('alpha', found[0]!).includes('project_memory tool'));
   });
 
   test('an owner-blocked item is picked up again once the owner unblocks it', async () => {
