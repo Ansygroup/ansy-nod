@@ -76,7 +76,15 @@ The project always comes from the task's key on the server, never from the model
 - Titles and sources are escaped, and bodies sit in a code fence longer than any backtick run in the body, so entry text cannot add links, headings, tags or frontmatter.
 - The tool exports the first 100 entries in list order, and cuts each body at 500 characters. `truncated: true` says the project has more.
 
-The export is in `src/server/project-wiki.ts`. Nothing leaves Mute.
+`check {}` looks over the same links in all of the project's entries (up to 1,000) and returns a short report as data:
+
+- **Broken links:** an entry whose `refId` is an entry ID that is not in this project.
+- **Orphans:** a decision, reflection or idea with no `refId` that no other entry links to. Tasks and facts are top-level entries, so they are never orphans.
+- **Stale entries:** an `open` task or idea whose `wakeAt` passed more than 7 days ago; an `open`, `in_progress` or `blocked` task or idea not updated in 14 days; a fact not updated in 90 days. Done and dropped items, decisions and reflections are never stale.
+
+The report gives the counts and the first 20 entries of each list, with `truncated: true` when the project has 1,000 entries or more. It only reports: it changes no entry.
+
+The export and the check are in `src/server/project-wiki.ts`. Nothing leaves Mute.
 
 ## Public sources
 

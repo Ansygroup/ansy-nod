@@ -119,3 +119,64 @@ export function projectWiki(
   }
   return `${lines.join('\n')}\n`;
 }
+
+export type WikiCheckLimits = {
+  openDays: number;
+  wakeDays: number;
+  factDays: number;
+};
+
+export const wikiCheckDefaults: WikiCheckLimits = { openDays: 14, wakeDays: 7, factDays: 90 };
+
+const dayMs = 24 * 60 * 60 * 1000;
+const linkedKinds = new Set<ProjectMemoryKind>(['decision', 'reflection', 'idea']);
+const openStatuses = new Set(['open', 'in_progress', 'blocked']);
+
+function shownEntry(entry: ProjectMemoryEntry) {
+  return { id: entry.id, kind: entry.kind, title: entry.title };
+}
+
+function staleReason(entry: ProjectMemoryEntry, now: number, limits: WikiCheckLimits) {
+  const updated = Date.parse(entry.updatedAt);
+  if (entry.status !== null && openStatuses.has(entry.status)) {
+    if (
+      entry.status === 'open' &&
+      entry.wakeAt &&
+      Date.parse(entry.wakeAt) < now - limits.wakeDays * dayMs
+    )
+      return `wake time passed more than ${limits.wakeDays} days ago`;
+    if (updated < now - limits.openDays * dayMs)
+      return `${entry.status} and not updated in ${limits.openDays} days`;
+  }
+  if (entry.kind === 'fact' && updated < now - limits.factDays * dayMs)
+    return `fact not updated in ${limits.factDays} days`;
+}
+
+export function checkProjectWiki(
+  project: string,
+  entries: readonly ProjectMemoryEntry[],
+  options: { now?: Date; limits?: Partial<WikiCheckLimits> } = {},
+) {
+  if (!projectKeyPattern.test(project)) throw new Error('Not a project key.');
+  const limits = { ...wikiCheckDefaults, ...options.limits };
+  const now = (options.now ?? new Date()).getTime();
+  const own = entries.filter((entry) => entry.project === project);
+  const ids = new Set(own.map((entry) => entry.id));
+  const linked = new Set<string>();
+  for (const entry of own) {
+    const target = wikiLinkTarget(entry);
+    if (target && ids.has(target)) linked.add(target);
+  }
+  const broken = own.flatMap((entry) => {
+    const target = wikiLinkTarget(entry);
+    return target && !ids.has(target) ? [{ ...shownEntry(entry), missing: target }] : [];
+  });
+  const orphans = own
+    .filter((entry) => linkedKinds.has(entry.kind) && !entry.refId && !linked.has(entry.id))
+    .map(shownEntry);
+  const stale = own.flatMap((entry) => {
+    const reason = staleReason(entry, now, limits);
+    return reason ? [{ ...shownEntry(entry), reason }] : [];
+  });
+  return { entries: own.length, limits, broken, orphans, stale };
+}

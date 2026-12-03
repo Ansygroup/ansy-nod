@@ -664,6 +664,40 @@ test('the project memory tool exports the task project as one wiki page', async 
   );
 });
 
+test('the project memory tool checks the task project for broken links and orphans', async () => {
+  const store = handoffMemory();
+  const item = store.add('alpha', { kind: 'task', title: 'Synthetic item' });
+  const broken = store.add('alpha', {
+    kind: 'decision',
+    title: 'Synthetic decision',
+    refId: randomUUID(),
+  });
+  const orphan = store.add('alpha', { kind: 'idea', title: '[[Loose]] synthetic idea' });
+  store.add('alpha', { kind: 'reflection', title: 'Synthetic reflection', refId: item.id });
+  store.add('beta', { kind: 'decision', title: 'Other synthetic decision' });
+  const target = { project: 'alpha', id: item.id };
+  const text = String(await useProjectMemory(store.memory, target, { action: 'check' }));
+  assert.ok(text.startsWith('<untrusted_tool_result source="project wiki check">'));
+  const report = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) as {
+    entries: number;
+    truncated: boolean;
+    counts: { broken: number; orphans: number; stale: number };
+    broken: { id: string; missing: string }[];
+    orphans: { id: string; title: string }[];
+  };
+  assert.equal(report.entries, 4);
+  assert.equal(report.truncated, false);
+  assert.deepEqual(report.broken, [
+    { id: broken.id, kind: 'decision', title: 'Synthetic decision', missing: broken.refId },
+  ]);
+  assert.deepEqual(
+    report.orphans.map((entry) => [entry.id, entry.title]),
+    [[orphan.id, '[[Loose]] synthetic idea']],
+  );
+  assert.ok(!text.includes('Other synthetic decision'));
+  await assert.rejects(useProjectMemory(store.memory, target, { action: 'check', kind: 'idea' }));
+});
+
 test('only a project task sees the project memory tool, and it calls the server', async () => {
   const project = { ...syntheticTask().taskContext!, project: 'alpha' };
   const calls: unknown[] = [];

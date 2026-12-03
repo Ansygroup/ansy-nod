@@ -7,7 +7,7 @@ import {
   type ProjectMemory,
   type ProjectMemoryEntry,
 } from './project-memory.ts';
-import { projectWiki } from './project-wiki.ts';
+import { checkProjectWiki, projectWiki } from './project-wiki.ts';
 
 const line = z.string().trim().min(1).max(200);
 const lines = z.array(line).max(20);
@@ -109,6 +109,7 @@ export async function taskProject(pool: Pick<Pool, 'query'>, ownerId: string, tu
 export const agentEntryLimit = 20;
 export const wikiEntryLimit = 100;
 export const wikiBodyLimit = 500;
+export const wikiCheckShown = 20;
 
 const memoryToolInput = z.discriminatedUnion('action', [
   z
@@ -127,6 +128,7 @@ const memoryToolInput = z.discriminatedUnion('action', [
     .strict(),
   z.object({ action: z.literal('read'), id: z.string().trim().min(1).max(200) }).strict(),
   z.object({ action: z.literal('export') }).strict(),
+  z.object({ action: z.literal('check') }).strict(),
 ]);
 
 const shown = (entry: ProjectMemoryEntry) => ({
@@ -157,6 +159,25 @@ export async function useProjectMemory(
         truncated: existing.length > wikiEntryLimit,
       }),
     );
+  if (input.action === 'check') {
+    const report = checkProjectWiki(project, existing);
+    return untrustedBlock(
+      'project wiki check',
+      JSON.stringify({
+        entries: report.entries,
+        truncated: existing.length >= 1000,
+        limits: report.limits,
+        counts: {
+          broken: report.broken.length,
+          orphans: report.orphans.length,
+          stale: report.stale.length,
+        },
+        broken: report.broken.slice(0, wikiCheckShown),
+        orphans: report.orphans.slice(0, wikiCheckShown),
+        stale: report.stale.slice(0, wikiCheckShown),
+      }),
+    );
+  }
   if (input.action === 'list')
     return untrustedBlock(
       'project memory',
