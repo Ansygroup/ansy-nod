@@ -14,6 +14,9 @@ import {
   weakest,
   type CodeGraphParsedFile,
 } from '../src/server/code-graph.ts';
+import { useCodeGraph, type CodeGraphToolDependencies } from '../src/server/code-graph-tool.ts';
+import { typescriptCodeGraphParser } from '../src/providers/typescript/code-graph-parser.ts';
+import type { WorkspaceFileEntry } from '../src/ports/computer.ts';
 
 function hash(text: string) {
   return createHash('sha256').update(text).digest('hex');
@@ -263,6 +266,214 @@ describe('code graph helpers', () => {
     ]);
     assert.equal(result.truncated, true);
   });
+});
+
+const synthetic: Record<string, string> = {
+  'src/price.ts': 'export function price(total: number) {\n  return total * 2;\n}\n',
+  'src/cart.ts':
+    "import { price as cost } from './price.ts';\nexport function cart() {\n  return cost(3);\n}\n",
+  'src/page.ts': "import { cart } from './cart.ts';\nexport const page = () => cart();\n",
+  'tests/cart.test.ts': "import { cart } from '../src/cart.ts';\ntest('cart', () => cart());\n",
+  'notes.md': '# synthetic notes\n',
+};
+
+function toolWorkspace(files: Record<string, string>, big: string[] = []) {
+  const reads: string[] = [];
+  const entries = (): WorkspaceFileEntry[] => [
+    ...Object.entries(files).map(([path, text]) => ({
+      path,
+      size: Buffer.byteLength(text),
+      sha256: hash(text),
+    })),
+    ...big.map((path) => ({ path, size: 900_000, tooLarge: true as const })),
+  ];
+  return {
+    reads,
+    workspace: {
+      async listFiles(threadId: string, path: string) {
+        assert.equal(threadId, 'thread-1');
+        assert.equal(path, 'tasks/task-1/repo');
+        return { files: entries(), truncated: false };
+      },
+      async readArtifact(threadId: string, path: string) {
+        assert.equal(threadId, 'thread-1');
+        reads.push(path);
+        const text = files[path.replace('tasks/task-1/repo/', '')];
+        if (text === undefined) throw new Error('missing');
+        return new TextEncoder().encode(text);
+      },
+    },
+  };
+}
+
+function toolGraph() {
+  const calls: unknown[][] = [];
+  const stored: CodeGraphParsedFile[] = [];
+  const graph: CodeGraphToolDependencies['graph'] = {
+    status: async (...args) => {
+      calls.push(['status', ...args]);
+      return stored.length
+        ? {
+            project: args[0],
+            root: args[1],
+            threadId: 'thread-1',
+            indexedAt: '2026-01-01T00:00:00.000Z',
+            fileCount: stored.length,
+            files: { parsed: 4, unparsed: 1, failed: 0, tooLarge: 1 },
+            symbols: 4,
+            edges: 5,
+          }
+        : undefined;
+    },
+    plan: async (...args) => {
+      calls.push(['plan', ...args]);
+      const listedFiles = args[2] as { path: string }[];
+      return { changed: listedFiles.map((file) => file.path).sort(), removed: ['old.ts'] };
+    },
+    replaceFiles: async (project, root, thread, raw, gone) => {
+      const files = raw as CodeGraphParsedFile[];
+      const removed = gone as string[];
+      calls.push(['replaceFiles', project, root, thread, removed]);
+      stored.push(...files);
+      return {
+        replaced: files.length,
+        removed: removed.length,
+        symbols: 4,
+        edges: 5,
+        relinked: 0,
+        fileCount: files.length,
+      };
+    },
+    symbols: async (...args) => {
+      calls.push(['symbols', ...args]);
+      return [];
+    },
+    callers: async (...args) => {
+      calls.push(['callers', ...args]);
+      return [];
+    },
+    dependents: async (...args) => {
+      calls.push(['dependents', ...args]);
+      return [];
+    },
+    tests: async (...args) => {
+      calls.push(['tests', ...args]);
+      return [];
+    },
+    blastRadius: async (...args) => {
+      calls.push(['blastRadius', ...args]);
+      return {
+        depth: (args[2] as { depth?: number }).depth ?? 3,
+        rows: [],
+        truncated: false,
+        unparsed: [],
+      };
+    },
+  };
+  return { graph, calls, stored };
+}
+
+function toolDependencies(
+  graph: CodeGraphToolDependencies['graph'],
+  workspace: CodeGraphToolDependencies['workspace'],
+): CodeGraphToolDependencies {
+  return {
+    graph,
+    parser: typescriptCodeGraphParser(),
+    workspace,
+    threadId: 'thread-1',
+    folder: 'tasks/task-1',
+  };
+}
+
+test('the code graph tool indexes the task folder and returns data without file bodies', async () => {
+  const { graph, calls, stored } = toolGraph();
+  const { workspace, reads } = toolWorkspace(synthetic, ['src/huge.ts']);
+  const text = String(
+    await useCodeGraph(toolDependencies(graph, workspace), 'shop-site', {
+      action: 'index',
+      root: 'repo',
+    }),
+  );
+  assert.ok(text.startsWith('<untrusted_tool_result source="code graph">'));
+  assert.ok(!text.includes('total * 2'));
+  assert.deepEqual(reads.sort(), [
+    'tasks/task-1/repo/src/cart.ts',
+    'tasks/task-1/repo/src/page.ts',
+    'tasks/task-1/repo/src/price.ts',
+    'tasks/task-1/repo/tests/cart.test.ts',
+  ]);
+  assert.deepEqual(calls[1], ['replaceFiles', 'shop-site', 'repo', 'thread-1', ['old.ts']]);
+  const byPath = new Map(stored.map((file) => [file.path, file]));
+  assert.deepEqual(byPath.get('src/cart.ts')!.imports, [
+    { specifier: './price.ts', names: [{ imported: 'price', local: 'cost' }] },
+  ]);
+  assert.deepEqual(byPath.get('src/cart.ts')!.calls, [{ name: 'cost', fromSymbol: 'cart' }]);
+  assert.equal(byPath.get('tests/cart.test.ts')!.test, true);
+  assert.equal(byPath.get('notes.md')!.status, 'unparsed');
+  const huge = byPath.get('src/huge.ts')!;
+  assert.equal(huge.status, 'too_large');
+  assert.equal(huge.sha256, hash('too_large:900000'));
+});
+
+test('the code graph tool refuses what it cannot do and checks its input', async () => {
+  const { graph, calls } = toolGraph();
+  const { workspace } = toolWorkspace(synthetic);
+  const unlisted = toolDependencies(graph, { readArtifact: workspace.readArtifact });
+  assert.match(
+    String(await useCodeGraph(unlisted, 'shop-site', { action: 'index', root: 'repo' })),
+    /cannot list files/,
+  );
+  const dependencies = toolDependencies(graph, workspace);
+  assert.match(
+    String(await useCodeGraph(dependencies, 'shop-site', { action: 'stats', root: 'repo' })),
+    /Run index/,
+  );
+  const bad = [
+    { action: 'index', root: 'repo', project: 'other-site' },
+    { action: 'index', root: '../repo' },
+    { action: 'index', root: '/workspace' },
+    { action: 'blast_radius', root: 'repo', paths: ['src/a.ts'], depth: 7 },
+    { action: 'drop', root: 'repo' },
+  ];
+  for (const input of bad) await assert.rejects(useCodeGraph(dependencies, 'shop-site', input));
+  assert.ok(!calls.some((call) => call.includes('other-site')));
+});
+
+test('the code graph tool queries and walks the blast radius for the task project', async () => {
+  const { graph, calls } = toolGraph();
+  const { workspace } = toolWorkspace(synthetic);
+  const dependencies = toolDependencies(graph, workspace);
+  await useCodeGraph(dependencies, 'shop-site', { action: 'index', root: 'repo' });
+  calls.length = 0;
+  await useCodeGraph(dependencies, 'shop-site', { action: 'query', root: 'repo', symbol: 'cart' });
+  await useCodeGraph(dependencies, 'shop-site', {
+    action: 'query',
+    root: 'repo',
+    file: 'src/cart.ts',
+  });
+  const radius = String(
+    await useCodeGraph(dependencies, 'shop-site', {
+      action: 'blast_radius',
+      root: 'repo',
+      paths: ['src/price.ts'],
+    }),
+  );
+  assert.ok(radius.includes('"depth":3'));
+  await assert.rejects(
+    useCodeGraph(dependencies, 'shop-site', { action: 'query', root: 'repo' }),
+    /exactly one/,
+  );
+  assert.deepEqual(
+    calls.filter((call) => call[0] !== 'status'),
+    [
+      ['symbols', 'shop-site', 'repo', 'cart', 50],
+      ['callers', 'shop-site', 'repo', 'cart'],
+      ['dependents', 'shop-site', 'repo', 'src/cart.ts'],
+      ['tests', 'shop-site', 'repo', ['src/cart.ts']],
+      ['blastRadius', 'shop-site', 'repo', { paths: ['src/price.ts'] }],
+    ],
+  );
 });
 
 describe('code graph', { skip: !process.env.TEST_DATABASE_URL, timeout: 60_000 }, () => {
@@ -566,5 +777,37 @@ describe('code graph', { skip: !process.env.TEST_DATABASE_URL, timeout: 60_000 }
       (await after.blastRadius('alpha', 'repo', { paths: ['src/util.ts'] })).rows.length,
       4,
     );
+  });
+  test('the tool indexes parsed files so a cross-file call reaches its caller', async (t) => {
+    const db = await fixture();
+    t.after(() => db.close());
+    const graph = createCodeGraph(db.pool(), 'owner-a');
+    const { workspace } = toolWorkspace(synthetic);
+    const dependencies = toolDependencies(graph, workspace);
+    await useCodeGraph(dependencies, 'shop-site', { action: 'index', root: 'repo' });
+    assert.deepEqual(
+      (await graph.callers('shop-site', 'repo', 'price')).map((edge) => [edge.path, edge.symbol]),
+      [['src/cart.ts', 'cart']],
+    );
+    const radius = await graph.blastRadius('shop-site', 'repo', { paths: ['src/price.ts'] });
+    assert.deepEqual(
+      radius.rows.map((row) => [row.path, row.hops, row.provenance, row.test]),
+      [
+        ['src/cart.ts', ['src/price.ts', 'src/cart.ts'], 'extracted', false],
+        ['src/page.ts', ['src/price.ts', 'src/cart.ts', 'src/page.ts'], 'extracted', false],
+        [
+          'tests/cart.test.ts',
+          ['src/price.ts', 'src/cart.ts', 'tests/cart.test.ts'],
+          'extracted',
+          true,
+        ],
+      ],
+    );
+    const again = String(
+      await useCodeGraph(dependencies, 'shop-site', { action: 'update', root: 'repo' }),
+    );
+    assert.ok(again.includes('"changed":0'));
+    assert.equal((await graph.status('shop-site', 'repo'))?.fileCount, 5);
+    assert.equal(await graph.status('other-site', 'repo'), undefined);
   });
 });

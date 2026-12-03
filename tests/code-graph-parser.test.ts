@@ -79,13 +79,47 @@ test('declarations become symbols with lines and export flags', async () => {
 test('every import form is recorded with its kind and line', async () => {
   const file = await parser.parse('src/sample/module.ts', moduleText);
   assert.deepEqual(file.imports, [
-    { specifier: 'node:fs/promises', kind: 'static', line: 1 },
-    { specifier: './store.ts', kind: 'static', line: 2 },
+    {
+      specifier: 'node:fs/promises',
+      kind: 'static',
+      line: 1,
+      names: [{ imported: 'readFile', local: 'readFile' }],
+    },
+    {
+      specifier: './store.ts',
+      kind: 'static',
+      line: 2,
+      names: [{ imported: 'Store', local: 'Store' }],
+    },
     { specifier: './helper.ts', kind: 'reexport', line: 3 },
     { specifier: './shared.ts', kind: 'reexport', line: 4 },
     { specifier: './legacy.cjs', kind: 'require', line: 5 },
     { specifier: './heavy.ts', kind: 'dynamic', line: 28 },
   ]);
+});
+
+test('import declarations record the names they bind', async () => {
+  const text = [
+    "import Store, { open as openStore, close } from './store.ts';",
+    "import * as paths from './paths.ts';",
+    "import './side-effect.ts';",
+  ].join('\n');
+  const file = await parser.parse('src/names.ts', text);
+  assert.deepEqual(
+    file.imports.map(({ specifier, names }) => [specifier, names]),
+    [
+      [
+        './store.ts',
+        [
+          { imported: 'default', local: 'Store' },
+          { imported: 'open', local: 'openStore' },
+          { imported: 'close', local: 'close' },
+        ],
+      ],
+      ['./paths.ts', [{ imported: '*', local: 'paths' }]],
+      ['./side-effect.ts', undefined],
+    ],
+  );
 });
 
 test('calls carry their callee and enclosing symbol', async () => {

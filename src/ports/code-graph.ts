@@ -13,10 +13,16 @@ export interface CodeGraphSymbol {
   exported: boolean;
 }
 
+export interface CodeGraphImportName {
+  imported: string;
+  local: string;
+}
+
 export interface CodeGraphImport {
   specifier: string;
   kind: CodeGraphImportKind;
   line: number;
+  names?: CodeGraphImportName[];
 }
 
 export interface CodeGraphCall {
