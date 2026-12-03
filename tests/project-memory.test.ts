@@ -3,7 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { describe, test } from 'node:test';
 import pg from 'pg';
 import { createProjectMemory, type ProjectMemoryEntry } from '../src/server/project-memory.ts';
-import { projectWiki, wikiLinkTarget, wikiText } from '../src/server/project-wiki.ts';
+import {
+  checkProjectWiki,
+  projectWiki,
+  wikiCheckDefaults,
+  wikiLinkTarget,
+  wikiText,
+} from '../src/server/project-wiki.ts';
 import {
   createIdeaSeeker,
   createProjectResume,
@@ -847,4 +853,67 @@ test('the wiki export escapes entry text so it cannot add links or frontmatter',
   assert.ok(cut.includes('- Body: first 10 of 30 characters'));
   assert.ok(cut.includes(`\n${'x'.repeat(10)}\n`));
   assert.ok(!cut.includes('x'.repeat(11)));
+});
+
+test('the wiki check reports broken links, orphan entries and stale entries', () => {
+  const now = new Date('2026-06-01T00:00:00.000Z');
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
+  const task = wikiEntry({ kind: 'task', title: 'Fresh synthetic task', updatedAt: daysAgo(1) });
+  const linked = wikiEntry({ kind: 'reflection', refId: task.id, updatedAt: daysAgo(400) });
+  const broken = wikiEntry({ kind: 'decision', title: 'Points nowhere', refId: randomUUID() });
+  const outside = wikiEntry({ kind: 'idea', refId: 'task-7', updatedAt: daysAgo(1) });
+  const orphan = wikiEntry({ kind: 'decision', title: 'Loose decision' });
+  const parked = wikiEntry({
+    kind: 'idea',
+    updatedAt: daysAgo(1),
+    wakeAt: daysAgo(8),
+  });
+  const waiting = wikiEntry({
+    kind: 'task',
+    status: 'blocked',
+    blockedBy: 'approval',
+    updatedAt: daysAgo(15),
+  });
+  const done = wikiEntry({ kind: 'task', status: 'done', updatedAt: daysAgo(400) });
+  const oldFact = wikiEntry({ kind: 'fact', updatedAt: daysAgo(91) });
+  const newFact = wikiEntry({ kind: 'fact', updatedAt: daysAgo(89) });
+  const other = wikiEntry({ kind: 'decision', project: 'beta' });
+  const report = checkProjectWiki(
+    'alpha',
+    [task, linked, broken, outside, orphan, parked, waiting, done, oldFact, newFact, other],
+    { now },
+  );
+  assert.equal(report.entries, 10);
+  assert.deepEqual(report.limits, wikiCheckDefaults);
+  assert.deepEqual(report.broken, [
+    { id: broken.id, kind: 'decision', title: 'Points nowhere', missing: broken.refId },
+  ]);
+  assert.deepEqual(
+    report.orphans.map((entry) => entry.id),
+    [orphan.id, parked.id],
+  );
+  assert.deepEqual(
+    report.stale.map((entry) => [entry.id, entry.reason]),
+    [
+      [parked.id, 'wake time passed more than 7 days ago'],
+      [waiting.id, 'blocked and not updated in 14 days'],
+      [oldFact.id, 'fact not updated in 90 days'],
+    ],
+  );
+  const strict = checkProjectWiki('alpha', [task, newFact], {
+    now,
+    limits: { factDays: 30, openDays: 0 },
+  });
+  assert.deepEqual(
+    strict.stale.map((entry) => entry.reason),
+    ['open and not updated in 0 days', 'fact not updated in 30 days'],
+  );
+  assert.deepEqual(checkProjectWiki('alpha', []), {
+    entries: 0,
+    limits: wikiCheckDefaults,
+    broken: [],
+    orphans: [],
+    stale: [],
+  });
+  assert.throws(() => checkProjectWiki('Not a key', []));
 });
