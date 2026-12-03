@@ -1,4 +1,5 @@
 import type { WorkspaceCommand } from './contracts.ts';
+import type { TurnUsage } from './turn-usage.ts';
 
 export type TrustSource = 'chat' | 'task' | 'started' | 'schedule' | 'event' | 'check' | 'resume';
 
@@ -67,6 +68,17 @@ export interface TrustEntry {
   models: TrustModel[];
   pricing?: 'plan' | 'unpriced';
   actions: TrustAction[];
+  turnUsage?: TurnUsage;
+  contextBudget?: TrustContextBudget;
+}
+
+export interface TrustContextBudget {
+  budget: number;
+  before: number;
+  after: number;
+  kept: string[];
+  dropped: string[];
+  fits: boolean;
 }
 
 export interface TrustPage {

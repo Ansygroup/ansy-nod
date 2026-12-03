@@ -13,6 +13,7 @@ import type {
 } from '../shared/contracts.ts';
 import type { ProactiveIssue } from '../shared/proactivity.ts';
 import type { ModelSelection } from '../shared/models.ts';
+import type { TurnUsage, TurnUsageEvent } from '../shared/turn-usage.ts';
 import type { MemoryBrief } from './memory-recall.ts';
 
 export interface ModelUsageObservation {
@@ -178,6 +179,9 @@ export interface RuntimeContext {
     doneWhen: string;
     revision: number;
     messageId?: string | null;
+    tools?: string[];
+    project?: string;
+    codeGraph?: boolean;
   };
   tasks?: import('../shared/contracts.ts').Task[];
   workspacePath: string;
@@ -197,7 +201,9 @@ export interface RuntimeContext {
     replyToMessageId?: string | null,
     presentation?: Presentation,
     handoff?: boolean,
+    options?: { retryable?: boolean },
   ): Promise<void>;
+  recordToolResult?(tool: string, output: string): void;
   reactToMessage?(
     messageId: string,
     reaction: MessageReaction | null,
@@ -242,6 +248,7 @@ export interface RuntimeContext {
     },
     admit?: (asks: boolean, read?: boolean) => Promise<void>,
   ): Promise<{ handoff: true } | { filled: true } | { [appConfirmation]: string }>;
+  selfImprovement?(action: string, args: Record<string, unknown>): Promise<unknown>;
   requestPayment?(
     input: unknown,
     admit?: (asks: boolean, read?: boolean) => Promise<void>,
@@ -351,6 +358,11 @@ export type AgentEvent =
   | { type: 'final'; text: string }
   | ModelUsageObservation
   | { type: 'error'; message: string; contextExhausted?: boolean; failure?: ModelFailure };
+type Fits<T extends true> = T;
+/** Fails to compile if the usage events stop matching the shape shared/turn-usage.ts reads. */
+export type TurnUsageEventsFit = Fits<
+  Extract<AgentEvent, { type: TurnUsageEvent['type'] }> extends TurnUsageEvent ? true : false
+>;
 export interface AgentAudio {
   id: string;
   mimeType: string;
@@ -368,6 +380,7 @@ export interface AgentSessionOptions extends ExecutionScope {
   lighterEffort?: boolean;
   automatic?: boolean;
   restricted?: boolean;
+  allowTool?(name: string): boolean;
   ephemeral?: boolean;
   newRequest?: boolean;
   scheduleCache?: 'short' | 'long';
@@ -395,6 +408,15 @@ export interface AgentSession {
   readsImages?: boolean;
   readsAudio?: boolean;
   compactContext?: boolean;
+  contextBudget?: {
+    budget: number;
+    before: number;
+    after: number;
+    kept: string[];
+    dropped: string[];
+    fits: boolean;
+  };
+  turnUsage?(): TurnUsage;
   prompt(
     text: string,
     images: AgentImage[],

@@ -17,6 +17,8 @@ import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import { choiceAnswerText, splitQuestion } from '../../shared/answer-choices';
 import type { Activity, Message } from '../../shared/contracts';
+import { describeModelFailure } from '../../shared/model-quota';
+import { ModelFailureCard } from './model-failure';
 import { LiveLine } from './live-line';
 import { reactionEmoji } from '../../shared/emoji';
 import {
@@ -144,7 +146,7 @@ export function MessageQuote({
         {!composing && <CornerUpLeft className="message-reply-icon" size={14} />}
         <strong>
           {composing ? 'Replying to ' : ''}
-          {message.role === 'assistant' ? 'Nod' : composing ? 'yourself' : 'You'}
+          {message.role === 'assistant' ? 'Mute' : composing ? 'yourself' : 'You'}
         </strong>
         <span
           className="message-excerpt"
@@ -921,11 +923,15 @@ export function MessageBubble({
     onReply?.(quote || undefined);
     setQuote('');
   }
+  const modelFailure =
+    !run && message.role === 'assistant' && message.streamId?.startsWith('model-failure:')
+      ? describeModelFailure(message.text)
+      : undefined;
   return (
     <article
       ref={articleElement}
       className={`message message-${message.role}${grouped ? ' message-grouped' : ''}${arriving ? ' message-arriving' : ''}${panel ? ' message-panel-open' : ''}`}
-      aria-label={streaming ? 'Nod is responding' : message.role === 'user' ? 'You' : 'Nod'}
+      aria-label={streaming ? 'Mute is responding' : message.role === 'user' ? 'You' : 'Mute'}
       data-message-id={streaming ? undefined : message.id}
       onMouseUp={selectQuote}
       onKeyUp={selectQuote}
@@ -934,7 +940,11 @@ export function MessageBubble({
       <div className="message-content">
         {work && <WorkLabel work={work} />}
         {run && <ScheduleRunTrack run={run} />}
-        <div className="message-row" hidden={run?.outcome === 'failed' || !hasBubbleContent}>
+        {modelFailure && <ModelFailureCard failure={modelFailure} />}
+        <div
+          className="message-row"
+          hidden={run?.outcome === 'failed' || Boolean(modelFailure) || !hasBubbleContent}
+        >
           <div className={`message-bubble${!streaming && shownReaction ? ' has-reaction' : ''}`}>
             <div
               className="message-body"
@@ -1172,13 +1182,13 @@ export function MessageBubble({
                 ) : (
                   agentReaction && (
                     <Tooltip
-                      content={`Nod reacted: ${reactionName(agentReaction)}`}
+                      content={`Mute reacted: ${reactionName(agentReaction)}`}
                       key={agentReaction}
                     >
                       <span
                         className={reactionClass}
                         role="img"
-                        aria-label={`Nod reacted: ${reactionName(agentReaction)}`}
+                        aria-label={`Mute reacted: ${reactionName(agentReaction)}`}
                       >
                         {agentReaction}
                       </span>

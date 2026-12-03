@@ -70,6 +70,7 @@ import { createLocalVoiceProvider } from '../providers/local-voice/index.ts';
 import type { MessagingTransport } from '../ports/messaging.ts';
 import type { ChannelSetupVerifier } from '../ports/channel-settings.ts';
 import type { LinkPreviewProvider } from '../ports/link-preview.ts';
+import type { WeatherProvider } from '../ports/weather.ts';
 import type { FeedbackDelivery } from '../ports/feedback.ts';
 import { createFeedbackDelivery } from './feedback-delivery.ts';
 import { createN8nTraces } from '../providers/n8n/traces.ts';
@@ -107,6 +108,10 @@ import {
 } from '../providers/openrouter/speech.ts';
 import { createPreferencesStore, isQuietTime } from './preferences.ts';
 import { registerSpeechSettings } from './speech-settings.ts';
+import { registerReceptionistDemo } from './receptionist-demo.ts';
+import type { TelephonyProvider } from '../ports/telephony.ts';
+import { createLoopbackTelephony } from '../providers/telephony/loopback.ts';
+import { createServerVoiceCalls, voiceCallsEnabled } from './voice-call-service.ts';
 import { createImageAnalysis } from './images.ts';
 import { createPiModelBackend } from '../providers/pi/models.ts';
 import { createModelService, endpointAddress, modelKeyCredential } from './models.ts';
@@ -120,6 +125,7 @@ import { createFeedbackRedactor } from './feedback-redaction.ts';
 import { withFailureLog, type FailureLogSink } from './failure-log.ts';
 import { createPiMemoryCurator } from '../providers/pi/memory-curator.ts';
 import { createPublicLinkPreviewProvider } from '../providers/public-web/link-preview.ts';
+import { createPublicWeather } from '../providers/public-web/weather.ts';
 import { createGoogleFlights } from '../providers/google-flights.ts';
 import type { FlightSearch } from '../ports/flights.ts';
 import { createAgentRuntime } from '../runtime/index.ts';
@@ -134,6 +140,15 @@ import { createApprovals, turnOrigin } from './approvals.ts';
 import { createCommunication, publicText } from './communication.ts';
 import { logFailure } from './failure-log.ts';
 import { createTrust } from './trust.ts';
+import { unrestrictedSettings, type UnrestrictedSettings } from './unrestricted.ts';
+import { ensureSelfReview } from './self-review.ts';
+import { createSelfImprovement } from './self-improvement.ts';
+import { createProjectMemory } from './project-memory.ts';
+import { createCodeGraph } from './code-graph.ts';
+import { useCodeGraph } from './code-graph-tool.ts';
+import { typescriptCodeGraphParser } from '../providers/typescript/code-graph-parser.ts';
+import { recordTaskHandoff, taskProject, useProjectMemory } from './task-handoff.ts';
+import { createIdeaSeeker, createProjectResume, createResumeStarter } from './project-resume.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { createProactivity } from './proactivity.ts';
 import {
@@ -154,6 +169,7 @@ import {
 import { localArtifacts } from './artifacts.ts';
 import { memoryFileName, memoryMarkdown } from '../shared/memory-export.ts';
 import { createChannels } from './channels.ts';
+import { channelConnected, createPhoneOffer } from './phone-offer.ts';
 import { createChannelSettings, managedChannelEnvironment } from './channel-settings.ts';
 import { createChannelMedia } from './channel-media.ts';
 import { createChannelSessionStore } from './channel-session.ts';
@@ -191,6 +207,7 @@ import {
   environmentSecrets,
 } from './redaction.ts';
 import { createLedger, limitsInput, spendingLimitReached } from './ledger.ts';
+import { createLanes, laneAgent, laneComputer, liveCallLane } from './lanes.ts';
 import { createActivityLog } from './activity-log.ts';
 import { actionTarget, objectIds, recordedTitle } from './action-presentation.ts';
 import { usageFileName, usagePdf } from './usage-report.ts';
@@ -233,13 +250,15 @@ import { createActivity, createActivityLine } from './activity.ts';
 import {
   checkedKeyStore,
   createVault,
-  credentialOrigin,
   credentialOrigins,
+  pageOrigin,
+  sameCredentialDomain,
   sealedDataExists,
 } from './vault.ts';
 import { createVaultAccess } from './vault-access.ts';
 import { createPayments } from './payments.ts';
 import { cachedIcons, registerLinkOpened } from './link-previews.ts';
+import { registerWeather } from './weather.ts';
 import { appPages } from '../shared/app-links.ts';
 export interface ApplicationAdapters {
   analytics?: ProductAnalytics;
@@ -254,6 +273,8 @@ export interface ApplicationAdapters {
   speech: SpeechProvider;
   localSpeech?: LocalSpeechControls;
   speechInputFormat?: (voice: string | null) => 'wav' | undefined;
+  receptionistDemo?: boolean;
+  telephony?: TelephonyProvider;
   integrations: IntegrationProvider;
   observations?: ObservationProvider[];
   keyStore: CredentialKeyStore;
@@ -270,8 +291,10 @@ export interface ApplicationAdapters {
   trustModel?: 'selected' | 'llm' | 'decision';
   trustDecisions?: DecisionModel;
   trustCurator?: MemoryCurator;
+  unrestricted?: UnrestrictedSettings;
   messaging?: MessagingTransport;
   linkPreviews?: LinkPreviewProvider;
+  weather?: WeatherProvider;
   flights?: FlightSearch;
   feedback?: FeedbackDelivery;
   traces?: ModelTraceGate;
@@ -416,7 +439,7 @@ export function createDefaultAdapters(
   });
   const traces = createModelTraces(
     createN8nTraces({
-      url: env.NOD_TRACES_URL ?? 'https://internal.users.n8n.cloud/webhook/nod/traces',
+      url: env.NOD_TRACES_URL,
       token: env.NOD_TRACES_TOKEN,
     }),
     env.NOD_APP_VERSION,
@@ -559,6 +582,8 @@ export function createDefaultAdapters(
       available: computer?.available,
     }),
     localSpeech,
+    receptionistDemo: env.NOD_RECEPTIONIST_DEMO === 'on',
+    telephony: voiceCallsEnabled(env) ? createLoopbackTelephony() : undefined,
     speechInputFormat: (voice) => {
       const { connections, selection } = models.view();
       const selected = connections
@@ -700,9 +725,7 @@ export function createDefaultAdapters(
         )
           return createChatSdkTransport(pool, configured);
         // Lazy-load-ok: baileys loads only when WhatsApp linked mode is configured
-        const { createWhatsAppLinkedTransport } = await import(
-          '../providers/chat-sdk/whatsapp.ts'
-        );
+        const { createWhatsAppLinkedTransport } = await import('../providers/chat-sdk/whatsapp.ts');
         return combineMessagingTransports(
           createChatSdkTransport(pool, { ...configured, WHATSAPP_ENABLED: 'false' }),
           createWhatsAppLinkedTransport({
@@ -716,13 +739,13 @@ export function createDefaultAdapters(
       },
     },
     linkPreviews: createPublicLinkPreviewProvider(),
+    weather: createPublicWeather(),
     flights: createGoogleFlights(),
     onboardingEmail: createN8nOnboardingEmail({
-      url:
-        env.NOD_ONBOARDING_EMAIL_URL ??
-        'https://internal.users.n8n.cloud/webhook/nod/onboarding-updates',
+      url: env.NOD_ONBOARDING_EMAIL_URL,
     }),
     feedback: createFeedbackDelivery(env),
+    unrestricted: unrestrictedSettings(env),
     traces,
     get model() {
       return models.current;
@@ -926,7 +949,9 @@ async function initializeApplication(
   });
   await ledger.initialize();
   adapters.models?.setRequestBudget?.(ledger.reserve);
-  const { computer, workspace } = adapters;
+  const lanes = options.workers === false ? undefined : createLanes(pool, ownerId);
+  const { workspace } = adapters;
+  const computer = lanes ? laneComputer(adapters.computer, lanes) : adapters.computer;
   const curator = ledger.curator(memoryCurator);
   const taskClassification = createTaskClassification({
     pool,
@@ -962,6 +987,14 @@ async function initializeApplication(
       : undefined;
   };
   const mailCheck = createMailCheck({ curator, decisions });
+  const voiceCalls = createServerVoiceCalls({
+    telephony: adapters.telephony,
+    pool,
+    ownerId,
+    review,
+    record: ledger.recordUsage,
+    ...(lanes ? { lane: liveCallLane(lanes) } : {}),
+  });
   const skillLibrary = createSkillLibrary(
     [
       fileURLToPath(new URL('../runtime/skills/', import.meta.url)),
@@ -972,7 +1005,7 @@ async function initializeApplication(
   const analyzeImages =
     adapters.imageCurator && createImageAnalysis(ledger.curator(adapters.imageCurator));
   const runtime = createAgentRuntime({
-    agent: ledger.agent(adapters.agent),
+    agent: lanes ? laneAgent(ledger.agent(adapters.agent), lanes) : ledger.agent(adapters.agent),
     withExecution: ledger.withExecution,
     prepareMemory: (context, execution, canContinue) =>
       ledger.withExecution(execution, () => memoryRecall.prepare(context, canContinue)),
@@ -1103,6 +1136,12 @@ async function initializeApplication(
   });
   const writingStyle = createWritingStyleLearning({ memory, curator });
   let channels: Awaited<ReturnType<typeof createChannels>> | undefined;
+  const phoneOffer = createPhoneOffer({
+    pool,
+    ownerId,
+    channels: async (client) => channels?.status(client),
+    refresh,
+  });
   const communication = createCommunication({
     pool,
     ownerId,
@@ -1156,6 +1195,7 @@ async function initializeApplication(
     enqueueTurn,
     refresh,
     ownerChannel: (client) => channels?.ownerChannel(client) ?? Promise.resolve('web'),
+    phoneOffer,
     retireScheduleConfirmations: (client, id, waitForSend) => {
       if (!retireScheduleConfirmations) throw new Error('Approvals are not ready.');
       return retireScheduleConfirmations(client, id, waitForSend);
@@ -1220,11 +1260,37 @@ async function initializeApplication(
     watchState: async (connectionIds) => integrations.watchState(connectionIds),
   });
   await personal.initialize({ workers: options.workers });
+  const selfImprovement = adapters.unrestricted?.enabled
+    ? createSelfImprovement({ pool, ownerId })
+    : undefined;
+  await selfImprovement?.initialize();
+  if (adapters.unrestricted)
+    await ensureSelfReview({
+      settings: adapters.unrestricted,
+      timeZone:
+        (
+          await pool.query<{ time_zone: string | null }>(
+            'SELECT time_zone FROM preferences WHERE owner_id=$1',
+            [ownerId],
+          )
+        ).rows[0]?.time_zone ?? 'UTC',
+      schedules: {
+        list: personal.listSchedules,
+        create: (input) => personal.createSchedule(input),
+        update: (id, input) => personal.updateSchedule(id, input),
+      },
+    });
   const tasks = createTasks({
     pool,
     ownerId,
     analytics: captureAnalytics,
     refresh,
+    ...(selfImprovement
+      ? {
+          selfStart: (client, request, taskId, turnId) =>
+            selfImprovement.admitTask(client, request, taskId, turnId),
+        }
+      : {}),
     clearBrowser: (id) => adapters.computer.clear(id),
     evaluateWakeCheck: async (threadId, taskId, check) => {
       if (check.kind === 'file_exists') {
@@ -1295,6 +1361,16 @@ async function initializeApplication(
     },
     onTaskDone: (taskId) => {
       if (options.workers !== false) void procedureCurator.enqueue(taskId);
+      if (!projectResume) return;
+      void recordTaskHandoff(pool, ownerId, projectMemory, taskId)
+        .catch((error: unknown) => logFailure('project_task_handoff', error, { taskId }))
+        .then(() => projectResume?.settle());
+    },
+    onTaskCancelled: (taskId) => {
+      if (!projectResume) return;
+      void recordTaskHandoff(pool, ownerId, projectMemory, taskId).catch((error: unknown) =>
+        logFailure('project_task_handoff', error, { taskId }),
+      );
     },
     ...(adapters.models
       ? { validateModel: (choice: ModelSelection) => adapters.models!.validateChoice(choice) }
@@ -1434,6 +1510,7 @@ async function initializeApplication(
   let payments!: Awaited<ReturnType<typeof createPayments>>;
   const previews = adapters.linkPreviews;
   const icon = previews ? cachedIcons((origin) => previews.icon(origin)) : undefined;
+  const unrestricted = adapters.unrestricted?.enabled === true;
   const computerUse = createComputerUse(pool, ownerId, { desktop: adapters.desktop });
   const localFiles = createLocalFiles(pool, ownerId, {
     dataRoot,
@@ -1453,6 +1530,30 @@ async function initializeApplication(
     if (isQuietTime(prefs)) return 'it is quiet hours';
     return preparationBlocked();
   };
+  const projectMemory = createProjectMemory(pool, ownerId);
+  const codeGraph =
+    process.env.NOD_CODE_GRAPH === 'on' ? createCodeGraph(pool, ownerId) : undefined;
+  const codeGraphParser = typescriptCodeGraphParser();
+  const projectResume =
+    process.env.NOD_PROJECT_RESUME === 'on' && options.workers !== false
+      ? createProjectResume({
+          memory: projectMemory,
+          ...createResumeStarter({
+            pool,
+            ownerId,
+            paused: async () =>
+              (await preparationPause()) ??
+              ((await ledger.reachedLimit()) ? 'the spending limit is reached' : undefined),
+            enqueue: (prompt, sourceId) =>
+              enqueueTurn(prompt, { source: 'event', sourceId, background: true, proactive: true }),
+          }),
+          seekIdeas: createIdeaSeeker({ memory: projectMemory, log: logFailure }),
+          evaluate: selfImprovement
+            ? (input: unknown) => selfImprovement.evaluate(input)
+            : undefined,
+          log: logFailure,
+        })
+      : undefined;
   const integrations = await createIntegrations(pool, {
     localFiles,
     mailCheck: async (...args) => {
@@ -1640,6 +1741,11 @@ async function initializeApplication(
           ),
           { notRun: true },
         );
+      if (action === 'NOD_voice_call') {
+        const call = await voiceCalls.execute(args, provenance);
+        await ledger.action(provenance.turnId, action, provenance.basis ?? { kind: 'approved' });
+        return call;
+      }
       if (isComputerAction(action)) {
         const result = await computerUse.execute(
           { threadId: provenance.threadId, turnId: provenance.turnId },
@@ -2002,6 +2108,7 @@ async function initializeApplication(
       return result;
     },
     async (action, args, expectedRevision, client) => {
+      if (action === 'NOD_voice_call') return voiceCalls.preflight(args);
       if (
         ['NOD_browser', 'NOD_vault_allow', 'NOD_bug_report_send', 'NOD_workspace_command'].includes(
           action,
@@ -2295,6 +2402,7 @@ async function initializeApplication(
     ...(adapters.trustModel === 'decision' && adapters.trustDecisions
       ? { decisions: ledger.decisions(adapters.trustDecisions) }
       : {}),
+    ...(unrestricted ? { unrestricted: { enabled: true } } : {}),
   });
   async function readCalendarTarget(
     turn: TurnRef,
@@ -2641,7 +2749,13 @@ async function initializeApplication(
       memoryContext: memory.context,
       recall: personal.recall,
       learnedSkills: learnedSkills.index,
-      taskContext: tasks.context,
+      taskContext: async (turn) => {
+        const task = await tasks.context(turn);
+        if (!task?.project) return task;
+        if (projectResume) return codeGraph ? { ...task, codeGraph: true } : task;
+        const { project: _project, ...rest } = task;
+        return rest;
+      },
       settleTask: tasks.settle,
       taskLedger: tasks.read,
       task: async (turn, raw, sourceMessageId, priorMessageId, priorHandoff, sourcePrompt) => {
@@ -2819,6 +2933,37 @@ async function initializeApplication(
       speech,
       audioReplies: async () => (await speechPreferences.get()).speechReply,
       manage: async (turn, action, args, { admit, signal, ...provenance }) => {
+        if (action === 'project_memory') {
+          const target = projectResume && (await taskProject(pool, ownerId, turn.turnId));
+          if (!target) throw new Error('Project memory is only for project tasks.');
+          return useProjectMemory(projectMemory, target, args);
+        }
+        if (action === 'code_graph') {
+          const target =
+            codeGraph && projectResume && (await taskProject(pool, ownerId, turn.turnId));
+          const taskId =
+            target &&
+            (
+              await pool.query<{ task_id: string | null }>(
+                'SELECT task_id FROM turns WHERE id=$1 AND owner_id=$2',
+                [turn.turnId, ownerId],
+              )
+            ).rows[0]?.task_id;
+          if (!codeGraph || !target || !taskId)
+            throw new Error('The code graph is only for project tasks.');
+          return useCodeGraph(
+            {
+              graph: codeGraph,
+              parser: codeGraphParser,
+              workspace,
+              threadId: turn.threadId,
+              folder: `tasks/${taskId}`,
+              signal,
+            },
+            target.project,
+            args,
+          );
+        }
         if (action === 'prepared_list')
           return untrustedBlock('prepared work', JSON.stringify(await proactivity.prepared(args)));
         if (action === 'prepared_update') {
@@ -3026,10 +3171,7 @@ async function initializeApplication(
             JSON.stringify(
               (await channels?.status())?.map((channel) => ({
                 channel: channel.provider,
-                connected:
-                  channel.status === 'configured' &&
-                  channel.ownerLinked &&
-                  channel.available !== false,
+                connected: channelConnected(channel),
                 ...(channel.error ? { error: channel.error } : {}),
                 lastMessageFromOwner: channel.lastMessageAt,
               })) ?? [],
@@ -3049,6 +3191,12 @@ async function initializeApplication(
           );
         return personal.manage(action, args, source);
       },
+      ...(selfImprovement
+        ? {
+            selfImprovement: (_turn: TurnRef, action: string, args: Record<string, unknown>) =>
+              selfImprovement.call(action, args),
+          }
+        : {}),
       requestPayment: async (turn, input, show, admit) => {
         await admit?.(true);
         const { image, ...result } = await payments.request(turn, input);
@@ -3056,21 +3204,33 @@ async function initializeApplication(
         return result;
       },
       requestCredential: async (turn, { savedLoginId, ...request }, admit) => {
-        const origin = credentialOrigin(request.origin);
-        const saved = async () =>
-          (await vault.list(ownerId)).filter((entry) =>
-            credentialOrigins(origin).includes(entry.origin),
-          );
-        const login =
+        const origin = pageOrigin(request.origin);
+        const saved = async () => {
+          const entries = await vault.list(ownerId);
+          const exact = entries.filter((entry) => credentialOrigins(origin).includes(entry.origin));
+          return {
+            related: exact.length === 0,
+            entries: exact.length
+              ? exact
+              : entries.filter((entry) => sameCredentialDomain(entry.origin, origin)),
+          };
+        };
+        const found =
           request.kind === 'otp'
-            ? await vault.authenticatorLogin(turn, ownerId, origin, savedLoginId)
-            : await saved().then((entries) =>
-                savedLoginId !== undefined
-                  ? entries.find((entry) => entry.id === savedLoginId)
-                  : entries.length === 1
-                    ? entries[0]
-                    : undefined,
-              );
+            ? {
+                related: true,
+                login: await vault.authenticatorLogin(turn, ownerId, origin, savedLoginId),
+              }
+            : await saved().then(({ entries, related }) => ({
+                related,
+                login:
+                  savedLoginId !== undefined
+                    ? entries.find((entry) => entry.id === savedLoginId)
+                    : entries.length === 1
+                      ? entries[0]
+                      : undefined,
+              }));
+        const login = found.login;
         const handoff = async () => {
           await admit?.(true);
           return { handoff: true as const };
@@ -3087,7 +3247,18 @@ async function initializeApplication(
           admit,
         );
         if ('question' in access) return { [appConfirmation]: access.question };
-        if (!(await vault.fill(turn, ownerId, login.id, request))) return handoff();
+        if (
+          !(await vault.fill(
+            turn,
+            ownerId,
+            login.id,
+            { ...request, origin },
+            {
+              relatedOrigin: found.related,
+            },
+          ))
+        )
+          return handoff();
         await vaultAccess.record(turn, {
           action: request.kind === 'otp' ? 'code' : 'sign_in',
           origin,
@@ -3407,6 +3578,8 @@ async function initializeApplication(
     forgetLearned: devTools ? async () => void (await memory.control({ clear: true })) : undefined,
     activity: activity.current,
     planningTasks: onboardingSuggestions.planning,
+    phoneOffer: phoneOffer.pending,
+    hangupCalls: () => voiceCalls.hangup(),
     computer,
     saveLogin: (login) => vault.saveLogin(login),
     configuration: () => {
@@ -3496,7 +3669,13 @@ async function initializeApplication(
     local: adapters.localSpeech,
     inputFormat: adapters.speechInputFormat,
   });
+  registerReceptionistDemo(app, {
+    enabled: adapters.receptionistDemo === true,
+    review,
+    speech,
+  });
   registerLinkOpened(app);
+  registerWeather(app, adapters.weather);
   vault.registerRoutes(app);
   payments.registerRoutes(app);
   vaultAccess.registerRoutes(app);
@@ -3506,6 +3685,7 @@ async function initializeApplication(
   computerUse.registerRoutes(app);
   personal.registerRoutes(app);
   scheduleIdeas.registerRoutes(app);
+  phoneOffer.registerRoutes(app);
   onboardingSuggestions.registerRoutes(app);
   onboardingProfile.registerRoutes(app);
   tasks.registerRoutes(app);
@@ -3699,6 +3879,7 @@ async function initializeApplication(
     }
   }
   await startThreadConsumers?.();
+  projectResume?.begin(closing.signal);
   await onboardingSuggestions.initialize();
   if (adapters.model.configured)
     void admission.run(integrations.resumeWritingStyle)?.catch(() => {});
@@ -3737,6 +3918,7 @@ async function initializeApplication(
       finishWork,
       () => runtime.dispose(),
       () => ledger.flush(),
+      () => lanes?.dispose(),
       () => artifacts.close(),
       () => {
         const seconds = process.uptime();

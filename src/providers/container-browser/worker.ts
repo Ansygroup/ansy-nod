@@ -16,6 +16,7 @@ import {
   imageBytes,
   responseBytes,
   transferBytes,
+  viewEvent,
   viewFrame,
   type BrowserMetadata,
   type BrowserRequest,
@@ -244,8 +245,27 @@ export async function startContainerBrowserWorker(
         .catch(() => {});
       return writing;
     };
-    const view = async (computer: Computer, threadId: string, id: string, signal: AbortSignal) => {
-      for await (const { image, origin } of computer.view(threadId, signal)) {
+    const view = async (
+      computer: Computer,
+      threadId: string,
+      id: string,
+      signal: AbortSignal,
+      live?: boolean,
+      fps?: number,
+    ) => {
+      const events = live ? computer.activity?.(threadId, signal) : undefined;
+      if (events)
+        void (async () => {
+          for await (const event of events) {
+            if (socket.destroyed) break;
+            await send(JSON.stringify(viewEvent.parse({ id, event })) + '\n');
+          }
+        })().catch(() => {});
+      for await (const { image, origin } of computer.view(
+        threadId,
+        signal,
+        live ? { maskPasswords: true, maxFps: fps } : undefined,
+      )) {
         await send(
           JSON.stringify(viewFrame.parse({ id, frame: image.toString('base64'), origin })) + '\n',
         );
@@ -288,7 +308,14 @@ export async function startContainerBrowserWorker(
           if (input.method === 'view') viewing = entry.computer;
           const done = entry.computer.then(async (computer) => {
             if (input.method === 'view')
-              return view(computer, input.threadId, input.id, controller.signal);
+              return view(
+                computer,
+                input.threadId,
+                input.id,
+                controller.signal,
+                input.live,
+                input.fps,
+              );
             const result = await dispatch(computer, input, controller.signal, upload);
             return input.method === 'download'
               ? download(result as BrowserDownload, input.id, controller.signal)

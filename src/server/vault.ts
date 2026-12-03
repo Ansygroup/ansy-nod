@@ -281,7 +281,12 @@ function credentialUrl(value: string) {
     throw new VaultError(
       'Remove the username and password from the website address. Enter them in the login fields.',
     );
+  if (url.hostname.endsWith('.')) url.hostname = url.hostname.replace(/\.+$/, '');
   return url;
+}
+
+export function pageOrigin(value: string) {
+  return credentialUrl(value).origin;
 }
 
 export function credentialOrigin(value: string) {
@@ -302,6 +307,27 @@ export function credentialOrigins(value: string) {
     return [origin];
   url.hostname = url.hostname === host ? `www.${host}` : host;
   return [origin, url.origin];
+}
+
+export function credentialDomain(value: string) {
+  const { hostname, protocol } = new URL(credentialOrigin(value));
+  if (protocol !== 'https:' && !loopbackHost(hostname)) return undefined;
+  const host = hostname.replace(/^www\./, '');
+  const { domain, isIcann, isPrivate } = parseDomain(host, { allowPrivateDomains: true });
+  return domain && (isIcann || isPrivate) ? domain : undefined;
+}
+
+export function sameCredentialDomain(left: string, right: string) {
+  const domain = credentialDomain(left);
+  return domain !== undefined && domain === credentialDomain(right);
+}
+
+export function matchCredentialEntries<T extends { origin: string }>(entries: T[], origin: string) {
+  const exact = credentialOrigins(origin);
+  const precise = entries.filter((entry) => exact.includes(entry.origin));
+  return precise.length
+    ? precise
+    : entries.filter((entry) => sameCredentialDomain(entry.origin, origin));
 }
 
 function savedCredentialOrigin(value: string) {
@@ -965,7 +991,7 @@ export async function createVault(pool: Pool, options: VaultOptions) {
 
   async function inspectRequest(threadId: string, raw: SignInInput) {
     const input = requestInput.parse(raw);
-    const origin = credentialOrigin(input.origin);
+    const origin = pageOrigin(input.origin);
     const page = await options.page?.(threadId);
     if (page && page.origin !== origin)
       throw new VaultError('The login page origin changed. Read the page again.', 409);
@@ -990,7 +1016,13 @@ export async function createVault(pool: Pool, options: VaultOptions) {
     return { ...input, origin, usernameSelector };
   }
 
-  async function fill(turn: TurnRef, ownerId: string, entryId: string, raw: SignInInput) {
+  async function fill(
+    turn: TurnRef,
+    ownerId: string,
+    entryId: string,
+    raw: SignInInput,
+    fillOptions: { relatedOrigin?: boolean } = {},
+  ) {
     if (ownerId !== owner) throw new VaultError('This task belongs to another owner.', 409);
     const input = await inspectRequest(browserOf(turn), raw);
     const root = await rootTurn(pool, turn, ownerId);
@@ -1012,11 +1044,19 @@ export async function createVault(pool: Pool, options: VaultOptions) {
             throw new VaultError('This task step is no longer active.', 409);
           const row = (
             await client.query<EntryRow>(
-              'SELECT * FROM vault_entries WHERE id=$1 AND owner_id=$2 AND origin=ANY($3::text[]) FOR SHARE',
-              [entryId, ownerId, credentialOrigins(input.origin)],
+              fillOptions.relatedOrigin
+                ? 'SELECT * FROM vault_entries WHERE id=$1 AND owner_id=$2 FOR SHARE'
+                : 'SELECT * FROM vault_entries WHERE id=$1 AND owner_id=$2 AND origin=ANY($3::text[]) FOR SHARE',
+              fillOptions.relatedOrigin
+                ? [entryId, ownerId]
+                : [entryId, ownerId, credentialOrigins(input.origin)],
             )
           ).rows[0];
-          if (!row) throw new VaultError('This saved login is no longer available.', 404);
+          if (
+            !row ||
+            (fillOptions.relatedOrigin && !sameCredentialDomain(row.origin, input.origin))
+          )
+            throw new VaultError('This saved login is no longer available.', 404);
           secret = openCredential(credentialKey, row);
           const value =
             input.kind === 'otp'
@@ -1080,10 +1120,11 @@ export async function createVault(pool: Pool, options: VaultOptions) {
     const origin = credentialOrigin(rawOrigin);
     const root = await rootTurn(pool, turn, ownerId);
     if (!root) return undefined;
-    const { rows } = await pool.query<EntryRow>(
-      'SELECT * FROM vault_entries WHERE owner_id=$1 AND origin=ANY($2::text[])',
-      [ownerId, credentialOrigins(origin)],
+    const { rows: stored } = await pool.query<EntryRow>(
+      'SELECT * FROM vault_entries WHERE owner_id=$1',
+      [ownerId],
     );
+    const rows = matchCredentialEntries(stored, origin);
     if (!rows.length) return undefined;
     const credentialKey = await key();
     const entered = (await lastEntry(pool, root, origin))?.item_id;

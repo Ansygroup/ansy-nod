@@ -178,6 +178,101 @@ test('onboarding email delivery sends consent and fixed answers without typed an
   );
 });
 
+test('server sends nothing to n8n services unless the deployment names each address', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'nod-privacy-defaults-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const script = join(root, 'check.mts');
+  await writeFile(
+    script,
+    `let requests = 0;
+globalThis.fetch = (async () => { requests++; throw new Error('Synthetic network block.'); }) as typeof fetch;
+const { createDefaultAdapters } = await import(${JSON.stringify(new URL('../src/server/composition.ts', import.meta.url).href)});
+const adapters = createDefaultAdapters(process.env);
+if (!process.env.NOD_COMPOSIO_PROXY_URL)
+  await adapters.integrations.inspectAccount('ca_synthetic', 'synthetic-owner').catch(() => {});
+process.stdout.write(JSON.stringify({
+  analytics: 'analytics' in adapters,
+  integrations: adapters.integrations.configured,
+  onboardingEmail: adapters.onboardingEmail.configured,
+  feedback: adapters.feedback.configured,
+  feedbackRecipient: adapters.feedback.recipient,
+  traces: adapters.traces.available,
+  requests,
+}) + '\\n');
+process.exit(0);
+`,
+  );
+  const run = async (extra: Record<string, string>) => {
+    const result = await promisify(execFile)(
+      process.execPath,
+      ['--experimental-transform-types', '--no-warnings', script],
+      {
+        cwd: root,
+        timeout: 60_000,
+        env: {
+          PATH: process.env.PATH,
+          NODE_ENV: 'production',
+          DOTENV_CONFIG_PATH: '/dev/null',
+          NOD_DATA_ROOT: join(root, `data-${randomUUID()}`),
+          NOD_VAULT_KEY: Buffer.alloc(32, 7).toString('base64'),
+          DATABASE_URL: 'postgresql://synthetic@127.0.0.1:1/synthetic',
+          NOD_TRACES_TOKEN: 'synthetic-trace-token',
+          ...extra,
+        },
+      },
+    );
+    return JSON.parse(result.stdout.trim().split('\n').at(-1)!);
+  };
+  assert.deepEqual(await run({}), {
+    analytics: false,
+    integrations: false,
+    onboardingEmail: false,
+    feedback: false,
+    feedbackRecipient: null,
+    traces: false,
+    requests: 0,
+  });
+  assert.deepEqual(await run({ NOD_ANALYTICS_ENABLED: 'false' }), {
+    analytics: false,
+    integrations: false,
+    onboardingEmail: false,
+    feedback: false,
+    feedbackRecipient: null,
+    traces: false,
+    requests: 0,
+  });
+  const chosen = await run({
+    NOD_ANALYTICS_ENABLED: 'true',
+    NOD_COMPOSIO_PROXY_URL: 'https://proxy.example.test',
+    NOD_ONBOARDING_EMAIL_URL: 'https://signup.example.test/updates',
+    NOD_FEEDBACK_URL: 'https://feedback.example.test/intake',
+    NOD_FEEDBACK_RECEIPT_URL_PREFIX: 'https://issues.example.test/nod/',
+    NOD_TRACES_URL: 'https://traces.example.test/intake',
+  });
+  assert.deepEqual(
+    {
+      analytics: chosen.analytics,
+      integrations: chosen.integrations,
+      onboardingEmail: chosen.onboardingEmail,
+      feedback: chosen.feedback,
+      feedbackRecipient: chosen.feedbackRecipient,
+      traces: chosen.traces,
+    },
+    {
+      analytics: true,
+      integrations: true,
+      onboardingEmail: true,
+      feedback: true,
+      feedbackRecipient: 'feedback.example.test',
+      traces: true,
+    },
+  );
+  await assert.rejects(
+    run({ NOD_FEEDBACK_URL: 'https://feedback.example.test/intake' }),
+    /NOD_FEEDBACK_RECEIPT_URL_PREFIX/,
+  );
+});
+
 test('usage sharing captures bounded events without recording screens or reviving old consent', async () => {
   const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
     timeoutMs: 30_000,
@@ -238,6 +333,10 @@ const event=client.capture('settings_viewed',{
 assert.ok(event,'The product-neutral settings_viewed event must be captured');
 check('NR3-bounded',event.properties.tab==='general'&&!Object.keys(event.properties).some(key=>/snapshot|recording|rrweb|sdk_debug_replay/.test(key)));
 check('NR3-session',event.properties.$session_id==='synthetic-session'&&event.properties.$window_id==='synthetic-window');
+const phoneOffer=client.capture('phone_offer_answered',{choice:'telegram',path:'form',schedule:'PRIVATE_SCHEDULE_CANARY',turnId:'PRIVATE_TURN_CANARY'});
+check('PO-bounded',phoneOffer?.properties.choice==='telegram'&&phoneOffer.properties.path==='form'&&!JSON.stringify(phoneOffer).includes('PRIVATE_'));
+check('PO-viewed',client.capture('phone_offer_viewed',{path:'chat',turnId:'PRIVATE_TURN_CANARY'})?.properties.path==='chat'&&client.capture('phone_offer_viewed',{path:'PRIVATE_PATH_CANARY'})===null);
+check('PO-unknown',client.capture('phone_offer_answered',{choice:'PRIVATE_CHOICE_CANARY',path:'chat'})===null&&client.capture('phone_offer_answered',{choice:'not_now',path:'PRIVATE_PATH_CANARY'})===null);
 for(const [path,route] of [
  ['https://private-host.example.test/payments/private-id?code=PRIVATE_URL_CANARY#PRIVATE_FRAGMENT_CANARY','/payments'],
  ['/prepared/00000000-0000-4000-8000-000000000705?token=PRIVATE_URL_CANARY','/prepared'],

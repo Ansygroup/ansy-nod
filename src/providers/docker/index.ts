@@ -1,6 +1,11 @@
 import { posix, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import type { ConnectedCli, Workspace } from '../../ports/computer.ts';
+import type {
+  ConnectedCli,
+  Workspace,
+  WorkspaceFileEntry,
+  WorkspaceFileList,
+} from '../../ports/computer.ts';
 import { threadIdentity } from '../../ports/thread-identity.ts';
 import {
   runWorkspaceCommand,
@@ -95,6 +100,119 @@ finally:
  for fd in reversed(fds): os.close(fd)
 `;
 
+export const workspaceListLimits = { maxFiles: 20_000, maxBytes: 512 * 1024 };
+export const workspaceListSkipped = ['node_modules', 'dist', 'build', 'coverage', 'vendor'];
+
+export const workspaceListProgram = `import os,sys,json,stat,hashlib
+r=json.load(sys.stdin)
+fds=[]
+skip=set(${JSON.stringify(workspaceListSkipped)})
+def walk(fd,prefix,depth):
+ global left,more
+ with os.scandir(fd) as entries:
+  found=sorted((e.name,e.is_dir(follow_symlinks=False)) for e in entries if not e.is_symlink() and (e.is_dir(follow_symlinks=False) or e.is_file(follow_symlinks=False)))
+ for name,folder in found:
+  if more: return
+  if name.startswith('.') or name in skip: continue
+  try: path=prefix+name;path.encode('utf-8')
+  except UnicodeEncodeError: continue
+  if len(json.dumps(path))>1026 or (folder and depth>=64): continue
+  if not folder and left<1:
+   more=True
+   continue
+  try: child=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|(os.O_DIRECTORY if folder else 0),dir_fd=fd)
+  except OSError: continue
+  try:
+   info=os.fstat(child)
+   if folder and stat.S_ISDIR(info.st_mode): walk(child,path+'/',depth+1)
+   elif not folder and stat.S_ISREG(info.st_mode):
+    entry={'path':path,'size':info.st_size}
+    if info.st_size>limit: entry['tooLarge']=True
+    else:
+     digest=hashlib.sha256()
+     offset=0
+     while offset<=limit:
+      chunk=os.pread(child,65536,offset)
+      if not chunk: break
+      digest.update(chunk)
+      offset+=len(chunk)
+     if offset!=info.st_size: continue
+     entry['sha256']=digest.hexdigest()
+    left-=1
+    sys.stdout.write(json.dumps(entry)+'\\n')
+  finally: os.close(child)
+try:
+ limit=int(r['maxBytes'])
+ left=int(r['maxFiles'])
+ more=False
+ if limit<1 or left<1: raise ValueError()
+ parts=[p for p in r['path'].split('/') if p]
+ if any(p in ['.', '..'] for p in parts): raise ValueError()
+ fd=os.open(r['base'],os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+ fds.append(fd)
+ for part in parts:
+  fd=os.open(part,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=fd)
+  fds.append(fd)
+ walk(fd,'',0)
+ if more: sys.stdout.write(json.dumps({'truncated':True})+'\\n')
+except Exception:
+ sys.exit(1)
+finally:
+ for fd in reversed(fds): os.close(fd)
+`;
+
+export function parseWorkspaceList(
+  output: string,
+  maxFiles: number,
+  maxBytes: number,
+): WorkspaceFileList {
+  const failed = () => new Error('The workspace file listing failed.');
+  const files: WorkspaceFileEntry[] = [];
+  let truncated = false;
+  for (const line of output.split('\n')) {
+    if (!line) continue;
+    let entry: unknown;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      throw failed();
+    }
+    if (truncated || !entry || typeof entry !== 'object' || Array.isArray(entry)) throw failed();
+    const fields = entry as Record<string, unknown>;
+    if (fields.truncated === true && Object.keys(fields).length === 1) {
+      if (files.length !== maxFiles) throw failed();
+      truncated = true;
+      continue;
+    }
+    const { path, size, sha256, tooLarge } = fields;
+    if (
+      files.length >= maxFiles ||
+      typeof path !== 'string' ||
+      path.length > 1024 ||
+      path.includes('\0') ||
+      path.includes('\\') ||
+      path
+        .split('/')
+        .some((part) => !part || part.startsWith('.') || workspaceListSkipped.includes(part)) ||
+      typeof size !== 'number' ||
+      !Number.isSafeInteger(size) ||
+      size < 0
+    )
+      throw failed();
+    if (tooLarge === true && sha256 === undefined && size > maxBytes)
+      files.push({ path, size, tooLarge: true });
+    else if (
+      tooLarge === undefined &&
+      typeof sha256 === 'string' &&
+      /^[0-9a-f]{64}$/.test(sha256) &&
+      size <= maxBytes
+    )
+      files.push({ path, size, sha256 });
+    else throw failed();
+  }
+  return { files, truncated };
+}
+
 export function createDockerWorkspace(options: {
   container: string;
   workspaceRoot: string;
@@ -120,7 +238,7 @@ export function createDockerWorkspace(options: {
   return createCommandWorkspace({
     workspaceRoot: options.workspaceRoot,
     instructions:
-      'Installed: Node, Python (pypdf, pdfplumber, pillow_heif, openpyxl, python-docx, python-pptx), LibreOffice (soffice), ffmpeg, yt-dlp, poppler-utils, qpdf, Ghostscript, Tesseract OCR, git, curl, ripgrep, jq and pipx. Install trusted Python libraries with pip install <package>, trusted CLIs with npm install -g <package> or pipx install <package>; /home/node persists across tasks and restarts. You have no sudo or display, so use a CLI or a web app in the browser, and IPv4 for internet access. Keep outputs in this workspace and never install on the owner\u2019s device.',
+      'Installed: Node, Python (pypdf, pdfplumber, pillow_heif, openpyxl, python-docx, python-pptx), LibreOffice (soffice), ffmpeg, yt-dlp, poppler-utils, qpdf, Ghostscript, Tesseract OCR, git, curl, ripgrep, jq and pipx. Install trusted Python libraries with pip install <package>, trusted CLIs with npm install -g <package> or pipx install <package>; /home/node persists across tasks and restarts. Run nod-ready to check tools, disk space and internet before a long job. You have no sudo or display, so use a CLI or a web app in the browser, and IPv4 for internet access. Keep outputs in this workspace and never install on the owner\u2019s device.',
     runCommand: run,
     runConnectedCommand: run,
     available: options.available,
@@ -284,6 +402,34 @@ export function createCommandWorkspace(options: {
       } while (offset < size);
       if (offset !== size) throw new Error('The workspace file operation failed.');
       return Buffer.concat(chunks, offset);
+    },
+    async listFiles(id, path, { maxFiles, maxBytes, signal }) {
+      threadIdentity(id);
+      if (
+        !Number.isSafeInteger(maxFiles) ||
+        maxFiles < 1 ||
+        maxFiles > workspaceListLimits.maxFiles ||
+        !Number.isSafeInteger(maxBytes) ||
+        maxBytes < 1 ||
+        maxBytes > workspaceListLimits.maxBytes
+      )
+        throw new Error('The file listing limits are invalid.');
+      if (
+        path.startsWith('/') ||
+        path.includes('\0') ||
+        path.includes('\\') ||
+        path.split('/').includes('..')
+      )
+        throw new Error('A folder inside the task workspace is required.');
+      const base = `/workspace/${id}`;
+      const target = path ? posix.relative(base, workspaceFile(id, path)) : '';
+      const { stdout } = await helper(
+        id,
+        workspaceListProgram,
+        { base, path: target, maxFiles, maxBytes },
+        { maxBytes: maxFiles * 1200 + 1024, timeoutMs: 120_000, signal },
+      );
+      return parseWorkspaceList(stdout.toString('utf8'), maxFiles, maxBytes);
     },
     open(input) {
       const id = threadIdentity(input.threadId);

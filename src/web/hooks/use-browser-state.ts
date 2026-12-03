@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { CurrentBrowser } from '../../shared/contracts';
 import { api, errorMessage } from '../lib/api';
 
-type BrowserState = { currentBrowser: CurrentBrowser | null };
+type BrowserState = { currentBrowser: CurrentBrowser | null; live?: boolean };
 
 export function useBrowserState() {
   const [data, setData] = useState<BrowserState | null>(null);
@@ -35,7 +35,7 @@ export function useBrowserState() {
   function browserStopped(browserId: string) {
     setData((current) =>
       current?.currentBrowser?.browserId === browserId
-        ? { currentBrowser: { ...current.currentBrowser, status: 'cancelled' } }
+        ? { ...current, currentBrowser: { ...current.currentBrowser, status: 'cancelled' } }
         : current,
     );
   }

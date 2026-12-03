@@ -364,10 +364,8 @@ export function About({ arrived, quiet, onNext, onBack, usageShared }: StepProps
     } catch (cause) {
       capture('ui_error', { area: 'onboarding', action: 'save' });
       setError(errorMessage(cause));
-      setState((value) => ({
-        ...value,
-        canContinue: cause instanceof ApiError && cause.status === 502,
-      }));
+      const retryable = cause instanceof ApiError && cause.status === 502;
+      setState((value) => ({ ...value, canContinue: retryable }));
     } finally {
       setSaving(false);
     }
@@ -479,7 +477,7 @@ export function About({ arrived, quiet, onNext, onBack, usageShared }: StepProps
                 <Bubble>
                   <strong>Tell me a bit about yourself so I can help from day one.</strong>
                   {usageShared &&
-                    ' I also share your answers with the Nod team to improve Nod. You can turn that off in Settings.'}
+                    ' I also share your answers with the Nod team to improve Mute. You can turn that off in Settings.'}
                 </Bubble>,
               ]
             : []),

@@ -32,5 +32,5 @@ for (const p of paragraphs) {
 if (current) chunks.push(current);
 
 if (argv.includes("--json")) { console.log(JSON.stringify(chunks.map((c, i) => ({ chunk: i + 1, chars: c.length, text: c })), null, 2)); process.exit(0); }
-console.log(`${chunks.length} مقطع (حجم ${size}، تداخل ${overlap})`);
-for (let i = 0; i < chunks.length; i++) console.log(`#${i + 1} (${chunks[i].length} حرف): ${chunks[i].slice(0, 60)}…`);
+console.log(`${chunks.length} chunks (size ${size}, overlap ${overlap})`);
+for (let i = 0; i < chunks.length; i++) console.log(`#${i + 1} (${chunks[i].length} chars): ${chunks[i].slice(0, 60)}…`);

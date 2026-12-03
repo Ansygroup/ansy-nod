@@ -262,7 +262,12 @@ export interface AppState {
   messages: Message[];
   turns: Turn[];
   activity?: Activity[];
+  phoneOffer?: PhoneOffer;
   configuration: Configuration;
+}
+export interface PhoneOffer {
+  turnId?: string;
+  channels: ChannelProvider[];
 }
 export interface MessageHistoryPage {
   messages: Message[];
@@ -279,6 +284,13 @@ export type TaskStatus =
 export interface TaskWait {
   who: string;
   via: string;
+}
+export interface TaskHandoff {
+  goal?: string;
+  done?: string[];
+  open?: string[];
+  decisions?: string[];
+  ids?: string[];
 }
 export interface Task {
   id: string;
@@ -303,6 +315,7 @@ export interface Task {
   model?: ModelSelection | null;
   work?: WorkKind;
   scheduleModel?: ModelSelection;
+  handoff?: TaskHandoff;
 }
 export interface TaskDetail {
   task: Task;
@@ -341,6 +354,7 @@ export interface Schedule {
   activeRun: {
     turnId: string;
     status: 'queued' | 'running' | 'waiting';
+    createdAt?: string;
     questionMessageId: string | null;
   } | null;
   baselineObservation: ScheduleObservation | null;

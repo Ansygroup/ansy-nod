@@ -27,15 +27,15 @@ const walk = (dir, out = []) => {
 const sizeOf = (files, exts) => files.filter((f) => exts.includes(extname(f))).reduce((n, f) => n + statSync(f).size, 0);
 
 const RULES = [
-  { id: "total-budget", ar: "الصفحة أقل من 1MB", test: (d) => sizeOf(d.files, [".html", ".css", ".js", ".webp", ".avif", ".png", ".jpg", ".svg"]) < 1024 * 1024 },
-  { id: "css-budget", ar: "CSS أقل من 60KB", test: (d) => sizeOf(d.files, [".css"]) < 60 * 1024 },
-  { id: "js-budget", ar: "JS أقل من 50KB", test: (d) => sizeOf(d.files, [".js"]) < 50 * 1024 },
-  { id: "footer", ar: "فيه فوتر", test: (d) => /<footer[\s>]/i.test(d.html) },
-  { id: "demo-label", ar: "فيه بيانات تجريبية معلنة (Sample / 555)", test: (d) => /sample|555-01/i.test(d.html) },
-  { id: "no-lorem", ar: "بدون نص لوريم", test: (d) => !/lorem ipsum/i.test(d.html) },
-  { id: "img-alt", ar: "كل الصور لها alt", test: (d) => !(/<img(?![^>]*\balt=)[^>]*>/i.test(d.html)) },
-  { id: "viewport", ar: "فيه viewport meta", test: (d) => /<meta[^>]+name=["']viewport["']/i.test(d.html) },
-  { id: "reduced-motion", ar: "يحترم prefers-reduced-motion", test: (d) => /prefers-reduced-motion/i.test(d.css) },
+  { id: "total-budget", ar: "Page under 1MB", test: (d) => sizeOf(d.files, [".html", ".css", ".js", ".webp", ".avif", ".png", ".jpg", ".svg"]) < 1024 * 1024 },
+  { id: "css-budget", ar: "CSS under 60KB", test: (d) => sizeOf(d.files, [".css"]) < 60 * 1024 },
+  { id: "js-budget", ar: "JS under 50KB", test: (d) => sizeOf(d.files, [".js"]) < 50 * 1024 },
+  { id: "footer", ar: "Has a footer", test: (d) => /<footer[\s>]/i.test(d.html) },
+  { id: "demo-label", ar: "Demo data labeled (Sample / 555)", test: (d) => /sample|555-01/i.test(d.html) },
+  { id: "no-lorem", ar: "No lorem ipsum text", test: (d) => !/lorem ipsum/i.test(d.html) },
+  { id: "img-alt", ar: "All images have alt", test: (d) => !(/<img(?![^>]*\balt=)[^>]*>/i.test(d.html)) },
+  { id: "viewport", ar: "Has viewport meta", test: (d) => /<meta[^>]+name=["']viewport["']/i.test(d.html) },
+  { id: "reduced-motion", ar: "Respects prefers-reduced-motion", test: (d) => /prefers-reduced-motion/i.test(d.css) },
 ];
 
 if (cmd === "rules") {
@@ -52,8 +52,8 @@ if (cmd === "rules") {
   const results = RULES.map((r) => ({ id: r.id, ar: r.ar, pass: r.test(data) }));
   const failed = results.filter((r) => !r.pass);
   if (argv.includes("--json")) { console.log(JSON.stringify({ ok: failed.length === 0, results }, null, 2)); process.exit(0); }
-  if (failed.length === 0) { console.log("الموقع عدّى كل فحوص التصميم ✓"); process.exit(0); }
-  console.log("يحتاج تعديل:");
+  if (failed.length === 0) { console.log("Site passed all design checks ✓"); process.exit(0); }
+  console.log("Needs fixes:");
   for (const f of failed) console.log(`- ${f.ar}`);
   process.exit(1);
 } else {

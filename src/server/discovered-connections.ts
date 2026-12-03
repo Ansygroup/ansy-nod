@@ -24,6 +24,7 @@ import type { createAppGrantVault } from './vault-app-grants.ts';
 import type { TurnRef } from './thread.ts';
 import { isIntegrationFile } from './integration-files.ts';
 import { redactSecretText } from './redaction.ts';
+import { connectedCliArgv } from './cli-argv-policy.ts';
 import type { AnalyticsEvent, CaptureAnalytics } from './analytics.ts';
 import {
   captureConnection,
@@ -1572,8 +1573,10 @@ export async function createDiscoveredConnections(
         )
         .min(1)
         .parse(args.argv);
+      const policy = connectedCliArgv(path.command, argv);
+      if (!policy.allowed) throw error(policy.reason);
       const timeoutSeconds = z.number().int().min(1).optional().parse(args.timeoutSeconds);
-      return { row, call: { kind: 'cli' as const, path, argv, timeoutSeconds } };
+      return { row, call: { kind: 'cli' as const, path, argv: policy.argv, timeoutSeconds } };
     }
     if (action !== 'CONNECTED_MCP_CALL' || path.kind !== 'mcp')
       throw error('Choose an MCP access path.');

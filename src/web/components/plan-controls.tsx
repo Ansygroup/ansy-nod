@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { LoaderCircle, Pencil, Plus } from './icons';
-import type { Schedule } from '../../shared/contracts';
+import type { PhoneOffer, Schedule } from '../../shared/contracts';
 import {
   Button,
   Dialog,
@@ -12,6 +12,7 @@ import {
   Notice,
   Switch,
 } from './ui';
+import { PhoneOfferCard } from './phone-offer';
 import { SearchPicker, type PickerOption } from './search-picker';
 import { TimeZonePicker } from './time-zone-picker';
 import { api, ApiError, errorMessage, requestAccountVersion } from '../lib/api';
@@ -47,7 +48,13 @@ async function patchSchedule(id: string, body: Record<string, unknown>) {
   return saved;
 }
 
-type Toast = { id: number; text: string; kind?: 'info' | 'error'; undo?(): void };
+type Toast = {
+  id: number;
+  text: string;
+  kind?: 'info' | 'error';
+  undo?(): void;
+  phoneOffer?: PhoneOffer;
+};
 let toast: Toast | null = null;
 const toastListeners = new Set<() => void>();
 function showToast(value: Toast | null) {
@@ -72,7 +79,7 @@ export function PlanToast() {
     () => null,
   );
   useEffect(() => {
-    if (!value || held || !visible) return;
+    if (!value || held || !visible || value.phoneOffer) return;
     const timer = setTimeout(() => {
       if (toast?.id === value.id) showToast(null);
     }, 6000);
@@ -105,6 +112,14 @@ export function PlanToast() {
             </Button>
           )}
         </Notice>
+      )}
+      {value?.phoneOffer && (
+        <PhoneOfferCard
+          offer={value.phoneOffer}
+          path="form"
+          viewKey={String(value.id)}
+          onAnswered={() => showToast(null)}
+        />
       )}
     </div>
   );
@@ -228,7 +243,7 @@ type ScheduleChange = ReturnType<typeof useDirectChange>;
 
 function pauseNote(pausing: boolean, title: string) {
   return pausing
-    ? `Paused ${title}. Nod will not run it until you resume it.`
+    ? `Paused ${title}. Mute will not run it until you resume it.`
     : `Resumed ${title}.`;
 }
 
@@ -495,7 +510,7 @@ function ScheduleEditorForm({
             onChange={(event) => update({ title: event.target.value })}
           />
         </Field>
-        <Field label="What Nod should do">
+        <Field label="What Mute should do">
           <textarea
             className="input"
             rows={4}
@@ -595,7 +610,7 @@ function ScheduleEditorForm({
           </div>
           {schedule.kind === 'recurring' && draft.frequency === 'custom' && (
             <p className="field-hint">
-              Custom timing is kept as saved. Choose a repeat option to replace it, or ask Nod to
+              Custom timing is kept as saved. Choose a repeat option to replace it, or ask Mute to
               adjust it.
             </p>
           )}
@@ -736,21 +751,24 @@ function TaskScheduleForm({
     setError('');
     let unconfirmed = false;
     try {
-      const saved = await api<Schedule>('/api/schedules', {
-        method: 'POST',
-        body: JSON.stringify({
-          title: draft.title.trim(),
-          prompt: draft.prompt.trim(),
-          kind: 'recurring',
-          cron: scheduleExpression(frequency, time, day),
-          timeZone,
-        }),
-        signal: AbortSignal.timeout(10000),
-      });
+      const { phoneOffer, ...saved } = await api<Schedule & { phoneOffer?: PhoneOffer }>(
+        '/api/schedules',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            title: draft.title.trim(),
+            prompt: draft.prompt.trim(),
+            kind: 'recurring',
+            cron: scheduleExpression(frequency, time, day),
+            timeZone,
+          }),
+          signal: AbortSignal.timeout(10000),
+        },
+      );
       pageDataCache.update<Schedule[]>('/api/schedules', (items) => [saved, ...(items ?? [])]);
       void pageDataCache.refresh('/api/schedules', true);
       if (mounted.current) {
-        showToast({ id: Date.now(), text: `Scheduled ${saved.title}.` });
+        showToast({ id: Date.now(), text: `Scheduled ${saved.title}.`, phoneOffer });
         onCreated();
       }
     } catch (cause) {

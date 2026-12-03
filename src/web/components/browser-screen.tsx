@@ -5,12 +5,13 @@ import { post, errorMessage, apiResponse } from '../lib/api';
 import { formatTime } from '../lib/date-format';
 import type { CurrentBrowser } from '../../shared/contracts';
 import { browserErrorMessage } from '../../shared/browser-errors';
+import { BrowserLive } from './browser-live';
 
 export function BrowserScreen({
   data,
   onStopped,
 }: {
-  data: { currentBrowser?: CurrentBrowser | null } | null;
+  data: { currentBrowser?: CurrentBrowser | null; live?: boolean } | null;
   onStopped(browserId: string): void;
 }) {
   const browserId = data?.currentBrowser?.browserId;
@@ -27,6 +28,10 @@ export function BrowserScreen({
   const [captureAttempt, setCaptureAttempt] = useState(0);
   const [capturePaused, setCapturePaused] = useState(false);
   const imageUrl = useRef('');
+  const [liveFailed, setLiveFailed] = useState<string>();
+  const [snapshots, setSnapshots] = useState(false);
+  const live = Boolean(data?.live && browserId && !liveFailed && !snapshots);
+  useEffect(() => setLiveFailed(undefined), [browserId]);
   useEffect(() => {
     if (!currentScreen) setEnlarged(false);
   }, [currentScreen]);
@@ -41,8 +46,9 @@ export function BrowserScreen({
     if (imageUrl.current) URL.revokeObjectURL(imageUrl.current);
     imageUrl.current = '';
     setScreenState(
-      browserId ? 'Opening the browser view…' : 'The browser appears when Nod uses it.',
+      browserId ? 'Opening the browser view…' : 'The browser appears when Mute uses it.',
     );
+    if (live) return;
     async function frame() {
       if (
         !browserId ||
@@ -115,7 +121,7 @@ export function BrowserScreen({
       if (imageUrl.current) URL.revokeObjectURL(imageUrl.current);
       imageUrl.current = '';
     };
-  }, [browserId, captureAttempt]);
+  }, [browserId, captureAttempt, live]);
   return (
     <>
       {error && <Notice>{error}</Notice>}
@@ -131,6 +137,19 @@ export function BrowserScreen({
                 onClick={() => setEnlarged(true)}
               >
                 <Maximize2 size={16} />
+              </Button>
+            )}
+            {data?.live && browserId && (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-pressed={live}
+                onClick={() => {
+                  setLiveFailed(undefined);
+                  setSnapshots(live);
+                }}
+              >
+                {live ? 'Live' : 'Snapshots'}
               </Button>
             )}
             {capturePaused && (
@@ -149,7 +168,7 @@ export function BrowserScreen({
                   variant="ghost"
                   size="sm"
                   disabled={stoppingBrowser === browserId}
-                  aria-label="Stop Nod"
+                  aria-label="Stop Mute"
                   onClick={() => {
                     const id = browserId;
                     setStoppingBrowser(id);
@@ -166,7 +185,13 @@ export function BrowserScreen({
                 </Button>
               )}
           </div>
-          {currentScreen ? (
+          {live && browserId ? (
+            <BrowserLive
+              browserId={browserId}
+              onFail={setLiveFailed}
+              onPaused={() => setLiveFailed('')}
+            />
+          ) : currentScreen ? (
             <button
               className="screen-preview"
               aria-label="Enlarge browser screen"
@@ -181,7 +206,8 @@ export function BrowserScreen({
             </div>
           )}
         </div>
-        {updated && (
+        {!live && liveFailed && <div className="screen-caption">{liveFailed}</div>}
+        {!live && updated && (
           <div className="screen-caption">
             Updated {formatTime(updated, undefined, { seconds: true })}
           </div>

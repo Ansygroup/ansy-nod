@@ -39,6 +39,7 @@ import { ScheduleRow } from './schedule';
 import { ScheduleIdeas } from '../components/schedule-ideas';
 import { LiveLine } from '../components/live-line';
 import { WorkModel } from '../components/model-choices';
+import { TasksBoard, upcomingSchedules } from './tasks-board';
 
 const icons = {
   queued: Clock,
@@ -109,7 +110,7 @@ function TaskCommands({ id }: { id: string }) {
     <section className="task-commands" aria-label="Workspace commands">
       <p className="task-commands-where">
         <LockKeyhole size={14} aria-hidden="true" />
-        Nod runs these in its isolated workspace. You can view them here.
+        Mute runs these in its isolated workspace. You can view them here.
       </p>
       {data.error ? (
         <Notice>{data.error}</Notice>
@@ -167,7 +168,12 @@ export function TaskCard({ task, live }: { task: Task; live?: Activity }) {
       : taskHeadline(task);
   const showLive = live && (task.status === 'working' || task.status === 'queued') ? live : null;
   return (
-    <article className="task-preview" data-status={task.status} aria-labelledby={headingId}>
+    <article
+      className="task-preview"
+      id={`task-${task.id}`}
+      data-status={task.status}
+      aria-labelledby={headingId}
+    >
       <h2 className="task-preview-heading">
         <button
           type="button"
@@ -417,9 +423,7 @@ export function Scheduled({
   const tasks = usePageData<Task[]>('/api/tasks');
   const open = (tasks.data ?? []).filter((task) => !closed(task));
   const finished = (tasks.data ?? []).filter(closed);
-  const upcoming = (schedules.data ?? [])
-    .filter((schedule) => schedule.enabled && schedule.nextRun)
-    .sort((a, b) => a.nextRun!.localeCompare(b.nextRun!) || a.id.localeCompare(b.id));
+  const upcoming = upcomingSchedules(schedules.data ?? []);
   const inactive = (schedules.data ?? []).filter((schedule) => !upcoming.includes(schedule));
   const inactiveGroup = useRef<HTMLDetailsElement>(null);
   const showInactiveByDefault = upcoming.length === 0;
@@ -430,6 +434,9 @@ export function Scheduled({
     if (hasActiveInactiveSchedule && inactiveGroup.current) inactiveGroup.current.open = true;
   }, [hasActiveInactiveSchedule, showInactiveByDefault]);
   const empty = Boolean(schedules.data && !schedules.data.length);
+  const showBoard = Boolean(
+    schedules.data && tasks.data && (tasks.data.length > 0 || !empty || activity.length > 0),
+  );
   return (
     <div className="content-page secondary-page tasks-page">
       <PlanToast />
@@ -447,6 +454,9 @@ export function Scheduled({
       )}
       {tasks.error && (
         <LoadError what="tasks" refreshing={tasks.refreshing} retry={tasks.refresh} />
+      )}
+      {showBoard && (
+        <TasksBoard tasks={tasks.data ?? []} schedules={schedules.data ?? []} activity={activity} />
       )}
       {open.length > 0 && (
         <div className="saved-plan-list open-task-list">
@@ -495,14 +505,14 @@ export function Scheduled({
               </span>
               <h2 id="schedule-empty-title">Your first schedule</h2>
               <p>
-                Set up a reminder, a regular summary or a check-in. Nod will help you work out what
+                Set up a reminder, a regular summary or a check-in. Mute will help you work out what
                 to do and when.
               </p>
               <NewPlan onAsk={onAsk} />
               <span className="schedule-empty-note">Start with a conversation.</span>
             </section>
           ) : (
-            <p className="muted">No upcoming schedules.</p>
+            !showBoard && <p className="muted">No upcoming schedules.</p>
           )}
           {inactive.length > 0 && (
             <details className="schedule-inactive" ref={inactiveGroup} open={showInactiveByDefault}>

@@ -7,6 +7,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { Job, PgBoss } from 'pg-boss';
 import { z } from 'zod';
 import type {
+  PhoneOffer,
   Schedule,
   ScheduleObservation,
   ScheduleRun,
@@ -21,6 +22,7 @@ import {
   type ModelSelection,
   type WorkUsage,
 } from '../shared/models.ts';
+import { shorten } from '../shared/text.ts';
 import { activeThreadSql } from './history.ts';
 import { waitingTurnSql } from './turn-chain.ts';
 import type { WorkConsumers } from './work-admission.ts';
@@ -124,6 +126,10 @@ export interface ScheduleDependencies {
   validateModel?(choice: ModelSelection): ModelSelection;
   sessionUsage?(sessionIds: string[]): Promise<Record<string, WorkUsage & { unpriced: boolean }>>;
   workPricing?(own: ModelSelection | null): WorkPrice | undefined;
+  phoneOffer?: {
+    offer(): Promise<PhoneOffer | undefined>;
+    saved(client: PoolClient, turnId: string): Promise<void>;
+  };
 }
 
 type WorkPrice = {
@@ -188,8 +194,7 @@ function invalid(message: string) {
 }
 
 function preview(text: string) {
-  const value = Array.from(text.replace(/\s+/g, ' ').trim());
-  return value.length > 160 ? `${value.slice(0, 159).join('').trimEnd()}…` : value.join('');
+  return shorten(text.replace(/\s+/g, ' ').trim(), 160);
 }
 
 function scheduleAnalytics(row: ScheduleRow) {
@@ -364,7 +369,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
 
   async function activeRun(client: Pick<Pool, 'query'>, scheduleId: string) {
     const { rows } = await client.query<NonNullable<Schedule['activeRun']>>(
-      `SELECT u.id AS "turnId",u.status,
+      `SELECT u.id AS "turnId",u.status,u.created_at AS "createdAt",
           (SELECT m.id FROM messages m WHERE u.status='waiting'
             AND m.owner_id=u.owner_id AND m.thread_id=u.thread_id AND m.turn_id=u.id
             AND m.role='assistant' AND m.text<>'' AND m.hidden_at IS NULL AND ${activeThreadSql('m')}
@@ -1194,6 +1199,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
           ],
         )
       ).rows[0]!;
+      if (provenance?.turnId) await dependencies.phoneOffer?.saved(client, provenance.turnId);
       return { row: await enqueue(client, saved, nextOccurrence(saved)), existing: false };
     }, shared);
     const { row, existing } = created;
@@ -1387,7 +1393,11 @@ export function createSchedules(dependencies: ScheduleDependencies) {
           })?.toISOString() ?? null,
       };
     });
-    app.post('/api/schedules', (request) => create(request.body));
+    app.post('/api/schedules', async (request) => {
+      const schedule = await create(request.body);
+      const phoneOffer = await dependencies.phoneOffer?.offer();
+      return phoneOffer ? { ...schedule, phoneOffer } : schedule;
+    });
     app.patch<{ Params: { id: string } }>('/api/schedules/:id', (request) => {
       const { expectedRevision, ...body } = updateSchema
         .extend({ expectedRevision: z.number().int().nonnegative().optional() })

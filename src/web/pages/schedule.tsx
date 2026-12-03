@@ -17,6 +17,8 @@ import { scheduleDate, scheduleLabel } from '../lib/schedules';
 import { useDateFormat } from '../lib/date-format';
 import { DeletePlan } from '../components/delete-plan';
 import { LiveLine } from '../components/live-line';
+import { describeModelFailure } from '../../shared/model-quota';
+import { ModelFailureInline } from '../components/model-failure';
 import { MessageText } from '../components/message';
 import { PauseSwitch, ScheduleEditor, useDirectChange } from '../components/plan-controls';
 import { Button, Loading, Notice } from '../components/ui';
@@ -197,6 +199,7 @@ export function ScheduleRow({
   return (
     <article
       className="schedule-row"
+      id={`schedule-${schedule.id}`}
       data-open={open || undefined}
       data-paused={!schedule.enabled || undefined}
     >
@@ -323,7 +326,7 @@ export function ScheduleRow({
               <Button
                 variant="ghost"
                 size="sm"
-                aria-label={`Ask Nod about ${schedule.title}`}
+                aria-label={`Ask Mute about ${schedule.title}`}
                 onClick={() =>
                   onAsk(
                     `Help me adjust the schedule ${JSON.stringify(schedule.title)}, ${schedule.kind === 'once' && schedule.runAt ? date(schedule.runAt) : scheduleLabel(schedule.cron ?? '', dateFormat)} (${schedule.timeZone}). Ask me what I want to change.`,
@@ -331,7 +334,7 @@ export function ScheduleRow({
                 }
               >
                 <Sparkles size={16} aria-hidden="true" />
-                Ask Nod
+                Ask Mute
               </Button>
               <DeletePlan id={schedule.id} title={schedule.title} />
             </div>
@@ -372,7 +375,12 @@ function ScheduleRunLine({
           {statusLabels[run.status]}
         </span>
         <span className="schedule-run-preview">
-          {run.error ?? run.messagePreview ?? run.observation?.summary ?? ''}
+          {(() => {
+            const failure = run.error ? describeModelFailure(run.error) : undefined;
+            return failure
+              ? `${failure.title} — ${failure.guidance}`
+              : (run.error ?? run.messagePreview ?? run.observation?.summary ?? '');
+          })()}
         </span>
         <span className="schedule-run-cost">
           {typeof run.costUsd === 'number' ? money(run.costUsd) : ''}
@@ -406,7 +414,17 @@ function ScheduleRunDetail({ run, id }: { run: ScheduleRun; id: string }) {
         </span>
       </div>
       {facts.length > 0 && <p className="saved-plan-note">{facts.join(' · ')}</p>}
-      {run.error && <p className="schedule-run-error">{run.error}</p>}
+      {run.error &&
+        (() => {
+          const failure = describeModelFailure(run.error);
+          return failure ? (
+            <div className="schedule-run-error">
+              <ModelFailureInline failure={failure} />
+            </div>
+          ) : (
+            <p className="schedule-run-error">{run.error}</p>
+          );
+        })()}
       {run.observation && (
         <p className="saved-plan-note">
           {run.observation.status === 'verified' ? run.observation.value : 'Source unavailable'} ·{' '}

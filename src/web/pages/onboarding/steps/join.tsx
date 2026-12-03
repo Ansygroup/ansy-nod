@@ -84,7 +84,7 @@ export function Join({ onNext, onBack, nextLabel, updatesEmail, usageShared }: S
                 n8n products.
               </>
             ) : (
-              <>Join the Nod community on Discord or the forum.</>
+              <>Join the Mute community on Discord or the forum.</>
             )}
           </Bubble>,
           <Bubble>
@@ -185,7 +185,7 @@ export function Join({ onNext, onBack, nextLabel, updatesEmail, usageShared }: S
             onClick={() => captureAnalytics('onboarding_community_opened', { channel: 'forum' })}
           >
             <ServiceLogo slug="n8n" logoUrl="/logos/n8n.svg" size={18} />
-            <span>Share ideas and help shape Nod on the forum</span>
+            <span>Share ideas and help shape Mute on the forum</span>
             <ArrowUpRight size={16} aria-hidden="true" />
           </a>
         </div>

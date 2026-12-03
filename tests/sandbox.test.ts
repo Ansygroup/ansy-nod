@@ -43,6 +43,8 @@ import {
   createCommandWorkspace,
   createDockerWorkspace,
   workspaceFile,
+  workspaceListLimits,
+  workspaceListProgram,
 } from '../src/providers/docker/index.ts';
 import { runProcess, serviceEnvironment } from '../src/providers/process.ts';
 import { prepareLocalDirectories } from '../scripts/local-database.ts';
@@ -845,6 +847,160 @@ test('workspace uploads transfer binary chunks atomically and reject symlink dir
     await workspace.dispose();
     await f.close();
     await rm(outside, { recursive: true, force: true });
+  }
+});
+
+test('workspace listings hash files and skip links, kept-out folders and dotfiles', async () => {
+  const f = await local();
+  const outside = await mkdtemp('/tmp/nod-list-outside-');
+  const requests: Array<{ args: string[]; request: Record<string, unknown>; maxBytes?: number }> =
+    [];
+  const workspace = createCommandWorkspace({
+    workspaceRoot: f.directory,
+    instructions: 'fixture',
+    runCommand: async (_id, args, input) => {
+      const request = JSON.parse(input.input!);
+      requests.push({ args, request: { ...request }, maxBytes: input.maxBytes });
+      request.base = f.directory;
+      return f.run(args, { ...input, input: JSON.stringify(request) });
+    },
+  });
+  try {
+    const repo = join(f.directory, 'repo');
+    for (const folder of ['src/deep', 'node_modules/pkg', '.git', 'dist', 'build', 'vendor'])
+      await mkdir(join(repo, folder), { recursive: true });
+    await writeFile(join(repo, 'src/a.ts'), 'export const a = 1;\n');
+    await writeFile(join(repo, 'src/deep/b.ts'), 'synthetic\n');
+    await writeFile(join(repo, 'big.txt'), Buffer.alloc(2048, 97));
+    for (const file of ['node_modules/pkg/i.js', '.git/HEAD', 'dist/o.js', 'build/o.js', '.env'])
+      await writeFile(join(repo, file), 'kept out\n');
+    await writeFile(join(repo, 'vendor/v.js'), 'kept out\n');
+    await writeFile(join(outside, 'private.txt'), 'outside\n');
+    await symlink(outside, join(repo, 'escape'));
+    await symlink(join(repo, 'src/a.ts'), join(repo, 'alias.ts'));
+    const listed = await workspace.listFiles!('fixture', 'repo', { maxFiles: 10, maxBytes: 1024 });
+    const hash = (text: string) => createHash('sha256').update(text).digest('hex');
+    assert.deepEqual(listed, {
+      files: [
+        { path: 'big.txt', size: 2048, tooLarge: true },
+        { path: 'src/a.ts', size: 20, sha256: hash('export const a = 1;\n') },
+        { path: 'src/deep/b.ts', size: 10, sha256: hash('synthetic\n') },
+      ],
+      truncated: false,
+    });
+    assert.deepEqual(requests[0]!.args.slice(0, 3), ['/usr/bin/python3', '-I', '-c']);
+    assert.equal(requests[0]!.args.at(-1), workspaceListProgram);
+    assert.deepEqual(requests[0]!.request, {
+      base: '/workspace/fixture',
+      path: 'repo',
+      maxFiles: 10,
+      maxBytes: 1024,
+    });
+    assert.equal(requests[0]!.maxBytes, 10 * 1200 + 1024);
+    const capped = await workspace.listFiles!('fixture', 'repo', { maxFiles: 2, maxBytes: 1024 });
+    assert.deepEqual(
+      capped.files.map(({ path }) => path),
+      ['big.txt', 'src/a.ts'],
+    );
+    assert.equal(capped.truncated, true);
+    const exact = await workspace.listFiles!('fixture', 'repo/./src/', {
+      maxFiles: 2,
+      maxBytes: 1024,
+    });
+    assert.deepEqual(
+      exact.files.map(({ path }) => path),
+      ['a.ts', 'deep/b.ts'],
+    );
+    assert.equal(exact.truncated, false);
+    assert.equal(requests.at(-1)!.request.path, 'repo/src');
+    await assert.rejects(
+      workspace.listFiles!('fixture', 'repo/escape', { maxFiles: 5, maxBytes: 1024 }),
+      /workspace file operation failed/,
+    );
+    const before = requests.length;
+    for (const path of ['../task-b', '/workspace/task-b', 'repo/../..', 'repo\\src', 'a\0b'])
+      await assert.rejects(
+        workspace.listFiles!('fixture', path, { maxFiles: 5, maxBytes: 1024 }),
+        /inside the task workspace|stay within/,
+      );
+    for (const [maxFiles, maxBytes] of [
+      [0, 1024],
+      [workspaceListLimits.maxFiles + 1, 1024],
+      [5, 0],
+      [5, workspaceListLimits.maxBytes + 1],
+      [1.5, 1024],
+    ])
+      await assert.rejects(
+        workspace.listFiles!('fixture', 'repo', { maxFiles: maxFiles!, maxBytes: maxBytes! }),
+        /limits are invalid/,
+      );
+    assert.equal(requests.length, before);
+  } finally {
+    await workspace.dispose();
+    await f.close();
+    await rm(outside, { recursive: true, force: true });
+  }
+});
+
+test('workspace listings accept only well-formed helper output', async () => {
+  const hash = 'a'.repeat(64);
+  let stdout = '';
+  let exitCode = 0;
+  const paths: unknown[] = [];
+  const workspace = createCommandWorkspace({
+    workspaceRoot: '/synthetic',
+    instructions: 'fixture',
+    runCommand: async (_id, _args, input) => {
+      paths.push(JSON.parse(input.input!).path);
+      return { stdout: Buffer.from(stdout), stderr: Buffer.alloc(0), exitCode };
+    },
+  });
+  const list = () => workspace.listFiles!('fixture', 'repo', { maxFiles: 2, maxBytes: 100 });
+  const line = (entry: unknown) => JSON.stringify(entry) + '\n';
+  try {
+    stdout =
+      line({ path: 'src/a.ts', size: 5, sha256: hash }) +
+      line({ path: 'big.bin', size: 101, tooLarge: true }) +
+      line({ truncated: true });
+    assert.deepEqual(await list(), {
+      files: [
+        { path: 'src/a.ts', size: 5, sha256: hash },
+        { path: 'big.bin', size: 101, tooLarge: true },
+      ],
+      truncated: true,
+    });
+    stdout = '';
+    assert.deepEqual(await list(), { files: [], truncated: false });
+    for (const root of ['', '.', './'])
+      await workspace.listFiles!('fixture', root, { maxFiles: 2, maxBytes: 100 });
+    assert.deepEqual(paths.slice(-3), ['', '', '']);
+    for (const output of [
+      line({ path: '../task-b/a.ts', size: 5, sha256: hash }),
+      line({ path: '/etc/passwd', size: 5, sha256: hash }),
+      line({ path: 'src/.env', size: 5, sha256: hash }),
+      line({ path: 'node_modules/pkg/i.js', size: 5, sha256: hash }),
+      line({ path: 'src//a.ts', size: 5, sha256: hash }),
+      line({ path: 'a.ts', size: 5, sha256: 'not-a-hash' }),
+      line({ path: 'a.ts', size: 101, sha256: hash }),
+      line({ path: 'a.ts', size: 5, tooLarge: true }),
+      line({ path: 'a.ts', size: 101, sha256: hash, tooLarge: true }),
+      line({ path: 'a.ts', size: -1, sha256: hash }),
+      line({ truncated: true }),
+      line({ path: 'a.ts', size: 5, sha256: hash }).repeat(3),
+      line({ path: 'a.ts', size: 5, sha256: hash }).repeat(2) +
+        line({ truncated: true }) +
+        line({ truncated: true }),
+      'not json\n',
+      '[]\n',
+    ]) {
+      stdout = output;
+      await assert.rejects(list(), /listing failed/);
+    }
+    stdout = '';
+    exitCode = 1;
+    await assert.rejects(list(), /workspace file operation failed/);
+  } finally {
+    await workspace.dispose();
   }
 });
 
