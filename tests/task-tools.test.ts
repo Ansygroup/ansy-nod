@@ -729,6 +729,42 @@ test('only a project task sees the project memory tool, and it calls the server'
   assert.ok(limited.tools.some((tool) => tool.name === 'project_memory'));
 });
 
+test('the code graph tool needs a project task with the code graph on', async () => {
+  const project = { ...syntheticTask().taskContext!, project: 'alpha' };
+  const calls: unknown[] = [];
+  const result = await runtimeFixture(
+    async (options, emit) => {
+      await options.tools
+        .find((tool) => tool.name === 'code_graph')!
+        .execute({ action: 'stats', root: 'repo' });
+      emit({ type: 'final', text: 'Synthetic work is done.' });
+    },
+    {
+      taskContext: { ...project, codeGraph: true },
+      manage: async (action, args) => {
+        calls.push([action, args]);
+        return 'Synthetic stats';
+      },
+    },
+  );
+  assert.equal(result.status, 'succeeded');
+  assert.deepEqual(calls, [['code_graph', { action: 'stats', root: 'repo' }]]);
+  for (const overrides of [
+    {},
+    syntheticTask(),
+    { taskContext: project },
+    { taskContext: { ...syntheticTask().taskContext!, codeGraph: true } },
+    { taskContext: { ...project, codeGraph: true, tools: ['read'] } },
+  ]) {
+    const opened = await openedSession(overrides);
+    assert.ok(!opened.tools.some((tool) => tool.name === 'code_graph'));
+  }
+  const limited = await openedSession({
+    taskContext: { ...project, codeGraph: true, tools: ['code_graph'] },
+  });
+  assert.ok(limited.tools.some((tool) => tool.name === 'code_graph'));
+});
+
 test('a limited task is not told to load MCP tools with tool search', async () => {
   const base = {
     history: [],

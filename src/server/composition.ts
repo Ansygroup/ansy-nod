@@ -144,6 +144,9 @@ import { unrestrictedSettings, type UnrestrictedSettings } from './unrestricted.
 import { ensureSelfReview } from './self-review.ts';
 import { createSelfImprovement } from './self-improvement.ts';
 import { createProjectMemory } from './project-memory.ts';
+import { createCodeGraph } from './code-graph.ts';
+import { useCodeGraph } from './code-graph-tool.ts';
+import { typescriptCodeGraphParser } from '../providers/typescript/code-graph-parser.ts';
 import { recordTaskHandoff, taskProject, useProjectMemory } from './task-handoff.ts';
 import { createIdeaSeeker, createProjectResume, createResumeStarter } from './project-resume.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
@@ -1527,6 +1530,9 @@ async function initializeApplication(
     return preparationBlocked();
   };
   const projectMemory = createProjectMemory(pool, ownerId);
+  const codeGraph =
+    process.env.NOD_CODE_GRAPH === 'on' ? createCodeGraph(pool, ownerId) : undefined;
+  const codeGraphParser = typescriptCodeGraphParser();
   const projectResume =
     process.env.NOD_PROJECT_RESUME === 'on' && options.workers !== false
       ? createProjectResume({
@@ -2744,7 +2750,8 @@ async function initializeApplication(
       learnedSkills: learnedSkills.index,
       taskContext: async (turn) => {
         const task = await tasks.context(turn);
-        if (!task?.project || projectResume) return task;
+        if (!task?.project) return task;
+        if (projectResume) return codeGraph ? { ...task, codeGraph: true } : task;
         const { project: _project, ...rest } = task;
         return rest;
       },
@@ -2929,6 +2936,32 @@ async function initializeApplication(
           const target = projectResume && (await taskProject(pool, ownerId, turn.turnId));
           if (!target) throw new Error('Project memory is only for project tasks.');
           return useProjectMemory(projectMemory, target, args);
+        }
+        if (action === 'code_graph') {
+          const target =
+            codeGraph && projectResume && (await taskProject(pool, ownerId, turn.turnId));
+          const taskId =
+            target &&
+            (
+              await pool.query<{ task_id: string | null }>(
+                'SELECT task_id FROM turns WHERE id=$1 AND owner_id=$2',
+                [turn.turnId, ownerId],
+              )
+            ).rows[0]?.task_id;
+          if (!codeGraph || !target || !taskId)
+            throw new Error('The code graph is only for project tasks.');
+          return useCodeGraph(
+            {
+              graph: codeGraph,
+              parser: codeGraphParser,
+              workspace,
+              threadId: turn.threadId,
+              folder: `tasks/${taskId}`,
+              signal,
+            },
+            target.project,
+            args,
+          );
         }
         if (action === 'prepared_list')
           return untrustedBlock('prepared work', JSON.stringify(await proactivity.prepared(args)));
