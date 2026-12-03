@@ -1,6 +1,7 @@
 import type {
   CodeGraphCall,
   CodeGraphImport,
+  CodeGraphImportName,
   CodeGraphParser,
   CodeGraphSymbol,
   CodeGraphSymbolKind,
@@ -11,6 +12,7 @@ import type {
 type Ts = typeof import('typescript');
 type Node = import('typescript').Node;
 type SourceFile = import('typescript').SourceFile;
+type ImportClause = import('typescript').ImportClause;
 
 export const codeGraphMaxBytes = 512 * 1024;
 
@@ -83,6 +85,18 @@ function extract(ts: Ts, source: SourceFile) {
       return calleeName(node.expression);
     return undefined;
   };
+  const importNames = (clause: ImportClause | undefined) => {
+    const names: CodeGraphImportName[] = [];
+    if (!clause) return names;
+    if (clause.name) names.push({ imported: 'default', local: clause.name.text });
+    const bindings = clause.namedBindings;
+    if (bindings && ts.isNamespaceImport(bindings))
+      names.push({ imported: '*', local: bindings.name.text });
+    else if (bindings)
+      for (const item of bindings.elements)
+        names.push({ imported: (item.propertyName ?? item.name).text, local: item.name.text });
+    return names;
+  };
   const within = (name: string | undefined, node: Node) => {
     if (name) enclosing.push(name);
     ts.forEachChild(node, visit);
@@ -91,8 +105,15 @@ function extract(ts: Ts, source: SourceFile) {
   function visit(node: Node): void {
     if (ts.isImportDeclaration(node)) {
       const specifier = literal(node.moduleSpecifier);
-      if (specifier !== undefined)
-        imports.push({ specifier, kind: 'static', line: line(node.getStart(source)) });
+      if (specifier !== undefined) {
+        const names = importNames(node.importClause);
+        imports.push({
+          specifier,
+          kind: 'static',
+          line: line(node.getStart(source)),
+          ...(names.length ? { names } : {}),
+        });
+      }
       return;
     }
     if (ts.isExportDeclaration(node)) {
