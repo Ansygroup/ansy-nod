@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, test } from 'node:test';
 import pg from 'pg';
 import { createProjectMemory, type ProjectMemoryEntry } from '../src/server/project-memory.ts';
+import { projectWiki, wikiLinkTarget, wikiText } from '../src/server/project-wiki.ts';
 import {
   createIdeaSeeker,
   createProjectResume,
@@ -767,3 +768,83 @@ describe(
     });
   },
 );
+
+function wikiEntry(input: Partial<ProjectMemoryEntry> & Pick<ProjectMemoryEntry, 'kind'>) {
+  const at = '2026-01-01T00:00:00.000Z';
+  return {
+    id: randomUUID(),
+    project: 'alpha',
+    title: 'Synthetic entry',
+    body: '',
+    status: input.kind === 'task' || input.kind === 'idea' ? 'open' : null,
+    blockedBy: null,
+    priority: 0,
+    source: null,
+    refId: null,
+    wakeAt: null,
+    createdAt: at,
+    updatedAt: at,
+    ...input,
+  } satisfies ProjectMemoryEntry;
+}
+
+test('the wiki export is one page with an index and a section per kind', () => {
+  const task = wikiEntry({ kind: 'task', title: 'Ship the synthetic page', priority: 3 });
+  const reflection = wikiEntry({
+    kind: 'reflection',
+    title: 'The synthetic page shipped',
+    body: 'Synthetic notes',
+    refId: task.id,
+    source: 'handoff',
+  });
+  const fact = wikiEntry({ kind: 'fact', title: 'Uses a static build', refId: 'task-7' });
+  const other = wikiEntry({ kind: 'fact', title: 'Other project fact', project: 'beta' });
+  const page = projectWiki('alpha', [task, reflection, fact, other], {
+    now: new Date('2026-02-01T00:00:00.000Z'),
+  });
+  assert.ok(
+    page.startsWith(
+      '---\nproject: alpha\nexported: 2026-02-01T00:00:00.000Z\nentries: 3\ntruncated: false\n---\n\n# alpha\n\n## Index\n',
+    ),
+  );
+  assert.ok(page.includes(`### ${task.id}`));
+  assert.ok(page.includes(`- Links to: [[#${task.id}|task ${task.id.slice(0, 8)}]]`));
+  assert.ok(
+    page.includes(`- Linked from: [[#${reflection.id}|reflection ${reflection.id.slice(0, 8)}]]`),
+  );
+  assert.ok(page.includes('- Ref: task-7'));
+  assert.ok(page.includes('```text\nSynthetic notes\n```'));
+  assert.ok(!page.includes('Other project fact'));
+  assert.ok(page.indexOf('## Tasks') < page.indexOf('## Facts'));
+  assert.ok(page.indexOf('## Facts') < page.indexOf('## Reflections'));
+  assert.equal(wikiLinkTarget(fact), undefined);
+  assert.equal(wikiLinkTarget(reflection), task.id);
+  assert.match(projectWiki('alpha', []), /entries: 0[\s\S]*- No entries yet\./);
+  assert.throws(() => projectWiki('Not a key', []));
+});
+
+test('the wiki export escapes entry text so it cannot add links or frontmatter', () => {
+  const hostile = wikiEntry({
+    kind: 'idea',
+    title: '[[Secret page]] #tag <b>x</b> %%hidden%% ^block',
+    body: '---\nproject: beta\n---\n````\n[[Escaped]]\n```',
+    source: '[[x]]\n## Heading',
+  });
+  const page = projectWiki('alpha', [hostile], { bodyLimit: 1000, truncated: true });
+  const outside = page.split('`````text')[0]!;
+  assert.ok(!outside.includes('[[Secret'));
+  assert.ok(!outside.includes('<b>'));
+  assert.ok(!outside.includes('\n## Heading'));
+  assert.ok(outside.includes('\\[\\[Secret page\\]\\]'));
+  assert.equal(page.match(/^---$/gm)?.length, 4);
+  assert.ok(page.startsWith('---\nproject: alpha\n'));
+  assert.ok(page.includes('truncated: true'));
+  assert.ok(page.includes('`````text\n---\nproject: beta'));
+  assert.ok(page.trimEnd().endsWith('`````'));
+  assert.equal(wikiText('a\nb\u2028c'), 'a b c');
+  const long = wikiEntry({ kind: 'fact', body: 'x'.repeat(30) });
+  const cut = projectWiki('alpha', [long], { bodyLimit: 10 });
+  assert.ok(cut.includes('- Body: first 10 of 30 characters'));
+  assert.ok(cut.includes(`\n${'x'.repeat(10)}\n`));
+  assert.ok(!cut.includes('x'.repeat(11)));
+});
