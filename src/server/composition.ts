@@ -164,7 +164,6 @@ import type { TrustBasis } from './trust-basis.ts';
 import {
   validateInstructionRevision,
   validateScheduledInstructions,
-  type InstructionRevision,
 } from './owner-instructions.ts';
 import { localArtifacts } from './artifacts.ts';
 import { memoryFileName, memoryMarkdown } from '../shared/memory-export.ts';
@@ -193,12 +192,7 @@ import { createDocumentation } from './documentation.ts';
 import { initializeDatabase, pool } from './db.ts';
 import { events, refresh } from './events.ts';
 import { createIntegrations } from './integrations.ts';
-import {
-  calendarEventTarget,
-  gmailDraftTarget,
-  gmailMessageTarget,
-  isCalendarEventChange,
-} from './action-presentation.ts';
+import { createApprovalTargetVerifier } from './approval-targets.ts';
 import {
   createErrorRedactor,
   createCommandRedactor,
@@ -209,7 +203,7 @@ import {
 import { createLedger, limitsInput, spendingLimitReached } from './ledger.ts';
 import { createLanes, laneAgent, laneComputer, liveCallLane } from './lanes.ts';
 import { createActivityLog } from './activity-log.ts';
-import { actionTarget, objectIds, recordedTitle } from './action-presentation.ts';
+import { actionTarget, objectIds } from './action-presentation.ts';
 import { usageFileName, usagePdf } from './usage-report.ts';
 import { buildFeedbackReport, type FeedbackReportOptions } from './bug-report.ts';
 import { registerFeedback } from './feedback.ts';
@@ -1724,6 +1718,16 @@ async function initializeApplication(
       });
     return feedbackDrafts;
   };
+  let trust!: ReturnType<typeof createTrust>;
+  const approvalTargets = createApprovalTargetVerifier({
+    pool,
+    ownerId,
+    getTrust: () => trust,
+    integrations,
+    discovered,
+    ledger,
+    safeIntegrationFailure,
+  });
   const approvals = await createApprovals(
     async (action, args, provenance) => {
       if (
@@ -1827,234 +1831,9 @@ async function initializeApplication(
                     ? personal.manage(action.slice('NOD_'.length), args, provenance)
                     : (async () => {
                         integrations.serviceWait('action', action);
-                        const savedBinding = provenance.details?.verifiedBinding;
-                        const verifiedBinding =
-                          typeof savedBinding === 'string' ? savedBinding : undefined;
-                        if (
-                          (action === 'CONNECTED_HTTP' || action === 'CONNECTED_MCP_CALL') &&
-                          !verifiedBinding
-                        )
-                          throw Object.assign(
-                            new Error(
-                              'The connected app confirmation has no saved account binding. Ask for this action again.',
-                            ),
-                            { notRun: true },
-                          );
-                        if (action === 'GMAIL_DELETE_MESSAGE' || action === 'GMAIL_DELETE_DRAFT') {
-                          const currentBinding = await integrations
-                            .binding(String(args.connectionId ?? ''))
-                            .catch((error: unknown) => {
-                              throw Object.assign(
-                                new Error(
-                                  `Mute could not check the selected Gmail account for deletion: ${safeIntegrationFailure(error)}`,
-                                ),
-                                { notRun: true },
-                              );
-                            });
-                          if (!verifiedBinding || currentBinding !== verifiedBinding)
-                            throw Object.assign(
-                              new Error('The selected Gmail account changed after confirmation.'),
-                              { notRun: true },
-                            );
-                          if (action === 'GMAIL_DELETE_DRAFT') {
-                            const draftId = args.draft_id;
-                            const savedMessageId = provenance.details?.verifiedDraftMessageId;
-                            if (
-                              typeof draftId !== 'string' ||
-                              !draftId.trim() ||
-                              typeof savedMessageId !== 'string' ||
-                              !savedMessageId.trim()
-                            )
-                              throw Object.assign(
-                                new Error(
-                                  'The Gmail draft confirmation is missing its verified target.',
-                                ),
-                                { notRun: true },
-                              );
-                            const readArgs = {
-                              connectionId: args.connectionId,
-                              draft_id: draftId,
-                              format: 'metadata',
-                              ...(typeof args.user_id === 'string'
-                                ? { user_id: args.user_id }
-                                : {}),
-                            };
-                            const readVerdict = await trust
-                              .check(
-                                { threadId: provenance.threadId, turnId: provenance.turnId },
-                                'GMAIL_GET_DRAFT',
-                                readArgs,
-                                provenance.signal,
-                              )
-                              .catch((error: unknown) => {
-                                throw Object.assign(
-                                  new Error(
-                                    `Mute could not recheck permission to read the Gmail draft before deletion: ${safeIntegrationFailure(error)}`,
-                                  ),
-                                  { notRun: true },
-                                );
-                              });
-                            if (readVerdict.confirm)
-                              throw Object.assign(
-                                new Error(
-                                  'Mute could not authorize a fresh Gmail draft read before deletion.',
-                                ),
-                                { notRun: true },
-                              );
-                            const current = await integrations
-                              .execute(
-                                ownerId,
-                                'GMAIL_GET_DRAFT',
-                                readArgs,
-                                { threadId: provenance.threadId, turnId: provenance.turnId },
-                                provenance.signal,
-                                verifiedBinding,
-                                'read',
-                              )
-                              .catch((error: unknown) => {
-                                throw Object.assign(
-                                  new Error(
-                                    `Mute could not recheck the Gmail draft before deletion: ${safeIntegrationFailure(error)}`,
-                                  ),
-                                  { notRun: true },
-                                );
-                              });
-                            await ledger
-                              .action(provenance.turnId, 'GMAIL_GET_DRAFT', readVerdict.basis)
-                              .catch((error: unknown) => {
-                                throw Object.assign(
-                                  new Error(
-                                    `Mute could not record the Gmail draft read before deletion: ${safeIntegrationFailure(error)}`,
-                                  ),
-                                  { notRun: true },
-                                );
-                              });
-                            const currentTarget = gmailDraftTarget(current, draftId);
-                            if (!currentTarget)
-                              throw Object.assign(
-                                new Error(
-                                  'Mute could not verify the Gmail draft before deletion. Ask again before deleting it.',
-                                ),
-                                { notRun: true },
-                              );
-                            if (currentTarget.messageId !== savedMessageId)
-                              throw Object.assign(
-                                new Error(
-                                  'The Gmail draft changed after confirmation. Ask again before deleting it.',
-                                ),
-                                { notRun: true },
-                              );
-                          }
-                        }
                         const turn = { threadId: provenance.threadId, turnId: provenance.turnId };
-                        let validateCalendar: (() => Promise<void>) | undefined;
-                        if (isCalendarEventChange(action)) {
-                          const origin = await turnOrigin(provenance.turnId);
-                          const saved = provenance.details?.target;
-                          const revision = provenance.details?.verifiedCalendarRevision;
-                          const instruction = z
-                            .object({
-                              rules: z.string(),
-                              standingInstruction: z.string().optional(),
-                              chat: z
-                                .object({ threadId: z.uuid(), id: z.uuid() })
-                                .strict()
-                                .optional(),
-                              task: z
-                                .object({ id: z.uuid(), revision: z.number().int().nonnegative() })
-                                .strict()
-                                .optional(),
-                            })
-                            .strict()
-                            .safeParse(provenance.details?.verifiedInstructionRevision);
-                          if (
-                            !origin ||
-                            !verifiedBinding ||
-                            typeof revision !== 'string' ||
-                            !/^[a-f0-9]{64}$/.test(revision) ||
-                            !instruction.success ||
-                            (origin.source === 'event' &&
-                              instruction.data.standingInstruction === undefined) ||
-                            (origin.source === 'schedule' && !origin.scheduleInstruction) ||
-                            !saved ||
-                            typeof saved !== 'object' ||
-                            Array.isArray(saved) ||
-                            (saved as Record<string, unknown>).eventId !== args.event_id
-                          )
-                            throw Object.assign(
-                              new Error(
-                                'This Calendar confirmation has no verified event. Ask again before changing it.',
-                              ),
-                              { notRun: true },
-                            );
-                          try {
-                            validateCalendar = () =>
-                              transaction(
-                                async (client) => {
-                                  if ((await lockThread(client)).id !== provenance.threadId)
-                                    throw Object.assign(
-                                      new Error('This Calendar conversation is no longer active.'),
-                                      { notRun: true },
-                                    );
-                                  await withTurnLock(
-                                    turnLock,
-                                    async () => {
-                                      if (origin.source === 'schedule')
-                                        validateScheduledInstructions(origin.scheduleInstruction);
-                                      await validateInstructionRevision(
-                                        client,
-                                        ownerId,
-                                        instruction.data,
-                                      );
-                                      if (
-                                        (await integrations.binding(
-                                          String(args.connectionId),
-                                          client,
-                                        )) !== verifiedBinding
-                                      )
-                                        throw Object.assign(
-                                          new Error(
-                                            'The selected Calendar account changed after confirmation.',
-                                          ),
-                                          { notRun: true },
-                                        );
-                                    },
-                                    client,
-                                  );
-                                },
-                                pool,
-                                provenance.signal,
-                              );
-                            await validateCalendar();
-                            const readWork =
-                              (await turnOrigin(provenance.turnId))?.source === 'user'
-                                ? 'read'
-                                : 'background';
-                            const current = await readCalendarTarget(
-                              turn,
-                              args,
-                              verifiedBinding,
-                              provenance.signal,
-                              readWork,
-                            );
-                            if (
-                              current.revision !== revision ||
-                              !isDeepStrictEqual(current.target, saved)
-                            )
-                              throw new Error(
-                                'The Calendar event changed after confirmation. Ask again before changing it.',
-                              );
-                            await validateCalendar();
-                          } catch (error) {
-                            const failed = provenance.signal?.aborted
-                              ? provenance.signal.reason
-                              : error;
-                            throw Object.assign(
-                              failed instanceof Error ? failed : new Error(String(failed)),
-                              { notRun: true },
-                            );
-                          }
-                        }
+                        const { verifiedBinding, validateCalendar } =
+                          await approvalTargets.verifyConfirmedTarget(action, args, provenance);
                         const ready = hasWorkspaceFiles(args)
                           ? await integrations
                               .prepare(ownerId, action, args, turn, provenance.signal)
@@ -2071,13 +1850,7 @@ async function initializeApplication(
                           ready,
                           turn,
                           provenance.signal,
-                          action === 'GMAIL_DELETE_MESSAGE' ||
-                            action === 'GMAIL_DELETE_DRAFT' ||
-                            action === 'CONNECTED_MCP_CALL' ||
-                            action === 'CONNECTED_HTTP' ||
-                            isCalendarEventChange(action)
-                            ? verifiedBinding
-                            : undefined,
+                          verifiedBinding,
                           validateCalendar,
                         );
                         await ledger.action(
@@ -2384,10 +2157,10 @@ async function initializeApplication(
         : adapters.classificationCurator
           ? ledger.curator(adapters.classificationCurator)
           : curator;
-  const trust = createTrust({
+  trust = createTrust({
     pool,
     ownerId,
-    review: async (instructions, input, signal, question) => {
+    review: async (instructions, input, signal, question, responseSchema) => {
       if (question) {
         const values = question.choices.map(({ value }) => JSON.stringify(value)).join(', ');
         instructions +=
@@ -2396,7 +2169,7 @@ async function initializeApplication(
             : `\nReply with only JSON with one property, ${JSON.stringify(question.name)}. Its value must be one of: ${values}.`;
       }
       return trustCurator.configured
-        ? trustCurator.curate({ task: 'review', instructions, input }, signal)
+        ? trustCurator.curate({ task: 'review', instructions, input, responseSchema }, signal)
         : undefined;
     },
     ...(adapters.trustModel === 'decision' && adapters.trustDecisions
@@ -2404,65 +2177,6 @@ async function initializeApplication(
       : {}),
     ...(unrestricted ? { unrestricted: { enabled: true } } : {}),
   });
-  async function readCalendarTarget(
-    turn: TurnRef,
-    args: Record<string, unknown>,
-    binding: string,
-    signal: AbortSignal | undefined,
-    work: 'read' | 'background',
-  ) {
-    const eventId = args.event_id;
-    const calendarId = args.calendar_id ?? 'primary';
-    if (
-      typeof eventId !== 'string' ||
-      !eventId.trim() ||
-      typeof calendarId !== 'string' ||
-      !calendarId.trim()
-    )
-      throw new Error('Mute cannot identify the Calendar event proposed for change.');
-    const readAction = 'GOOGLECALENDAR_EVENTS_GET';
-    const readArgs = {
-      connectionId: args.connectionId,
-      calendar_id: calendarId,
-      event_id: eventId,
-      max_attendees: 1,
-    };
-    await integrations.assertOffered(ownerId, readAction, signal);
-    const verdict = await trust.check(turn, readAction, readArgs, signal);
-    if (verdict.confirm)
-      throw new Error(
-        verdict.reason === 'rule'
-          ? 'Your rules require confirmation before reading this Calendar event, so Mute did not identify it or propose a change.'
-          : 'Mute could not authorize the Calendar read needed to identify this event, so it did not propose a change.',
-      );
-    let observed: unknown;
-    try {
-      observed = await integrations.execute(
-        ownerId,
-        readAction,
-        readArgs,
-        turn,
-        signal,
-        binding,
-        work,
-      );
-    } catch (error) {
-      signal?.throwIfAborted();
-      throw new Error(
-        `The Calendar event read failed: ${safeIntegrationFailure(error)} Mute did not change the event.`,
-      );
-    }
-    if ((await integrations.binding(String(args.connectionId ?? ''))) !== binding)
-      throw new Error('The selected Calendar account changed while Mute read the event.');
-    const target = calendarEventTarget(observed, eventId);
-    if (!target)
-      throw new Error(
-        'Mute cannot verify the Calendar event, its dates and its version, so it did not propose or make a change.',
-      );
-    await ledger.action(turn.turnId, readAction, verdict.basis);
-    signal?.throwIfAborted();
-    return target;
-  }
   const observations = createObservationSources(
     [
       createConnectionSources({
@@ -3364,165 +3078,30 @@ async function initializeApplication(
             : undefined;
         const verdict = await trust.check(turn, action, resolved ?? args, options.signal);
         const prepared = resolved ?? (await prepare());
-        let connected = http;
-        let targetBinding: string | undefined;
-        let verifiedCalendarRevision: string | undefined;
-        let verifiedInstructionRevision: InstructionRevision | undefined;
-        const prepareConfirmation = async () => {
-          connected ??=
-            action === 'CONNECTED_MCP_CALL'
-              ? await discovered.approvalDetails(action, prepared, options.signal)
-              : undefined;
-          const account =
-            !connected && typeof prepared.connectionId === 'string'
-              ? (await integrations.list(ownerId, { refresh: false })).find(
-                  (item) => item.connectionId === prepared.connectionId,
-                )
-              : undefined;
-          const path = account?.accessPaths?.find((item) => item.id === prepared.pathId);
-          let target:
-            | ReturnType<typeof gmailMessageTarget>
-            | NonNullable<ReturnType<typeof calendarEventTarget>>['target']
-            | {
-                draftId: string;
-                subject?: string;
-                from?: string;
-                to?: string;
-                cc?: string;
-                bcc?: string;
-              };
-          let verifiedDraftMessageId: string | undefined;
-          const deletingDraft = action === 'GMAIL_DELETE_DRAFT';
-          if (action === 'GMAIL_DELETE_MESSAGE' || deletingDraft) {
-            const itemId = deletingDraft ? prepared.draft_id : prepared.message_id;
-            const item = deletingDraft ? 'draft' : 'message';
-            const connectionId = prepared.connectionId;
-            if (typeof itemId !== 'string' || !itemId.trim() || typeof connectionId !== 'string')
-              throw new Error(`Mute cannot identify the Gmail ${item} proposed for deletion.`);
-            targetBinding = await integrations.binding(connectionId);
-            if (!targetBinding)
-              throw new Error('The selected Gmail account is no longer available for deletion.');
-            let boundAccountId: unknown;
-            try {
-              boundAccountId = JSON.parse(targetBinding)[0];
-            } catch {}
-            if (!account?.accountId || account.accountId !== boundAccountId)
-              throw new Error('The selected Gmail account changed before deletion was proposed.');
-            const readAction = deletingDraft
-              ? 'GMAIL_GET_DRAFT'
-              : 'GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID';
-            const metadataArgs = {
-              connectionId,
-              format: 'metadata',
-              ...(deletingDraft ? { draft_id: itemId } : { message_id: itemId }),
-              ...(typeof prepared.user_id === 'string' ? { user_id: prepared.user_id } : {}),
-            };
-            const readVerdict = await trust.check(turn, readAction, metadataArgs, options.signal);
-            if (readVerdict.confirm)
-              throw new Error(
-                readVerdict.reason === 'rule'
-                  ? `Your rules require confirmation before reading this Gmail ${item}, so Mute did not identify it or propose deletion. Allow this read in your rules before asking to delete it.`
-                  : deletingDraft
-                    ? 'Mute could not authorize the Gmail draft read needed to identify this draft, so it did not propose deletion.'
-                    : 'Mute could not authorize the Gmail metadata read needed to identify this message, so it did not propose deletion.',
-              );
-            let observed: unknown;
-            try {
-              observed = await integrations.execute(
-                ownerId,
-                readAction,
-                metadataArgs,
-                turn,
-                options.signal,
-                targetBinding,
-                readWork,
-              );
-            } catch (error) {
-              options.signal?.throwIfAborted();
-              throw new Error(
-                `The Gmail ${deletingDraft ? 'draft' : 'metadata'} read failed: ${safeIntegrationFailure(error)} Mute did not ask for approval or delete the ${item}.`,
-              );
-            }
-            await ledger.action(turn.turnId, readAction, readVerdict.basis);
-            if (deletingDraft) {
-              const draft = gmailDraftTarget(observed, itemId);
-              if (draft) {
-                const { messageId, ...visible } = draft;
-                verifiedDraftMessageId = messageId;
-                target = visible;
-              }
-            } else target = gmailMessageTarget(observed, itemId);
-            if (!target)
-              throw new Error(
-                `Mute cannot verify which Gmail ${item} this would delete, so it did not ask for approval or delete it.`,
-              );
-          }
-          if (isCalendarEventChange(action)) {
-            const connectionId = prepared.connectionId;
-            if (typeof connectionId !== 'string')
-              throw new Error('Mute cannot identify the Calendar account proposed for change.');
-            targetBinding = await integrations.binding(connectionId);
-            let boundAccountId: unknown;
-            try {
-              boundAccountId = targetBinding && JSON.parse(targetBinding)[0];
-            } catch {}
-            if (!targetBinding || !account?.accountId || account.accountId !== boundAccountId)
-              throw new Error(
-                'The selected Calendar account changed before the change was proposed.',
-              );
-            const current = await readCalendarTarget(
-              turn,
-              prepared,
-              targetBinding,
-              options.signal,
-              readWork,
-            );
-            target = current.target;
-            verifiedCalendarRevision = current.revision;
-            verifiedInstructionRevision = verdict.instructionRevision;
-          }
-          const earlierActions = await ledger.earlierActions(
-            turn.threadId,
-            objectIds(prepared, ''),
-          );
-          return {
-            ...(earlierActions.length
-              ? {
-                  earlierActions: earlierActions.map((earlier) => ({
-                    action: recordedTitle(earlier.action),
-                    target: earlier.target,
-                  })),
-                }
-              : {}),
-            ...(verdict.confirm ? { reason: verdict.reason } : {}),
-            ...(account
-              ? {
-                  account: {
-                    name: account.name,
-                    identity: account.accountEmail ?? account.accountName,
-                    ...(path ? { method: path.kind, endpoint: path.endpoint } : {}),
-                  },
-                }
-              : {}),
-            ...(connected ?? {}),
-            ...(target ? { target } : {}),
-            ...(targetBinding ? { verifiedBinding: targetBinding } : {}),
-            ...(verifiedCalendarRevision ? { verifiedCalendarRevision } : {}),
-            ...(verifiedInstructionRevision ? { verifiedInstructionRevision } : {}),
-            ...(verifiedDraftMessageId ? { verifiedDraftMessageId } : {}),
-          };
-        };
+        const confirmationSession = approvalTargets.createConfirmationSession({
+          turn,
+          action,
+          prepared,
+          verdict,
+          readWork,
+          signal: options.signal,
+          httpDetails: http,
+        });
         const result = await approvals.request(turn, action, prepared, {
           allowed: !verdict.confirm,
           admit: options.admit,
           signal: options.signal,
           validate: async (client) => {
-            if (verifiedInstructionRevision)
-              await validateInstructionRevision(client, ownerId, verifiedInstructionRevision);
+            if (confirmationSession.verifiedInstructionRevision)
+              await validateInstructionRevision(
+                client,
+                ownerId,
+                confirmationSession.verifiedInstructionRevision,
+              );
             if (
-              connected &&
+              confirmationSession.connected &&
               (await discovered.binding(String(prepared.connectionId), client)) !==
-                connected.verifiedBinding
+                confirmationSession.connected.verifiedBinding
             )
               throw Object.assign(
                 new Error(
@@ -3538,7 +3117,7 @@ async function initializeApplication(
               prepared,
               turn,
               options.signal,
-              connected?.verifiedBinding ?? targetBinding,
+              confirmationSession.executionBinding,
               !verdict.confirm && verdict.basis.kind === 'read' ? readWork : 'action',
             );
             await ledger.action(
@@ -3551,7 +3130,7 @@ async function initializeApplication(
             return result;
           },
           details: verdict.confirm ? { reason: verdict.reason } : {},
-          prepareConfirmation,
+          prepareConfirmation: confirmationSession.prepareConfirmation,
         });
         return result;
       },
