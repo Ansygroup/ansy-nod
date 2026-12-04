@@ -62,6 +62,7 @@ import type { ReplyDelivery, Turn } from './turn.ts';
 import type { ExecutionScope, WorkspaceCommandRecord } from '../shared/execution.ts';
 import type { MemoryBrief } from '../ports/memory-recall.ts';
 import { delimit } from './untrusted.ts';
+import { readReceipt, receiptInstruction, refusedAnswer } from './subagent-receipt.ts';
 
 const imageBytes = (5 * 1024 * 1024 * 3) / 4;
 const invalidToolCall =
@@ -1217,6 +1218,7 @@ export function createAgentRuntime(dependencies: {
         let partialFresh = false;
         let draftFresh = false;
         const childFindings: string[] = [];
+        const childCommands: string[] = [];
         let failure: string | undefined;
         let incomplete = false;
         let completed = false;
@@ -1248,6 +1250,17 @@ export function createAgentRuntime(dependencies: {
             : '') ||
           partialAnswer.trim() ||
           draftText.trim();
+        const closeWith = async (delivered: string, fallback: string) => {
+          const checked = readReceipt(delivered, {
+            roots: [childPath, workspace.path],
+            commands: childCommands,
+          });
+          if (checked.accepted) return delivered;
+          await context
+            .emit('receipt_refused', `${title}: ${checked.reason}`, { execution: source })
+            .catch(() => {});
+          return delivered ? refusedAnswer(checked.reason, delivered) : fallback;
+        };
         const childTool = sandboxTool(source, childPath);
         const childTimeoutMs = 45_000;
         let childTimedOut = false;
@@ -1294,9 +1307,14 @@ export function createAgentRuntime(dependencies: {
               if (capped) return spent();
               partialFresh = false;
               draftFresh = false;
-              const result = await childTool(name, params, run, options);
-              recordFinding(name, result);
-              return result;
+              const command = (params as { command?: unknown } | undefined)?.command;
+              try {
+                const result = await childTool(name, params, run, options);
+                recordFinding(name, result);
+                return result;
+              } finally {
+                if (name === 'bash' && typeof command === 'string') childCommands.push(command);
+              }
             },
             shouldStop: (results) => {
               if (stopped || overBudget() || childProgress.stopped(results) || capped) return true;
@@ -1336,17 +1354,18 @@ export function createAgentRuntime(dependencies: {
           children.add(child);
           assertActive();
           await child.prompt(
-            `${currentUserTime(context.timeZone)}\nYou are a subagent doing one part of the owner's request: ${title}\n${instruction}\nBe fast and focused: you have at most ${maxChildSteps} tool steps and ${Math.round(childTimeoutMs / 1000)} seconds. Use web_search, fetch_content or a few targeted browser steps; if a site blocks you or takes more than 2–3 tries, report what you found so far instead of looping. Your working directory is ${childPath}. Write new files there. The shared workspace is ${workspace.path}. Give complete file paths in your answer. Return any question or browser blocker to the parent agent. Do not hand your browser to the owner. Your final answer goes back to the parent agent, so include every result it needs.`,
+            `${currentUserTime(context.timeZone)}\nYou are a subagent doing one part of the owner's request: ${title}\n${instruction}\nBe fast and focused: you have at most ${maxChildSteps} tool steps and ${Math.round(childTimeoutMs / 1000)} seconds. Use web_search, fetch_content or a few targeted browser steps; if a site blocks you or takes more than 2–3 tries, report what you found so far instead of looping. Your working directory is ${childPath}. Write new files there. The shared workspace is ${workspace.path}. Give complete file paths in your answer. Return any question or browser blocker to the parent agent. Do not hand your browser to the owner. Your final answer goes back to the parent agent, so include every result it needs.\n${receiptInstruction(childPath, workspace.path)}`,
             [],
           );
           const childFailure = childProgress.failure(dependencies.redactError ?? String);
           if (childFailure) throw childFailure;
           if (childTimedOut && !stopped) {
             completed = true;
-            return (
-              collectedAnswer() ||
-              `Timed out after ${Math.round(childTimeoutMs / 1000)}s while working on "${title}". Use what other subagents found or try one quick lookup.`
+            const closed = await closeWith(
+              collectedAnswer(),
+              `Timed out after ${Math.round(childTimeoutMs / 1000)}s while working on "${title}". Use what other subagents found or try one quick lookup.`,
             );
+            return closed;
           }
           if (failure) throw new Error(`The subagent model request failed: ${failure}`);
           if (incomplete) throw new Error('The subagent response was incomplete.');
@@ -1368,7 +1387,7 @@ export function createAgentRuntime(dependencies: {
             .catch(() => {});
         }
         signal.throwIfAborted();
-        return collectedAnswer() || 'The subagent finished without an answer.';
+        return closeWith(collectedAnswer(), 'The subagent finished without an answer.');
       };
       const tools = bind(
         {
