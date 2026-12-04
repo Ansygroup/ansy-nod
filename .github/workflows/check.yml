@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -33,10 +36,53 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
       - run: pnpm run lint
-      - run: pnpm test
-      - name: Postgres tests
-        run: pnpm exec tsx --test tests/lanes.test.ts tests/project-memory.test.ts tests/task-tools.test.ts tests/code-graph.test.ts
+      - name: Tests with database
         env:
           TEST_DATABASE_URL: postgresql://nod:nod_ci@localhost:5432/nod_test
+          MAX_SKIPPED: "20"
+        run: |
+          pnpm exec tsx --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=test-results.tap tests/*.test.ts
+          grep -E '^# (tests|pass|fail|cancelled|skipped) ' test-results.tap
+          skipped=$(sed -n 's/^# skipped //p' test-results.tap)
+          if [ "$skipped" -gt "$MAX_SKIPPED" ]; then echo "::error::$skipped tests skipped, limit $MAX_SKIPPED"; exit 1; fi
       - run: bash scripts/test-parallel.sh
       - run: node scripts/perf-report.mjs --runs 1
+
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start Mute with docker compose
+        run: |
+          nohup pnpm start > mute.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 240); do
+            grep -q 'is ready at' mute.log && break
+            kill -0 "$pid" 2>/dev/null || { echo "::error::pnpm start exited early"; exit 1; }
+            sleep 5
+          done
+          grep -q 'is ready at' mute.log || { echo "::error::Mute did not report ready"; exit 1; }
+          docker compose ps
+          ui=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4310/)
+          api=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4310/api/health)
+          echo "UI $ui, /api/health without access key $api"
+          test "$ui" = 200
+          test "$api" = 401
+      - name: Logs on failure
+        if: failure()
+        run: |
+          sed -E 's/#access=[^[:space:]]+/#access=REMOVED/g' mute.log || true
+          docker compose logs --no-color | tail -n 200 || true
+      - name: Stop and remove
+        if: always()
+        run: docker compose down -v
+
+# retry run after e2e timeout
