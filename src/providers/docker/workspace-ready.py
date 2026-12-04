@@ -180,7 +180,7 @@ def text(report):
 
 
 def main():
-    parser = argparse.ArgumentParser(prog='nod-ready', description='Check what this Nod workspace can do right now.')
+    parser = argparse.ArgumentParser(prog='nod-ready', description='Check what this Mute workspace can do right now.')
     parser.add_argument('--json', action='store_true', help='print JSON')
     parser.add_argument('--offline', action='store_true', help='skip the internet check')
     parser.add_argument('--timeout', type=float, default=3.0, help='seconds per internet check')

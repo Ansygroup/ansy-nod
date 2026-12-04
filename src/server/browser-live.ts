@@ -61,7 +61,7 @@ export function registerBrowserLive(
       release();
       controller.abort();
       return reply.code(409).send({
-        error: error instanceof Error ? error.message : "Nod's browser is not showing a page.",
+        error: error instanceof Error ? error.message : "Mute's browser is not showing a page.",
       });
     } finally {
       clearTimeout(opening);

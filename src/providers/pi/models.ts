@@ -260,7 +260,7 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
     }
     const token = tokenSchema.parse(await response.json());
     if (!token.scope.split(/\s+/).includes(planScope))
-      throw new ModelAuthError('Allow Nod to use your ChatGPT plan, then try again.', true);
+      throw new ModelAuthError('Allow Mute to use your ChatGPT plan, then try again.', true);
     return token;
   }
   function definition(model: Model<Api>): ModelDefinition {
@@ -767,7 +767,7 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
       }
       if (!workspaces.data.length)
         throw new ModelAuthError(
-          'Nod couldn’t discover a workspace for this key. Enter its Workspace ID from the Claude Console.',
+          'Mute couldn’t discover a workspace for this key. Enter its Workspace ID from the Claude Console.',
         );
       if (workspaces.has_more || workspaces.data.length !== 1)
         throw new ModelWorkspaceSelectionError(
@@ -1192,10 +1192,10 @@ export async function createPiModelRuntime(
       return [{ providerId: provider, type: subscription ? 'oauth' : 'api_key' }];
     },
     async modify() {
-      throw new Error('Model credentials are managed by Nod.');
+      throw new Error('Model credentials are managed by Mute.');
     },
     async delete() {
-      throw new Error('Model credentials are managed by Nod.');
+      throw new Error('Model credentials are managed by Mute.');
     },
   };
   const runtime = await ModelRuntime.create({
