@@ -28,6 +28,15 @@ export type NodState = {
   turns: Array<{ id: string; status: string; error: string | null }>;
 };
 
+// Shared CI runners are slower than a laptop, and every test file boots its own server.
+// Running them all at once made a different 30 s wait fail on each run, so CI sets
+// CI_TIMEOUT_MULT to widen every wait in this harness. It defaults to 1 locally.
+const timeoutScale = (() => {
+  const raw = Number(process.env.CI_TIMEOUT_MULT ?? 1);
+  return Number.isFinite(raw) && raw > 0 ? raw : 1;
+})();
+const scaled = (seconds: number) => Math.round(seconds * timeoutScale);
+
 const self = fileURLToPath(import.meta.url);
 const ownerId = 'local-development';
 
@@ -470,14 +479,14 @@ export async function startNod(
           ).length > 0,
       );
     },
-    async until(ready: () => Promise<boolean>, seconds = 30) {
+    async until(ready: () => Promise<boolean>, seconds = scaled(30)) {
       const deadline = Date.now() + seconds * 1000;
       while (!(await ready())) {
         if (Date.now() > deadline) throw new Error(`Timed out after ${seconds} s.`);
         await new Promise((done) => setTimeout(done, 100));
       }
     },
-    async settle(seconds = 30) {
+    async settle(seconds = scaled(30)) {
       await nod.until(
         async () =>
           (await query("SELECT 1 FROM turns WHERE status IN ('queued','running') LIMIT 1"))
