@@ -7,6 +7,7 @@ import {
 import { nextProjectItem, nextWake } from './project-resume-pick.ts';
 import type { StartOutcome } from './project-resume-start.ts';
 import { ideasFrom, type ResumeMemory } from './project-resume-ideas.ts';
+import type { LoopGuard } from './loop-guard.ts';
 
 export { nextProjectItem, nextWake, type ResumePick } from './project-resume-pick.ts';
 export {
@@ -73,6 +74,7 @@ export function createProjectResume(options: {
     summary: string;
     evidence: string[];
   }) => Promise<unknown>;
+  guard?: LoopGuard;
   log?: (event: string, error: unknown) => void;
   tickMs?: number;
   timers?: ResumeTimers;
@@ -87,6 +89,17 @@ export function createProjectResume(options: {
   let latest: Record<string, ProjectMemoryEntry[]> = {};
   let running = false;
   let cancelWake: (() => void) | undefined;
+
+  async function trace(
+    kind: 'started' | 'finished' | 'blocked' | 'failed',
+    project: string,
+    entryId: string,
+    detail?: string,
+  ) {
+    await options.guard
+      ?.record(kind, { project, entryId, detail })
+      .catch((error: unknown) => log('project_resume_guard', error));
+  }
 
   async function load() {
     const entries: Record<string, ProjectMemoryEntry[]> = {};
@@ -140,12 +153,14 @@ export function createProjectResume(options: {
       });
     }
     await evaluate('worked', reflection, project, id);
+    await trace('finished', project, id);
   }
 
   async function recordBlocked(project: string, id: string, reason: ProjectBlockReason, note = '') {
     const entry = await memory.read(project, id);
     if (!entry) return;
     await memory.update(project, id, { status: 'blocked', blockedBy: reason });
+    await trace(reason === 'failed' ? 'failed' : 'blocked', project, id, reason);
     if (reason !== 'failed') return;
     await memory.write(project, {
       kind: 'reflection',
@@ -188,12 +203,27 @@ export function createProjectResume(options: {
   }
 
   async function run(): Promise<ResumeResult> {
+    try {
+      return await pass();
+    } finally {
+      await options.guard?.tick().catch((error: unknown) => log('project_resume_guard', error));
+    }
+  }
+
+  async function pass(): Promise<ResumeResult> {
     await reconcile(await load());
     for (let step = 0; step < maxSteps; step++) {
       latest = await load();
       const next = nextProjectItem(latest, timers.now());
       if (next.kind === 'idle') return { kind: 'idle' };
       const { project, entry } = next;
+      if (options.guard && entry.status !== 'in_progress') {
+        const reason = await options.guard.admit().catch((error: unknown) => {
+          log('project_resume_guard', error);
+          return undefined;
+        });
+        if (reason) return { kind: 'paused', reason };
+      }
       const outcome = await options.start(project, entry);
       if (outcome.kind === 'paused') return outcome;
       if (outcome.kind === 'started' || outcome.kind === 'running') {
@@ -201,6 +231,7 @@ export function createProjectResume(options: {
           entry.status === 'in_progress'
             ? entry
             : ((await memory.update(project, entry.id, { status: 'in_progress' })) ?? entry);
+        if (outcome.kind === 'started') await trace('started', project, entry.id);
         return { kind: outcome.kind, project, entry: current };
       }
       await apply(project, entry, outcome);
@@ -256,7 +287,10 @@ export function createProjectResume(options: {
     if (signal.aborted) return;
     running = true;
     void settle();
-    const stop = timers.every(() => void settle(), tickMs);
+    const stop = timers.every(() => {
+      void settle();
+      void options.guard?.watch().catch((error: unknown) => log('project_resume_guard', error));
+    }, tickMs);
     signal.addEventListener(
       'abort',
       () => {
