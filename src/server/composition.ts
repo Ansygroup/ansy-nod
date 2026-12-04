@@ -3217,10 +3217,10 @@ async function initializeApplication(
         };
         const found =
           request.kind === 'otp'
-            ? {
-                related: true,
-                login: await vault.authenticatorLogin(turn, ownerId, origin, savedLoginId),
-              }
+            ? await vault.authenticatorLogin(turn, ownerId, origin, savedLoginId).then((login) => ({
+                related: !login || !credentialOrigins(origin).includes(login.origin),
+                login,
+              }))
             : await saved().then(({ entries, related }) => ({
                 related,
                 login:
