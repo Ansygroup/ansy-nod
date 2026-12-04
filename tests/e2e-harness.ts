@@ -28,9 +28,9 @@ export type NodState = {
   turns: Array<{ id: string; status: string; error: string | null }>;
 };
 
-// Shared CI runners are slower than a laptop, and with several test files booting their
-// own server at once a fixed 30 s deadline turned into a different flaky test on every run.
-// CI_TIMEOUT_MULT widens every wait in this harness in one place; it defaults to 1 locally.
+// Shared CI runners are slower than a laptop, and every test file boots its own server.
+// Running them all at once made a different 30 s wait fail on each run, so CI sets
+// CI_TIMEOUT_MULT to widen every wait in this harness. It defaults to 1 locally.
 const timeoutScale = (() => {
   const raw = Number(process.env.CI_TIMEOUT_MULT ?? 1);
   return Number.isFinite(raw) && raw > 0 ? raw : 1;
