@@ -236,7 +236,11 @@ test(
         await nod.release('hold: check the weather');
         await nod.send('continue', { replyTo: task.id });
         await nod.send('go on', { replyTo: chat.id });
-        await nod.settle();
+        // Two turns resume together after a crash; on a loaded CI runner this can take
+        // well past the 30 s default (run 47262365089 failed here with "Timed out after
+        // 30 s" while the same tree passed on a re-run). The wait condition is
+        // unchanged; only the deadline is longer.
+        await nod.settle(90);
         assert.equal(
           (await nod.query('SELECT 1 FROM turns WHERE message_id=$1', [question.messageId])).length,
           1,
