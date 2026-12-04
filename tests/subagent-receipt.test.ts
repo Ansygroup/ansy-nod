@@ -9,7 +9,8 @@ import { readReceipt, receiptInstruction, refusedAnswer } from '../src/runtime/s
 import { fakeComputer, fakeWorkspace } from './runtime-fixtures.ts';
 
 const roots = ['/fixture/workspace/.nod/runs/run-1', '/fixture/workspace'];
-const block = (value: unknown) => `Synthetic answer.\n\`\`\`receipt\n${JSON.stringify(value)}\n\`\`\``;
+const block = (value: unknown) =>
+  `Synthetic answer.\n\`\`\`receipt\n${JSON.stringify(value)}\n\`\`\``;
 const valid = {
   status: 'done',
   files: ['/fixture/workspace/.nod/runs/run-1/notes.md', 'summary.txt'],
@@ -40,10 +41,22 @@ test('receipts that cannot be verified are refused with a reason', () => {
     [block({ ...valid, files: [''] }), ['node check.mjs'], /files must be/],
     [block({ ...valid, commands: [3] }), ['node check.mjs'], /commands must be/],
     [block({ ...valid, tests: [{ name: 'x' }] }), ['node check.mjs'], /tests must be/],
-    [block({ ...valid, tests: [{ name: 'x', passed: 'yes' }] }), ['node check.mjs'], /tests must be/],
+    [
+      block({ ...valid, tests: [{ name: 'x', passed: 'yes' }] }),
+      ['node check.mjs'],
+      /tests must be/,
+    ],
     [block({ ...valid, result: '  ' }), ['node check.mjs'], /result must be/],
-    [block({ ...valid, files: ['/etc/passwd'] }), ['node check.mjs'], /outside the subagent folders/],
-    [block({ ...valid, files: ['../../escape.txt'] }), ['node check.mjs'], /outside the subagent folders/],
+    [
+      block({ ...valid, files: ['/etc/passwd'] }),
+      ['node check.mjs'],
+      /outside the subagent folders/,
+    ],
+    [
+      block({ ...valid, files: ['../../escape.txt'] }),
+      ['node check.mjs'],
+      /outside the subagent folders/,
+    ],
     [block(valid), [], /command node check\.mjs was not run/],
     [block({ ...valid, commands: [] }), [], /no command ran them/],
     [
@@ -170,8 +183,7 @@ test('the delegate path closes a part whose receipt checks out', async () => {
 test('the delegate path refuses and logs a part without a receipt', async () => {
   const run = await delegateOnce(() => 'Synthetic notes, no receipt.');
   assert.match(run.delegated, /Receipt refused: no receipt block\./);
-  // Delegate results arrive inside the untrusted wrapper, so the refusal leads the content
-  // without being the first characters of the tool result.
+  // The delegate result sits inside the untrusted wrapper, so the refusal is not at position 0.
   assert.ok(
     run.delegated.indexOf('Receipt refused') <
       run.delegated.indexOf('Synthetic notes, no receipt.'),
