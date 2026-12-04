@@ -1,0 +1,81 @@
+{
+  "description": "Repositories Mute took ideas from. Fingerprints are hashes of normalized line windows from each source at the pinned commit; no source text is stored.",
+  "allow": [],
+  "sources": [
+    {
+      "name": "affaan-m/ECC",
+      "url": "https://github.com/affaan-m/ECC",
+      "commit": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Affaan Mustafa",
+      "licenseFile": "LICENSE",
+      "ideas": "Agent workflow and verification ideas named in the batch 1 order.",
+      "winnow": 24,
+      "excluded": [],
+      "fingerprints": "provenance-fingerprints/affaan-m_ECC.txt"
+    },
+    {
+      "name": "dair-ai/Prompt-Engineering-Guide",
+      "url": "https://github.com/dair-ai/Prompt-Engineering-Guide",
+      "commit": "57673726396dd94acb23bdb1e67f27c78ee85a8e",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2022 DAIR.AI",
+      "licenseFile": "LICENSE.md",
+      "ideas": "Prompt structure rules in scripts/prompt-check.mjs.",
+      "winnow": 12,
+      "excluded": [],
+      "fingerprints": "provenance-fingerprints/dair-ai_Prompt-Engineering-Guide.txt"
+    },
+    {
+      "name": "Graphify-Labs/graphify",
+      "url": "https://github.com/Graphify-Labs/graphify",
+      "commit": "32836e2b92d7e5e65f709f6d920e4c13af5e59f6",
+      "license": "Apache-2.0",
+      "copyright": "Apache License 2.0, Graphify Labs (name is their trademark)",
+      "licenseFile": "LICENSE",
+      "ideas": "Code graph ideas for src/server/code-graph.ts.",
+      "winnow": 12,
+      "excluded": [],
+      "fingerprints": "provenance-fingerprints/Graphify-Labs_graphify.txt"
+    },
+    {
+      "name": "NousResearch/hermes-agent",
+      "url": "https://github.com/NousResearch/hermes-agent",
+      "commit": "d7de0f8f4254c5f42598b1a7d96378379e64c11b",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2025 Nous Research",
+      "licenseFile": "LICENSE",
+      "ideas": "Gateway, approval, memory and history-search ideas in the best-practices plan.",
+      "winnow": 48,
+      "excluded": [
+        "tests",
+        "website"
+      ],
+      "fingerprints": "provenance-fingerprints/NousResearch_hermes-agent.txt"
+    },
+    {
+      "name": "NousResearch/hermes-official-plugins",
+      "url": "https://github.com/NousResearch/hermes-official-plugins",
+      "commit": "3324bf63c7ac534128c842f2bfbe1d24f73fa8db",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Nous Research",
+      "licenseFile": "LICENSE",
+      "ideas": "Plugin ideas named in the batch 1 order.",
+      "winnow": 12,
+      "excluded": [],
+      "fingerprints": "provenance-fingerprints/NousResearch_hermes-official-plugins.txt"
+    },
+    {
+      "name": "tirth8205/code-review-graph",
+      "url": "https://github.com/tirth8205/code-review-graph",
+      "commit": "bbdda4b9e4b4818a9f04d7ef96ac0e50da13f208",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Tirth Kanani",
+      "licenseFile": "LICENSE",
+      "ideas": "Code graph and review skill ideas.",
+      "winnow": 12,
+      "excluded": [],
+      "fingerprints": "provenance-fingerprints/tirth8205_code-review-graph.txt"
+    }
+  ]
+}
