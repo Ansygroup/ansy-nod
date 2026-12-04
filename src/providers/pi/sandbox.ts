@@ -11,6 +11,7 @@ import {
   type ToolDefinition,
 } from '@earendil-works/pi-coding-agent';
 import type { WorkspaceSession } from '../../ports/computer.ts';
+import { bashDefaultTimeout } from './bash-timeout.ts';
 
 const streamBytes = 1024 * 1024;
 const helperPath = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
@@ -220,7 +221,7 @@ export function createSandbox(workspace: WorkspaceSession, timeZone?: string) {
     cwd: string,
     options: { onData(data: Buffer): void; signal?: AbortSignal; timeout?: number },
   ) {
-    const seconds = Math.max(1, Math.ceil(options.timeout ?? 3540));
+    const seconds = Math.max(1, Math.ceil(options.timeout ?? bashDefaultTimeout()));
     const file = `${workspace.path}/.nod/outputs/bash-${randomUUID()}.log`;
     const diagnostics = `${file}.timeout`;
     const marker = `\nnod-timeout-${randomUUID()}`;
