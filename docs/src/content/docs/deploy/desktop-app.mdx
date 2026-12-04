@@ -111,6 +111,8 @@ Your data lives in PostgreSQL, which runs on your computer next to the Mute serv
 
 The workspace and browser have separate networks, no access to your home folder, no Docker socket and no model keys. Model requests go to the provider you connect, or to a [local model](/connect/local-models/) server you run.
 
+After the computer wakes from sleep, Mute checks its local service once, and checks again a second later if the first check fails. If the service still doesn't respond, Mute restarts it. When nothing is running it restarts without asking; when work is running or it can't check, it asks first and lists what a restart would stop. **Restart now** stops the service and starts it again; **Later** leaves it as it is. The window reopens only if it was visible before. If the old service can't be stopped, Mute writes the reason to the startup log and doesn't start another. This check runs only for a local assistant whose startup has finished, never for a connected server.
+
 ## Your database
 
 The app includes PostgreSQL 17 for Mac, Windows and Linux. Mute creates the database in the profile's `database` folder on first launch, which takes about a second. It listens only on `127.0.0.1`, on a port Mute picks at each launch, and needs a password that stays in the profile folder. Mute starts it before the server and stops it when you turn Mute off. If Mute quit unexpectedly, the next launch stops the old database process first.

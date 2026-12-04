@@ -32,8 +32,9 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, join, posix } from 'node:path';
 import { PgBoss } from 'pg-boss';
 import type { Pool, PoolClient } from 'pg';
-import { cancellationTransaction, pool } from './db.ts';
+import { cancellationTransaction, pool, poolSize } from './db.ts';
 import { afterCommit, afterRollback, transaction } from './transaction.ts';
+import { fileBytes } from '../shared/files.ts';
 import {
   laterSupersedingTurnSql,
   turnChainSql,
@@ -59,6 +60,7 @@ import {
   appConfirmation,
   ContextLimitError,
   ModelRequestError,
+  modelOutputFailure,
   OutputLimitError,
   ToolFailureError,
   type ModelFailure,
@@ -106,7 +108,7 @@ const rasterTypes = new Set([
 export const boss = new PgBoss({
   connectionString: databaseUrl,
   schema: process.env.PGBOSS_SCHEMA || 'pgboss',
-  max: 10,
+  max: Math.min(10, Math.max(2, poolSize(process.env.DATABASE_POOL_MAX, 12))),
 });
 async function cardPictures(
   presentation: Presentation | undefined,
@@ -273,7 +275,7 @@ export interface ThreadDependencies {
     threadId: string,
     input:
       | { kind: 'interrupted'; work?: string; outsideAction: boolean }
-      | { kind: 'failed'; error: string; work?: string },
+      | { kind: 'failed'; error: string; next?: string; work?: string },
     signal?: AbortSignal,
     turnId?: string,
   ) => Promise<string>;
@@ -297,7 +299,12 @@ export interface ThreadDependencies {
     bytes: Uint8Array,
     signal?: AbortSignal,
   ) => Promise<void>;
-  readArtifact?: (threadId: string, path: string, maxBytes: number) => Promise<Uint8Array>;
+  readArtifact?: (
+    threadId: string,
+    path: string,
+    maxBytes: number,
+    purpose?: 'attachment' | 'publication',
+  ) => Promise<Uint8Array>;
   workspaceAvailable?: () => boolean;
   cardImage?: (url: string, signal: AbortSignal) => Promise<PreviewImage | null>;
   mapTile?: (
@@ -847,6 +854,7 @@ async function readAnswer(
     replyToMessageId: options.replyToMessageId,
     seenMessageId: options.seenMessageId,
     hasAttachments,
+    signal: arrival,
   });
 }
 
@@ -1759,7 +1767,7 @@ async function failTurn(
         turn.thread_id,
         error === interrupted
           ? { kind: 'interrupted', outsideAction: turn.outside_action, ...(work ? { work } : {}) }
-          : { kind: 'failed', error, ...(work ? { work } : {}) },
+          : { kind: 'failed', error, ...(next ? { next } : {}), ...(work ? { work } : {}) },
         undefined,
         turnId,
       ).catch(() => undefined);
@@ -1907,6 +1915,30 @@ export async function sweepExpiredTurns(present?: ThreadDependencies['present'])
     abortTurns([row.id]);
   }
   return swept;
+}
+
+export async function reconcileQueuedTurns() {
+  if (stopping) return;
+  const { rows } = await pool.query<{ thread_id: string }>(
+    `SELECT DISTINCT u.thread_id FROM turns u JOIN threads th ON th.id=u.thread_id
+     WHERE u.owner_id=$1 AND th.archived_at IS NULL AND u.status='queued'
+       AND (u.start_after IS NULL OR u.start_after<=now())
+       AND NOT EXISTS (
+         SELECT 1 FROM turns r WHERE r.owner_id=$1 AND r.thread_id=u.thread_id
+           AND r.session_id=u.session_id AND r.status='running'
+       )
+       AND NOT EXISTS (
+         SELECT 1 FROM turns d WHERE d.owner_id=$1 AND d.session_id=u.session_id
+           AND d.status='queued' AND d.start_after>now()
+       )`,
+    [ownerId],
+  );
+  for (const row of rows) await sendDrain(undefined, row.thread_id);
+}
+
+export async function sweepTurns({ present }: { present?: ThreadDependencies['present'] } = {}) {
+  await sweepExpiredTurns(present).catch((error) => logFailure('turn_lease_sweep', error));
+  await reconcileQueuedTurns().catch((error) => logFailure('thread_drain_failed', error));
 }
 
 async function takeQueuedMessages(turnId: string, sessionId: string, channel: string) {
@@ -2247,6 +2279,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
   let limited = false;
   let failure: 'model' | 'offline' | 'unknown' = 'unknown';
   let modelFailure: ModelFailure = { kind: 'unknown' };
+  let modelOutput = false;
   if (work)
     dependencies.analytics?.({
       event: 'turn_started',
@@ -2366,6 +2399,31 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       cardPictures(presentation, dependencies.cardImage, signal),
       cardMap(presentation, dependencies.mapTile, signal),
     ]);
+    const references = replyFileReferences(text);
+    const stagedFiles = new Map<string, { bytes: Buffer; fileName: string; mimeType: string }>();
+    const skippedPaths = new Set<string>();
+    for (const reference of references) {
+      const path = posix.resolve(`/workspace/${threadId}`, reference.path);
+      if (published.has(path) || stagedFiles.has(path) || skippedPaths.has(path)) continue;
+      const read = dependencies.readArtifact;
+      if (!read) throw new Error('Workspace file delivery is unavailable.');
+      await ensureCurrent();
+      try {
+        const resolved = artifacts.resolvePublication(threadId, path);
+        const bytes = Buffer.from(
+          await read(threadId, resolved.relativePath, fileBytes, 'publication'),
+        );
+        stagedFiles.set(path, {
+          bytes,
+          fileName: resolved.fileName,
+          mimeType: resolved.mimeType,
+        });
+      } catch (error) {
+        if (signal.aborted) throw error;
+        skippedPaths.add(path);
+        logFailure('reply_file_skipped', error, { threadId, turnId });
+      }
+    }
     try {
       const id = await current(async (client) => {
         afterRollback(client, () => {
@@ -2419,21 +2477,21 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           };
         }
         const files = new Map(attachments.map((file) => [file.id, file]));
-        const references = replyFileReferences(text);
         const replacements: Array<{ start: number; end: number; artifact: Artifact }> = [];
         for (const reference of references) {
           const path = posix.resolve(`/workspace/${threadId}`, reference.path);
+          if (skippedPaths.has(path)) continue;
           let artifact = created.get(path) ?? published.get(path);
           if (!artifact) {
-            const read = dependencies.readArtifact;
-            if (!read) throw new Error('Workspace file delivery is unavailable.');
+            const staged = stagedFiles.get(path);
+            if (!staged) continue;
             await client.query('SAVEPOINT reply_file');
             try {
-              artifact = await artifacts.publishArtifact(
+              artifact = await artifacts.storeArtifact(
+                staged.bytes,
+                staged.fileName,
+                staged.mimeType,
                 threadId,
-                path,
-                undefined,
-                read,
                 client,
                 (remove) => cleanup.push(remove),
               );
@@ -2599,19 +2657,53 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           upload.name,
           await artifacts.readArtifact(upload.id),
           signal,
-        );
-        stagedFiles.set(upload.id, name);
+        ).catch((error: unknown) => {
+          if (signal.aborted || dependencies.workspaceAvailable?.() !== false) throw error;
+          logFailure('attachment_staging_skipped', error, { threadId, turnId });
+        });
+        if (name) stagedFiles.set(upload.id, name);
         const source = items.find((item) => item.id === upload.id)?.source;
         staged.push({
           id: upload.id,
           input: inputAttachments.some((file) => file.id === upload.id),
-          path: join(workspacePath, name),
+          path: join(workspacePath, name ?? `${upload.id}-${basename(upload.name)}`),
           mimeType: upload.mime_type,
-          workspaceFile: `/workspace/${threadId}/${name}`,
+          ...(name ? { workspaceFile: `/workspace/${threadId}/${name}` } : {}),
           ...(source ? { source } : {}),
         });
       }
       return staged;
+    };
+    const readAttachment = async (
+      file: { id: string; mimeType: string },
+      maxBytes: number,
+      requestSignal: AbortSignal,
+      kind = 'image/',
+    ) => {
+      const operation = AbortSignal.any([signal, requestSignal]);
+      operation.throwIfAborted();
+      await ensureCurrent();
+      const stored = (
+        await pool.query(
+          `SELECT a.mime_type,a.size FROM artifacts a WHERE a.id=$1 AND a.owner_id=$2 AND a.deleting_at IS NULL
+           AND EXISTS (SELECT 1 FROM messages m WHERE m.owner_id=$2 AND m.thread_id=$3
+             AND m.attachments @> jsonb_build_array(jsonb_build_object('id',a.id::text)))`,
+          [file.id, ownerId, threadId],
+        )
+      ).rows[0];
+      if (
+        !stored ||
+        stored.mime_type !== file.mimeType ||
+        !stored.mime_type.startsWith(kind) ||
+        stored.size > maxBytes
+      )
+        throw new Error(
+          kind === 'audio/' ? 'This recording is unavailable.' : 'This attachment is unavailable.',
+        );
+      const bytes = await artifacts.readArtifact(file.id);
+      operation.throwIfAborted();
+      await ensureCurrent();
+      return bytes;
     };
     const attachments = await stageUploads(loaded.uploads, loaded.inputAttachments);
     const describe = ({
@@ -2742,30 +2834,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       workspacePath,
       signal,
       attachments,
-      readAudio: async (audio, requestSignal) => {
-        const operation = AbortSignal.any([signal, requestSignal]);
-        operation.throwIfAborted();
-        await ensureCurrent();
-        const file = (
-          await pool.query(
-            `SELECT a.mime_type,a.size FROM artifacts a WHERE a.id=$1 AND a.owner_id=$2 AND a.deleting_at IS NULL
-           AND EXISTS (SELECT 1 FROM messages m WHERE m.owner_id=$2 AND m.thread_id=$3
-             AND m.attachments @> jsonb_build_array(jsonb_build_object('id',a.id::text)))`,
-            [audio.id, ownerId, threadId],
-          )
-        ).rows[0];
-        if (
-          !file ||
-          file.mime_type !== audio.mimeType ||
-          !file.mime_type.startsWith('audio/') ||
-          file.size > 25 * 1024 * 1024
-        )
-          throw new Error('This recording is unavailable.');
-        const bytes = await artifacts.readArtifact(audio.id);
-        operation.throwIfAborted();
-        await ensureCurrent();
-        return bytes;
-      },
+      readAttachment,
+      readAudio: (audio, requestSignal) =>
+        readAttachment(audio, 25 * 1024 * 1024, requestSignal, 'audio/'),
       emit,
       reply: async (text, streamId, replyToMessageId, presentation, handoff, options) => {
         const pending = shared.slice();
@@ -2976,16 +3047,16 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       publish: async (path, name) => {
         const read = dependencies.readArtifact;
         if (!read) throw new Error('Workspace file delivery is unavailable.');
+        const targetPath = taskContext
+          ? posix.resolve(`/workspace/${threadId}/tasks/${taskContext.id}`, path)
+          : path;
+        const resolved = artifacts.resolvePublication(threadId, targetPath, name);
+        await ensureCurrent();
+        const bytes = Buffer.from(
+          await read(threadId, resolved.relativePath, fileBytes, 'publication'),
+        );
         const artifact = await current((client) =>
-          artifacts.publishArtifact(
-            threadId,
-            taskContext
-              ? posix.resolve(`/workspace/${threadId}/tasks/${taskContext.id}`, path)
-              : path,
-            name,
-            read,
-            client,
-          ),
+          artifacts.storeArtifact(bytes, resolved.fileName, resolved.mimeType, threadId, client),
         );
         published.set(
           posix.resolve(
@@ -3212,11 +3283,17 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           ...(Number.isInteger(status) && status >= 100 && status <= 599 ? { status } : {}),
         };
       }
+      const output = modelOutputFailure(error);
+      if (output) {
+        modelOutput = true;
+        modelFailure = { kind: output };
+      }
       const host = failure === 'unknown' ? hostFailure(error) : undefined;
       const text = offline
         ? `${offline.reason} (${offline.code}).`
         : (host?.text ?? failureText(error));
-      const alternative = failure === 'model' ? dependencies.modelAlternative?.() : undefined;
+      const alternative =
+        failure === 'model' || output ? dependencies.modelAlternative?.() : undefined;
       const server = Boolean(offline && dependencies.desktopRuntime);
       logFailure('turn_failed', error, {
         threadId,
@@ -3319,8 +3396,12 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           ...(waitingReason ? { waiting_reason: waitingReason } : {}),
           ...(outcome === 'failed'
             ? {
-                failure_reason: limited ? ('spending_limit' as const) : failure,
-                ...(failure === 'model'
+                failure_reason: limited
+                  ? ('spending_limit' as const)
+                  : modelOutput
+                    ? ('model' as const)
+                    : failure,
+                ...(failure === 'model' || modelOutput
                   ? {
                       failure_class: modelFailure.kind,
                       ...(modelFailure.status ? { provider_status: modelFailure.status } : {}),
