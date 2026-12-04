@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { announce, budgetAlerts, nextBudgetAlert } from '../src/shared/task-budget.ts';
+import { announce, budgetAlerts, nextBudgetAlert } from '../src/shared/budget-alerts.ts';
 
 test('a task inside half its budget has no alert', () => {
   assert.deepEqual(budgetAlerts(40, 100), []);
