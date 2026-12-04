@@ -61,7 +61,7 @@ import {
 import type { ReplyDelivery, Turn } from './turn.ts';
 import type { ExecutionScope, WorkspaceCommandRecord } from '../shared/execution.ts';
 import type { MemoryBrief } from '../ports/memory-recall.ts';
-import { createTaskBudget, taskBudgetLimits } from './task-budget.ts';
+import { createTaskBudget } from './task-budget.ts';
 import { delimit } from './untrusted.ts';
 
 const imageBytes = (5 * 1024 * 1024 * 3) / 4;
@@ -380,7 +380,7 @@ export function createAgentRuntime(dependencies: {
         ? `${dollars(checkInSpent)} of ChatGPT plan usage at API prices`
         : `${dollars(checkInSpent)} (${dollars(plan)} of it ChatGPT plan usage at API prices)`;
     };
-    const taskBudget = context.taskContext ? createTaskBudget(taskBudgetLimits()) : undefined;
+    const taskBudget = context.taskContext ? createTaskBudget() : undefined;
     let pendingReplies = Promise.resolve();
     const persistedStreams = new Set<string>();
     let streamId: string | undefined;
