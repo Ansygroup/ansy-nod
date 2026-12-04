@@ -1,28 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createTaskBudget, taskBudgetLimits } from '../src/runtime/task-budget.ts';
+import { createTaskBudget, defaultTaskBudget } from '../src/runtime/task-budget.ts';
 
-test('a task budget defaults to 200 tool calls and 60 minutes', () => {
-  assert.deepEqual(taskBudgetLimits({}), { toolCalls: 200, minutes: 60 });
-});
-
-test('task budget limits come from the environment', () => {
-  assert.deepEqual(taskBudgetLimits({ NOD_TASK_MAX_TOOL_CALLS: '5', NOD_TASK_MAX_MINUTES: '2' }), {
-    toolCalls: 5,
-    minutes: 2,
-  });
-});
-
-test('a bad task budget limit is refused', () => {
-  for (const env of [
-    { NOD_TASK_MAX_TOOL_CALLS: '0' },
-    { NOD_TASK_MAX_TOOL_CALLS: '2.5' },
-    { NOD_TASK_MAX_TOOL_CALLS: 'many' },
-    { NOD_TASK_MAX_TOOL_CALLS: '10001' },
-    { NOD_TASK_MAX_MINUTES: '-1' },
-    { NOD_TASK_MAX_MINUTES: '1441' },
-  ])
-    assert.throws(() => taskBudgetLimits(env), /must be a whole number/);
+test('the default task budget is 200 tool calls and 60 minutes', () => {
+  assert.deepEqual(defaultTaskBudget, { toolCalls: 200, minutes: 60 });
 });
 
 test('the budget stops the task at its tool call limit', () => {
@@ -42,4 +23,13 @@ test('the budget stops a task that runs past its minutes', () => {
   assert.equal(budget.exceeded(), undefined);
   clock = 5 * 60_000;
   assert.match(budget.exceeded() ?? '', /run for 5 minutes/);
+});
+
+test('a budget with no limits passed uses the defaults', () => {
+  let clock = 0;
+  const budget = createTaskBudget(undefined, () => clock);
+  for (let call = 0; call < 199; call += 1) budget.spend();
+  assert.equal(budget.exceeded(), undefined);
+  budget.spend();
+  assert.match(budget.exceeded() ?? '', /used its 200 tool calls/);
 });
