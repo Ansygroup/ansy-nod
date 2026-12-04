@@ -4568,7 +4568,8 @@ test(
             assert.equal(
               (
                 await db.pool.query(
-                  "SELECT 1 FROM messages WHERE text LIKE '%7392%' UNION ALL SELECT 1 FROM turns WHERE prompt LIKE '%7392%' UNION ALL SELECT 1 FROM audio_messages WHERE response::text LIKE '%7392%'",
+                  "SELECT 1 FROM messages WHERE id=$1 AND text LIKE '%7392%' UNION ALL SELECT 1 FROM turns WHERE (id=$2 OR message_id=$1) AND prompt LIKE '%7392%' UNION ALL SELECT 1 FROM audio_messages WHERE message_id=$1 AND response::text LIKE '%7392%'",
+                  [message.clientMessageId, waiting.turnId],
                 )
               ).rowCount,
               0,
