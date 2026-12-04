@@ -72,7 +72,7 @@ export function createTriage(options: {
     else await start();
   }
   function registerTriageRoutes(app: FastifyInstance) {
-    app.get('/api/preferences', getPreferences);
+    app.get('/api/preferences', async () => getPreferences());
     app.patch('/api/preferences', async (request) =>
       updatePreferences(
         request.body,
