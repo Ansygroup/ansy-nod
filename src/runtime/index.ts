@@ -61,6 +61,7 @@ import {
 import type { ReplyDelivery, Turn } from './turn.ts';
 import type { ExecutionScope, WorkspaceCommandRecord } from '../shared/execution.ts';
 import type { MemoryBrief } from '../ports/memory-recall.ts';
+import { createTaskBudget, taskBudgetLimits } from './task-budget.ts';
 import { delimit } from './untrusted.ts';
 
 const imageBytes = (5 * 1024 * 1024 * 3) / 4;
@@ -379,6 +380,7 @@ export function createAgentRuntime(dependencies: {
         ? `${dollars(checkInSpent)} of ChatGPT plan usage at API prices`
         : `${dollars(checkInSpent)} (${dollars(plan)} of it ChatGPT plan usage at API prices)`;
     };
+    const taskBudget = context.taskContext ? createTaskBudget(taskBudgetLimits()) : undefined;
     let pendingReplies = Promise.resolve();
     const persistedStreams = new Set<string>();
     let streamId: string | undefined;
@@ -689,6 +691,13 @@ export function createAgentRuntime(dependencies: {
             `This work has passed the ${dollars(context.checkIn!.budgetUsd)} check-in since the owner's last message.${checkInPlan >= 0.005 ? ' Some of it is ChatGPT plan usage counted at API prices, which costs the owner nothing extra; write {plan} where you state that part.' : ''} Do no more work now. Call ask_user to state the cost and what continuing would do, then ask whether to keep going. Write {spent} exactly where the question states what this work has used; Mute puts in the current amount when it asks. Follow the shared reporting rules for any result you include.`,
           );
         }
+        if (taskBudget && !reportingTools.has(name)) {
+          const used = taskBudget.exceeded();
+          if (used)
+            throw new Error(
+              `${used} Do no more work on this task: report what you have and what is left.`,
+            );
+        }
         const id = randomUUID();
         const started = performance.now();
         const eventLabel =
@@ -776,6 +785,7 @@ export function createAgentRuntime(dependencies: {
             ? output
             : textResult(output);
           result = toolResult;
+          taskBudget?.spend();
           if (!nested && !reportingTools.has(name))
             context.recordToolResult?.(
               name,
