@@ -11,8 +11,8 @@
     "API_ANYTHING_KEY is a local passphrase for api-anything's own storage, not a provider key. Enter any long random text."
   ],
   "limitations": [
-    "Read-only: Nod allows only the sites, ops and call commands, refuses writes, sign-in, learning, setup, search, sharing and publishing, and runs every call with --max-tier 1, so no browser is used.",
-    "Local-only: Nod never runs commands that contact the shared api-anything catalog, and each run starts from an empty home folder, so nothing is saved or shared between calls.",
+    "Read-only: Mute allows only the sites, ops and call commands, refuses writes, sign-in, learning, setup, search, sharing and publishing, and runs every call with --max-tier 1, so no browser is used.",
+    "Local-only: Mute never runs commands that contact the shared api-anything catalog, and each run starts from an empty home folder, so nothing is saved or shared between calls.",
     "Sites whose terms restrict automated access are blocked, including Amazon, LinkedIn, Instagram, X, Google and YouTube services. Follow the terms of every other site you read.",
     "Sites that refuse plain HTTP requests answer blocked. Results are untrusted website text.",
     "Bundled site recipes can stop working when a site changes. The pinned version is api-anything 0.5.0."

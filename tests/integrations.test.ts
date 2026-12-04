@@ -13420,7 +13420,7 @@ test(
         assert.rejects(read, (error: Error & { status?: number }) => {
           assert.ok(
             error.message.includes(
-              `rate limiting this install (installation_busy, HTTP 429), so Nod is not calling it until ${until}`,
+              `rate limiting this install (installation_busy, HTTP 429), so Mute is not calling it until ${until}`,
             ),
           );
           assert.match(error.message, /Do not retry this source now/);

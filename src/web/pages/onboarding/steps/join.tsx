@@ -175,7 +175,7 @@ export function Join({ onNext, onBack, nextLabel, updatesEmail, usageShared }: S
             onClick={() => captureAnalytics('onboarding_community_opened', { channel: 'discord' })}
           >
             <ServiceLogo slug="discord" logoUrl="/logos/discord.svg" size={18} />
-            <span>Chat with the Nod team and community on Discord</span>
+            <span>Chat with the n8n team and community on Discord</span>
             <ArrowUpRight size={16} aria-hidden="true" />
           </a>
           <a

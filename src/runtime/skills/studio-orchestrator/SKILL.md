@@ -65,8 +65,8 @@ Before handover:
 - Never sacrifice legibility or task completion for visual spectacle.
 - Respect user approval boundaries for cost, publication, data, and irreversible operations.
 
-## Nod integration
+## Mute integration
 
-- This pack is adapted for Nod: the 13 skills live flat in this skill library under their frontmatter names (studio-orchestrator, creative-direction, ux-information-architecture, premium-visual-design, motion-engineering, frontend-engineering, threejs-webgl, content-and-conversion, seo-geo-aeo, performance-core-web-vitals, accessibility-quality, browser-qa, security-review). Activate them with skills read <name>.
+- This pack is adapted for Mute: the 13 skills live flat in this skill library under their frontmatter names (studio-orchestrator, creative-direction, ux-information-architecture, premium-visual-design, motion-engineering, frontend-engineering, threejs-webgl, content-and-conversion, seo-geo-aeo, performance-core-web-vitals, accessibility-quality, browser-qa, security-review). Activate them with skills read <name>.
 - The pack's reference files live in this skill's folder: read them with skills read studio-orchestrator references/<FILE> (PROJECT-INTAKE.md, ACCEPTANCE-CRITERIA.md, SOURCE-CATALOG.md, AGENT-STARTER-PROMPT.md, INSTINCT-INTEGRATION.md).
 - For every web or UI task, follow the mandatory workflow above and check references/ACCEPTANCE-CRITERIA.md before handover.

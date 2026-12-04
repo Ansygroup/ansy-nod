@@ -65,7 +65,7 @@ test('api-anything high-risk sites are blocked before anything runs', () => {
   ]) {
     const decision = run(['call', site, 'search', 'query=anything']);
     assert.equal(decision.allowed, false, site);
-    if (!decision.allowed) assert.match(decision.reason, /blocked in Nod/);
+    if (!decision.allowed) assert.match(decision.reason, /blocked in Mute/);
   }
 });
 

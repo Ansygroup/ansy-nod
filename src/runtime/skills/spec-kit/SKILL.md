@@ -1,10 +1,10 @@
 ---
 name: spec-kit
-description: "Spec-driven development for every new Nod feature: spec (goal, story, acceptance criteria) → plan (steps, files, risks) → tasks (checkboxes) → implement. Idea adapted from github/spec-kit (MIT, https://github.com/github/spec-kit, 153k+ stars); templates are small dependency-free originals."
+description: "Spec-driven development for every new Mute feature: spec (goal, story, acceptance criteria) → plan (steps, files, risks) → tasks (checkboxes) → implement. Idea adapted from github/spec-kit (MIT, https://github.com/github/spec-kit, 153k+ stars); templates are small dependency-free originals."
 ---
 # spec-kit
 
-Spec-driven development for every new Nod feature: spec (goal, story, acceptance criteria) → plan (steps, files, risks) → tasks (checkboxes) → implement. Idea adapted from github/spec-kit (MIT, https://github.com/github/spec-kit, 153k+ stars); templates are small dependency-free originals.
+Spec-driven development for every new Mute feature: spec (goal, story, acceptance criteria) → plan (steps, files, risks) → tasks (checkboxes) → implement. Idea adapted from github/spec-kit (MIT, https://github.com/github/spec-kit, 153k+ stars); templates are small dependency-free originals.
 
 ## Usage
 - `node scripts/spec-init.mjs new "feature-name" [--dir specs]` — scaffold spec.md, plan.md, tasks.md in English.
