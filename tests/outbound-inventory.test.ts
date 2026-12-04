@@ -14,7 +14,8 @@ import test from 'node:test';
 const reviewed: Record<string, string> = {
   'src/providers/agent-browser/browser-watch.ts': 'WebSocket to the local DevTools address',
   'src/providers/agent-browser/devtools.ts': 'WebSocket to the local DevTools address',
-  'src/providers/agent-browser/downloads.ts': 'fetch runs inside the page, on the browser network',
+  'src/providers/agent-browser/downloads.ts':
+    'fetch runs inside the page for a same-origin URL; the browser sends it through the guarded proxy',
   'src/providers/agent-browser/index.ts': 'WebSocket to 127.0.0.1',
   'src/providers/attribution.ts': 'adds headers; the caller names a fixed provider address',
   'src/providers/decisions.ts': 'fixed OpenRouter address, redirects refused',
