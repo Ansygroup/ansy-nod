@@ -60,8 +60,6 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Build compose images
-        run: docker compose build
       - name: Start Mute with docker compose
         run: |
           nohup pnpm start > mute.log 2>&1 &
