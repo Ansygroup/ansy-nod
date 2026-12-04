@@ -144,6 +144,7 @@ import { unrestrictedSettings, type UnrestrictedSettings } from './unrestricted.
 import { ensureSelfReview } from './self-review.ts';
 import { createSelfImprovement } from './self-improvement.ts';
 import { createLoopGuard, createLoopStore } from './loop-guard.ts';
+import { judgeToolBudget, toolBudgetConfig } from './tool-budgets.ts';
 import { createProjectMemory } from './project-memory.ts';
 import { createCodeGraph } from './code-graph.ts';
 import { useCodeGraph } from './code-graph-tool.ts';
@@ -1004,6 +1005,7 @@ async function initializeApplication(
   );
   const analyzeImages =
     adapters.imageCurator && createImageAnalysis(ledger.curator(adapters.imageCurator));
+  const toolBudgets = toolBudgetConfig(process.env);
   const runtime = createAgentRuntime({
     agent: lanes ? laneAgent(ledger.agent(adapters.agent), lanes) : ledger.agent(adapters.agent),
     withExecution: ledger.withExecution,
@@ -1026,6 +1028,15 @@ async function initializeApplication(
       !(await ledger.reachedLimit()) && (await activeThread(pool, ownerId)).id === threadId,
     observe: (turnId, event) => {
       const { execution, id, type, name } = event;
+      const scope = {
+        turnId,
+        sessionId: execution?.sessionId,
+        runId: execution?.runId,
+        parentRunId: execution?.parentRunId,
+        callId: id,
+      };
+      const budget =
+        event.type === 'tool_end' ? judgeToolBudget(name, event.durationMs, toolBudgets) : undefined;
       diagnostics.log?.record(
         type,
         type === 'tool_start'
@@ -1036,15 +1047,30 @@ async function initializeApplication(
               output: event.output,
               error: event.error,
               durationMs: event.durationMs,
+              ...(budget
+                ? {
+                    limitMs: budget.limitMs,
+                    budget: budget.pass === null ? 'not_judged' : budget.pass ? 'pass' : 'fail',
+                  }
+                : {}),
             },
-        {
-          turnId,
-          sessionId: execution?.sessionId,
-          runId: execution?.runId,
-          parentRunId: execution?.parentRunId,
-          callId: id,
-        },
+        scope,
       );
+      if (budget?.pass === false)
+        diagnostics.log?.record(
+          'failure',
+          {
+            event: 'tool_budget_exceeded',
+            context: {
+              tool: name,
+              budgetClass: budget.budgetClass,
+              durationMs: budget.durationMs,
+              limitMs: budget.limitMs,
+              overByMs: budget.overByMs,
+            },
+          },
+          scope,
+        );
       if (event.type === 'tool_end') captureAnalytics(toolUsed(event));
       adapters.observe?.(turnId, event);
     },
