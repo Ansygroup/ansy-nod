@@ -5,6 +5,7 @@ How Nod works is in the docs site, whose pages live in `docs/src/content/docs` (
 ## Rules
 
 - Do not push, deploy or publish without explicit authorization.
+- Project notes live in the private vault repository `Ansygroup/mute-vault`; keep them there, never in this public repository.
 - Keep keys, credentials and private user content out of Git, logs, prompts, test fixtures and client configuration.
 - No code comments or JSDoc.
 - Errors state what failed and keep the service's specific reason, status and useful details. Never replace a specific cause with a generic warning or infer a billing problem from a quota or rate limit. Remove secrets before an error is shown or stored.
