@@ -84,3 +84,5 @@ jobs:
       - name: Stop and remove
         if: always()
         run: docker compose down -v
+
+# retry run after e2e timeout
