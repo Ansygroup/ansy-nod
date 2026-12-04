@@ -3991,4 +3991,4 @@ async function initializeApplication(
     channels,
     channelSettings,
   };
-        }
+}
