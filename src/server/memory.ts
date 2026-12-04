@@ -202,7 +202,7 @@ export function createMemoryService(options: {
 
   function safe(text: string | undefined) {
     if (unsafe(text))
-      fail('Passwords, codes, card numbers and instructions to Nod can’t be saved as notes.');
+      fail('Passwords, codes, card numbers and instructions to Mute can’t be saved as notes.');
   }
 
   function duplicate(tree: Tree, target: Area, text: string, except?: Entry) {

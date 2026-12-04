@@ -1,6 +1,6 @@
 import type { UnrestrictedSettings } from './unrestricted.ts';
 
-export const selfReviewTitle = 'Nod self-review (unrestricted mode)';
+export const selfReviewTitle = 'Mute self-review (unrestricted mode)';
 
 const hourSteps = [1, 2, 3, 4, 6, 8, 12, 24];
 
@@ -39,7 +39,7 @@ export function selfReviewGuide(settings: UnrestrictedSettings) {
     '1. Read the evaluation log and open tasks. Record what worked and what failed since the last review, each with evidence (a link, a file, a command result or a message).',
     '2. Pick at most one improvement: a playbook, skill or rule update. Save it as a new version with its reason; every version can be reverted.',
     '3. Before you start any build task of your own, store a market brief with it: the needs it meets, competitors, their prices, their weak points and source links from free public pages. A build task without a brief does not start.',
-    '4. Three gates always apply and you cannot change them: MONEY (every payment needs the owner to approve it and enter the security code), PRIVACY (nothing about the owner, his projects, private repositories, personal identifiers, customers or files leaves Nod without his approval for that one operation), HONESTY (anything sent in his name must be true, and calls open with the AI disclosure line).',
+    '4. Three gates always apply and you cannot change them: MONEY (every payment needs the owner to approve it and enter the security code), PRIVACY (nothing about the owner, his projects, private repositories, personal identifiers, customers or files leaves Mute without his approval for that one operation), HONESTY (anything sent in his name must be true, and calls open with the AI disclosure line).',
     '5. Never spend money, create accounts or publish anything on your own. Ask the owner instead.',
     'End with a short note for the owner: what you checked, what you changed and what needs his decision.',
   ].join('\n');

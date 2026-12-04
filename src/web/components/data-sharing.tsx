@@ -81,7 +81,7 @@ export function DataSharing({
           )}
           {traces !== undefined && (
             <Item icon={MessageSquareText} title="Conversation traces" state={state(traces)}>
-              Off by default for new owners. With n8n&apos;s default trace service, the Nod team can
+              Off by default for new owners. With n8n&apos;s default trace service, the n8n team can
               review conversations and app results. A custom trace service sends them to its
               operator. Mute removes personal details it recognizes. Traces can still identify you.
               Traces include a stable analytics ID whenever trace sharing is on, even if usage

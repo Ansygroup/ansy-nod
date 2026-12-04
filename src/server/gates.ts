@@ -147,7 +147,7 @@ export function moneyGate(action: string, args: Record<string, unknown>): GateHi
 
 export function privacyGate(action: string, args: Record<string, unknown>): GateHit | undefined {
   if (action === 'NOD_bug_report_send')
-    return { gate: 'privacy', reason: 'A bug report leaves this Nod.' };
+    return { gate: 'privacy', reason: 'A bug report leaves this Mute.' };
   if (action === 'NOD_voice_call')
     return { gate: 'privacy', reason: 'A call shares content with another person.' };
   if (action === 'NOD_workspace_command') {

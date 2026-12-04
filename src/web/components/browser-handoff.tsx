@@ -670,7 +670,7 @@ export function BrowserHandoff({
             disabled={busy || paused}
             title={paused ? 'Paused at the spending limit.' : undefined}
           >
-            {returning ? 'Returning…' : 'Return to Nod'}
+            {returning ? 'Returning…' : 'Return to Mute'}
           </Button>
         </div>
       </div>
