@@ -226,7 +226,10 @@ test(
       assert.equal(failed.statusCode, 500);
       assert.equal(failed.body.includes('synthetic-private-provider-detail'), false);
       const nextTurnId = await insertTurn(next.id, ownerId, 'Next browser');
-      assert.deepEqual((await request('/api/browser')).json(), { currentBrowser: null });
+      assert.deepEqual((await request('/api/browser')).json(), {
+        currentBrowser: null,
+        live: false,
+      });
       await db.pool.query(
         "INSERT INTO turn_events(id,turn_id,type,summary) VALUES($1,$2,'tool_complete','browser')",
         [randomUUID(), turnId],
@@ -235,7 +238,10 @@ test(
         "INSERT INTO turn_events(id,turn_id,type,summary) VALUES($1,$2,'tool_complete','browser')",
         [randomUUID(), foreignTurnId],
       );
-      assert.deepEqual((await request('/api/browser')).json(), { currentBrowser: null });
+      assert.deepEqual((await request('/api/browser')).json(), {
+        currentBrowser: null,
+        live: false,
+      });
       await db.pool.query(
         "INSERT INTO turn_events(id,turn_id,type,summary) VALUES($1,$2,'tool_complete','browser')",
         [randomUUID(), nextTurnId],
