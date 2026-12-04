@@ -122,7 +122,63 @@ Each eval records whether the work resumed, whether the owner was told, and whet
 
 ---
 
-## 3. Cost batch K
+## 3. Safety batch S
+
+Every item here is a limit the sandbox enforces itself, not a rule the model is asked to follow. Each one names its reason when it stops work, so a stopped task never reads as a finished one (P8), and each is cheap enough to run on every task (the owner's goal of a light, continuous agent).
+
+### S1. Egress allowlist
+
+- A task reaches only the hosts on its allowlist; anything else fails with a named block reason instead of a bare network error.
+- The allowlist is data, per task type, so adding a host is a visible change.
+- Eval: mocked requests to an allowed host and a blocked host; the blocked one fails with its reason and is never sent. Built in part: PR #114.
+
+### S2. Per-task budget
+
+- Every background task has a budget of tool calls and wall-clock minutes; it stops at the limit and reports which budget it hit.
+- Defaults: 200 tool calls and 60 minutes (proposed, not measured).
+- Eval: a mocked task that loops forever stops at the budget and names it. Built: PR #113.
+
+### S3. Filesystem scope
+
+- A task writes only inside its own work directory; a write outside it fails with a named reason and changes nothing.
+- Reads outside the work directory are allowed only for paths the task was given, and each one is recorded.
+- Eval: a mocked write outside the work directory fails with its reason and leaves the target unchanged.
+
+### S4. Shell timeout
+
+- Every shell command has a timeout, 10 minutes by default, and the task is told the command was stopped for time rather than that it failed.
+- Eval: a mocked command that sleeps past the limit is stopped and reported as a timeout. Built: PR #112.
+
+### S5. Process cleanup
+
+- When a task ends, times out or is stopped, its child processes are killed; nothing outlives the task.
+- Eval: a task that starts a child and then ends leaves no running child behind.
+
+### S6. Output caps
+
+- Standard output, standard error and written files are capped per task; the cut is marked in the record so a truncated result is never read as complete.
+- Defaults: 1 MB per stream and 50 MB of files per task (proposed, not measured).
+- Eval: a task that prints past the cap returns a marked truncation instead of losing output silently.
+
+### S7. Secrets stay out of the record
+
+- The sandbox gets an allowlisted environment only; secrets are injected per call and never written to a log, a trace or a file the task can read.
+- Text that matches a secret pattern is redacted before it is stored, using the redaction module that already exists.
+- Eval: a mocked secret in a command's output appears redacted in the stored record and never in plain text.
+
+### S8. Outbound request limits
+
+- Requests a tool makes have a connect timeout, a total timeout and a retry cap; a retry never repeats a write.
+- Defaults: 10 s connect, 60 s total, 2 retries (proposed, not measured).
+- Eval: a mocked slow host times out once and is retried at most the cap.
+
+### S9. One record per limit
+
+- Every block, cap, timeout and kill writes one record: what happened, the limit, the reason and the task.
+- One record per state change, not one per retry (the same rule as R6).
+- Eval: 50 scenarios where a limit fires; each leaves exactly one record with its limit named (not measured).
+
+## 4. Cost batch K
 
 Savings count **only if the success rate does not drop**.
 
@@ -142,7 +198,7 @@ Savings count **only if the success rate does not drop**.
 
 ---
 
-## 4. Lightness L1 to L9
+## 5. Lightness L1 to L9
 
 Baseline for every item: **not measured**. Each item is measured before and after its change.
 
@@ -160,7 +216,7 @@ Baseline for every item: **not measured**. Each item is measured before and afte
 
 ---
 
-## 5. Voice V1 to V5
+## 6. Voice V1 to V5
 
 | ID | Item |
 |---|---|
@@ -174,7 +230,7 @@ Eval: 40 labelled clips. Entity accuracy target 95% (proposed, not measured). 0 
 
 ---
 
-## 6. Order of work
+## 7. Order of work
 
 1. Batch 1 (PR #110: provenance check, subagent receipt, per-tool time budgets).
 2. Batch 2, then batch 3.
@@ -193,7 +249,7 @@ Batches 4 and 5 wait for a privacy decision from the owner. The items named in t
 
 ---
 
-## 7. Not doing
+## 8. Not doing
 
 - No spending.
 - No paid catalogs.
