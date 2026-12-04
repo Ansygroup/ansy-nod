@@ -161,14 +161,21 @@ test('the delegate path closes a part whose receipt checks out', async () => {
     }),
   );
   assert.match(run.childPrompt, /```receipt/);
-  assert.match(run.delegated, /^Synthetic answer\./);
+  assert.match(run.delegated, /Synthetic answer\./);
+  assert.ok(!run.delegated.includes('Receipt refused'));
   assert.ok(!run.events.some(([type]) => type === 'receipt_refused'));
   assert.ok(run.events.some(([type]) => type === 'agent_complete'));
 });
 
 test('the delegate path refuses and logs a part without a receipt', async () => {
   const run = await delegateOnce(() => 'Synthetic notes, no receipt.');
-  assert.match(run.delegated, /^Receipt refused: no receipt block\./);
+  assert.match(run.delegated, /Receipt refused: no receipt block\./);
+  // Delegate results arrive inside the untrusted wrapper, so the refusal leads the content
+  // without being the first characters of the tool result.
+  assert.ok(
+    run.delegated.indexOf('Receipt refused') <
+      run.delegated.indexOf('Synthetic notes, no receipt.'),
+  );
   assert.match(run.delegated, /Synthetic notes, no receipt\./);
   assert.deepEqual(
     run.events.filter(([type]) => type === 'receipt_refused'),
@@ -186,6 +193,7 @@ test('the delegate path refuses a receipt that claims a command the subagent nev
       result: 'Synthetic notes written.',
     }),
   );
-  assert.match(run.delegated, /^Receipt refused: command pnpm test was not run by this subagent\./);
+  assert.match(run.delegated, /Receipt refused: command pnpm test was not run by this subagent\./);
+  assert.ok(run.delegated.indexOf('Receipt refused') < run.delegated.indexOf('Synthetic answer.'));
   assert.equal(run.events.filter(([type]) => type === 'receipt_refused').length, 1);
 });
