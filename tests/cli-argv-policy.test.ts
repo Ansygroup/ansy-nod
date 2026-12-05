@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import {
   buildApiAnythingReadSet,
@@ -180,12 +180,20 @@ test('other CLI apps keep their arguments', () => {
 });
 
 test('the read set was generated from the package version the app pins', () => {
-  const app = JSON.parse(
-    readFileSync(new URL('../src/apps/api-anything/io.n8n.nod/app.json', import.meta.url), 'utf8'),
-  ) as { connection?: { source?: { npm?: string } } };
-  const pinned = app.connection?.source?.npm ?? '';
+  // Found by the CLI command the app runs, so renaming the app or its folder does not break this.
+  const apps = new URL('../src/apps/', import.meta.url);
+  const pins = readdirSync(apps)
+    .map((name) => {
+      const manifest = JSON.parse(
+        readFileSync(new URL(`${name}/io.n8n.nod/app.json`, apps), 'utf8'),
+      ) as { connection?: { command?: string; source?: { npm?: string } } };
+      const connection = manifest.connection ?? {};
+      return connection.command === apiAnythingReadSet.package ? connection.source?.npm : undefined;
+    })
+    .filter((value): value is string => typeof value === 'string');
+  assert.equal(pins.length, 1, `exactly one bundled app must run ${apiAnythingReadSet.package}.`);
   assert.equal(
-    pinned,
+    pins[0],
     `${apiAnythingReadSet.package}@${apiAnythingReadSet.version}`,
     'The app pins a different api-anything version than the committed read set was built from, so a read can start refusing after a bump. Regenerate with scripts/api-anything-read-set.ts and check it with --check.',
   );
