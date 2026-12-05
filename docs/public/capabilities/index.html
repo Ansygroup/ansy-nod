@@ -435,9 +435,17 @@
           <tr>
             <td class="cap">Learned skills</td>
             <td><span class="pill half">partial</span></td>
-            <td><code>src/server/learned-skills.ts, procedure-curator.ts</code></td>
-            <td><code>memory-application</code></td>
-            <td>1 reference in memory-application.test.ts; no test writes and replays a skill</td>
+            <td>
+              <code>src/server/learned-skills.ts, procedure-curator.ts, skill-outcomes.ts</code>
+            </td>
+            <td><code>learned-skills-outcomes</code></td>
+            <td>
+              Turn outcome scoring had 0 tests (inline in composition.ts), now 4 without a database:
+              7 failure classes, stale after 2 failed turns, overlay scored with its turn. Save,
+              overlay, history and staleness are also covered by 3 tests in
+              memory-application.test.ts. Still open: no test runs a real model turn that reads a
+              saved skill
+            </td>
           </tr>
           <tr>
             <td class="cap">Self-improvement</td>

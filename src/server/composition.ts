@@ -9,9 +9,6 @@ import { isEnterKey } from '../shared/browser-keys.ts';
 import { z } from 'zod';
 import {
   appConfirmation,
-  ContextLimitError,
-  ModelRequestError,
-  OutputLimitError,
   type Agent,
   type BrowserStep,
   type RuntimeObservation,
@@ -210,7 +207,8 @@ import {
   createTextRedactor,
   environmentSecrets,
 } from './redaction.ts';
-import { createLedger, limitsInput, spendingLimitReached } from './ledger.ts';
+import { createSkillOutcomes } from './skill-outcomes.ts';
+import { createLedger, limitsInput } from './ledger.ts';
 import { createLanes, laneAgent, laneComputer, liveCallLane } from './lanes.ts';
 import { createActivityLog } from './activity-log.ts';
 import { actionTarget, objectIds } from './action-presentation.ts';
@@ -1193,7 +1191,7 @@ async function initializeApplication(
     redact: createErrorRedactor(secrets),
     consumers,
   });
-  const turnUsedSkills = new Map<string, Set<string>>();
+  const skillOutcomes = createSkillOutcomes(learnedSkills.recordOutcome);
   let retireScheduleConfirmations:
     | ((client: import('pg').PoolClient, id: string, waitForSend: boolean) => Promise<void>)
     | undefined;
@@ -2469,27 +2467,11 @@ async function initializeApplication(
                 })
                 .then(
                   (result) => {
-                    const used = turnUsedSkills.get(context.turnId);
-                    if (used?.size) {
-                      turnUsedSkills.delete(context.turnId);
-                      for (const name of used) void learnedSkills.recordOutcome(name, true);
-                    }
+                    skillOutcomes.succeeded(context.turnId);
                     return result;
                   },
                   (error) => {
-                    const used = turnUsedSkills.get(context.turnId);
-                    if (used?.size) {
-                      turnUsedSkills.delete(context.turnId);
-                      const transient =
-                        context.signal?.aborted ||
-                        error instanceof ModelRequestError ||
-                        error instanceof ContextLimitError ||
-                        error instanceof OutputLimitError ||
-                        (error instanceof Error &&
-                          (error.name === 'AbortError' || error.message === spendingLimitReached));
-                      if (!transient)
-                        for (const name of used) void learnedSkills.recordOutcome(name, false);
-                    }
+                    skillOutcomes.failed(context.turnId, error, context.signal?.aborted);
                     throw error;
                   },
                 )
@@ -2880,24 +2862,12 @@ async function initializeApplication(
         if (action === 'skill_read') {
           const name = String(args.name);
           const result = await learnedSkills.read(name);
-          let used = turnUsedSkills.get(turn.turnId);
-          if (!used) {
-            used = new Set();
-            turnUsedSkills.set(turn.turnId, used);
-          }
-          used.add(name);
+          skillOutcomes.use(turn.turnId, name);
           return result;
         }
         if (action === 'skill_overlays') {
           const overlays = await learnedSkills.overlayFor(String(args.name));
-          if (overlays?.length) {
-            let used = turnUsedSkills.get(turn.turnId);
-            if (!used) {
-              used = new Set();
-              turnUsedSkills.set(turn.turnId, used);
-            }
-            for (const overlay of overlays) used.add(overlay.name);
-          }
+          for (const overlay of overlays ?? []) skillOutcomes.use(turn.turnId, overlay.name);
           return overlays;
         }
         if (action === 'skill_save' || action === 'skill_patch') {
