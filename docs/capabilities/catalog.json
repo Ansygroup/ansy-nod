@@ -1,0 +1,181 @@
+{
+  "measured": "2026-12-05",
+  "capabilities": [
+    {
+      "name": "Parallel tasks",
+      "status": "working",
+      "path": "src/server/tasks.ts, lanes.ts, task-handoff.ts",
+      "test": "task-tools, task-classification, task-tier, crew-run.sh",
+      "measurement": "4 test files green",
+      "spec": null
+    },
+    {
+      "name": "Scheduling and reminders",
+      "status": "working",
+      "path": "src/server/schedules.ts",
+      "test": "schedules, cron-explain.sh, daily-briefing.sh",
+      "measurement": "3 test files green",
+      "spec": null
+    },
+    {
+      "name": "Source monitoring and event waits",
+      "status": "partial",
+      "path": "src/server/observation-sources.ts, proactivity.ts",
+      "test": "proactivity-contract, proactivity-gate",
+      "measurement": "27 tests; the SQL write path still needs a database test",
+      "spec": "proactivity.md"
+    },
+    {
+      "name": "Persistent memory",
+      "status": "working",
+      "path": "src/server/memory*.ts, project-memory.ts",
+      "test": "memory-application, memory-note.sh, project-memory",
+      "measurement": "3 test files green",
+      "spec": null
+    },
+    {
+      "name": "Browser",
+      "status": "working",
+      "path": "src/providers/agent-browser, container-browser, runtime/browser-run.ts",
+      "test": "browser, browser-live, browser-sign-in, browser-idle.sh",
+      "measurement": "4 test files green",
+      "spec": null
+    },
+    {
+      "name": "Web search",
+      "status": "working",
+      "path": "src/providers/public-web",
+      "test": "web-budget.sh",
+      "measurement": "1 shell test (web-budget.test.sh) covers the daily cap",
+      "spec": null
+    },
+    {
+      "name": "File read and write",
+      "status": "working",
+      "path": "src/server/local-files.ts, integration-files.ts, artifacts.ts",
+      "test": "downloads, download-delivery, doc-search.sh",
+      "measurement": "3 test files green",
+      "spec": null
+    },
+    {
+      "name": "Integrations",
+      "status": "partial",
+      "path": "src/server/integrations.ts, providers/composio, src/apps/*",
+      "test": "integrations, github-app",
+      "measurement": "Gmail, Calendar, Drive, Slack, Sentry, Linear, Notion, n8n and GitHub; each app carries a read contract that check-apps exercises",
+      "spec": null
+    },
+    {
+      "name": "Messaging channels",
+      "status": "working",
+      "path": "src/server/channels.ts, channel-*.ts",
+      "test": "channels, channel-application, channel-delivery, channel-stream-isolation",
+      "measurement": "4 test files green",
+      "spec": null
+    },
+    {
+      "name": "Approvals and permissions",
+      "status": "working",
+      "path": "src/server/approvals.ts, permission-rules.ts, gates.ts",
+      "test": "approvals (4), permission-rules",
+      "measurement": "5 test files green",
+      "spec": null
+    },
+    {
+      "name": "Spend limits",
+      "status": "working",
+      "path": "src/server/payments.ts, usage-report.ts, runtime/task-budget.ts",
+      "test": "budget-alerts, task-budget, cost-baseline",
+      "measurement": "3 test files green",
+      "spec": null
+    },
+    {
+      "name": "Reports",
+      "status": "working",
+      "path": "src/server/usage-report.ts, analytics*.ts",
+      "test": "perf-report.sh, failure-report",
+      "measurement": "2 test files green",
+      "spec": null
+    },
+    {
+      "name": "Resume after interruption",
+      "status": "working",
+      "path": "src/server/project-resume*.ts, src/shared/pending-call.ts, call-kind.ts, src/runtime/index.ts",
+      "test": "resume-call, resume-plan, resume-wiring",
+      "measurement": "6 decisions, 4 statuses, 5 kinds; wiring: 4 tests plus 1 database test",
+      "spec": "resume.md"
+    },
+    {
+      "name": "Sandboxed execution",
+      "status": "working",
+      "path": "src/server/sandbox",
+      "test": "sandbox, sandbox-run",
+      "measurement": "cold start ~3.5ms, RSS ~1.9MB, image 0MB",
+      "spec": null
+    },
+    {
+      "name": "Free-tier router",
+      "status": "working",
+      "path": "src/server/free-tier",
+      "test": "free-tier-gateway",
+      "measurement": "3 modules; failover measured per probe, 1 test file",
+      "spec": null
+    },
+    {
+      "name": "Per-task limits",
+      "status": "partial",
+      "path": "src/shared/task-limits.ts, src/server/sandbox/sandbox-run.sh, src/runtime/index.ts",
+      "test": "sandbox-limits",
+      "measurement": "7 tests over real bwrap; the container keeps its own network and mounts",
+      "spec": "sandbox-limits.md"
+    },
+    {
+      "name": "Per-task tool allowlist",
+      "status": "partial",
+      "path": "src/runtime/tools.ts",
+      "test": "task-tools",
+      "measurement": "the allowlist filters the registered tools; no spec of its own yet",
+      "spec": null
+    },
+    {
+      "name": "GitHub as an integration",
+      "status": "working",
+      "path": "src/apps/github, src/server/integrations.ts",
+      "test": "github-app",
+      "measurement": "8 bundled apps, 1 endpoint, 1 read contract, 2 tests",
+      "spec": "github.md"
+    },
+    {
+      "name": "Media buyer",
+      "status": "working",
+      "path": "src/shared/media-buyer.ts, ad-placements.ts",
+      "test": "media-buyer",
+      "measurement": "5 tests: a $300 / 10-day plan, 6 refusals, 6 variants, 12 placements; Meta, TikTok and X unquoted",
+      "spec": "media-buyer.md"
+    },
+    {
+      "name": "Film studio",
+      "status": "partial",
+      "path": "src/shared/film-studio.ts",
+      "test": "film-studio",
+      "measurement": "7 tests: 3 scenes to 15 s / 480 frames at 30 fps, 3 cues, 12 refusals; plan only, nothing renders and no provider is called",
+      "spec": "film-studio.md"
+    },
+    {
+      "name": "Design language",
+      "status": "working",
+      "path": "src/apps/designlang",
+      "test": "designlang-app",
+      "measurement": "3 runs on our own sites: 91, 125 and 128 tokens, median 2,776 ms, primary colour exact on 2 of 3",
+      "spec": "designlang.md"
+    },
+    {
+      "name": "Operations and ops research",
+      "status": "partial",
+      "path": "src/shared/ops.ts",
+      "test": "ops",
+      "measurement": "rollup, alerts, backup, cost allocation, forecast, 6 tests; no probe and no send yet",
+      "spec": "ops.md"
+    }
+  ]
+}

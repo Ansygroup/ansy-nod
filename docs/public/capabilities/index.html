@@ -154,7 +154,9 @@
       </div>
       <table>
         <caption>
-          Measured 2026-12-05. Tests run in CI; sandbox numbers from the bwrap runner.
+          Measured
+          <!-- measured:start -->2026-12-05<!-- measured:end -->. Tests run in CI; sandbox numbers
+          from the bwrap runner.
         </caption>
         <thead>
           <tr>
@@ -166,6 +168,7 @@
           </tr>
         </thead>
         <tbody>
+          <!-- catalog:start -->
           <tr>
             <td class="cap">Parallel tasks</td>
             <td><span class="pill ok">working</span></td>
@@ -208,7 +211,7 @@
             <td><span class="pill ok">working</span></td>
             <td><code>src/providers/public-web</code></td>
             <td><code>web-budget.sh</code></td>
-            <td>daily cap enforced in test</td>
+            <td>1 shell test (web-budget.test.sh) covers the daily cap</td>
           </tr>
           <tr>
             <td class="cap">File read and write</td>
@@ -259,10 +262,15 @@
           </tr>
           <tr>
             <td class="cap">Resume after interruption</td>
-            <td><span class="pill half">partial</span></td>
-            <td><code>src/server/project-resume*.ts, turn-cancellation.ts</code></td>
-            <td><code>resume-plan</code></td>
-            <td>project and turn level only; pending tool calls not yet persisted</td>
+            <td><span class="pill ok">working</span></td>
+            <td>
+              <code
+                >src/server/project-resume*.ts, src/shared/pending-call.ts, call-kind.ts,
+                src/runtime/index.ts</code
+              >
+            </td>
+            <td><code>resume-call, resume-plan, resume-wiring</code></td>
+            <td>6 decisions, 4 statuses, 5 kinds; wiring: 4 tests plus 1 database test</td>
           </tr>
           <tr>
             <td class="cap">Sandboxed execution</td>
@@ -276,35 +284,53 @@
             <td><span class="pill ok">working</span></td>
             <td><code>src/server/free-tier</code></td>
             <td><code>free-tier-gateway</code></td>
-            <td>failover measured per probe</td>
+            <td>3 modules; failover measured per probe, 1 test file</td>
+          </tr>
+          <tr>
+            <td class="cap">Per-task limits</td>
+            <td><span class="pill half">partial</span></td>
+            <td>
+              <code
+                >src/shared/task-limits.ts, src/server/sandbox/sandbox-run.sh,
+                src/runtime/index.ts</code
+              >
+            </td>
+            <td><code>sandbox-limits</code></td>
+            <td>7 tests over real bwrap; the container keeps its own network and mounts</td>
           </tr>
           <tr>
             <td class="cap">Per-task tool allowlist</td>
-            <td><span class="pill plan">planned</span></td>
-            <td><code>src/server/sandbox</code></td>
-            <td>—</td>
-            <td>needs spec + test</td>
+            <td><span class="pill half">partial</span></td>
+            <td><code>src/runtime/tools.ts</code></td>
+            <td><code>task-tools</code></td>
+            <td>the allowlist filters the registered tools; no spec of its own yet</td>
           </tr>
           <tr>
             <td class="cap">GitHub as an integration</td>
-            <td><span class="pill plan">planned</span></td>
-            <td><code>src/providers/github</code></td>
-            <td>—</td>
-            <td>github-mcp-server (MIT) as the base</td>
+            <td><span class="pill ok">working</span></td>
+            <td><code>src/apps/github, src/server/integrations.ts</code></td>
+            <td><code>github-app</code></td>
+            <td>8 bundled apps, 1 endpoint, 1 read contract, 2 tests</td>
           </tr>
           <tr>
             <td class="cap">Media buyer</td>
-            <td><span class="pill plan">planned</span></td>
-            <td>—</td>
-            <td>—</td>
-            <td>ad set, platform sizes, budget estimates marked as estimates, A/B plan</td>
+            <td><span class="pill ok">working</span></td>
+            <td><code>src/shared/media-buyer.ts, ad-placements.ts</code></td>
+            <td><code>media-buyer</code></td>
+            <td>
+              5 tests: a $300 / 10-day plan, 6 refusals, 6 variants, 12 placements; Meta, TikTok and
+              X unquoted
+            </td>
           </tr>
           <tr>
             <td class="cap">Film studio</td>
-            <td><span class="pill plan">planned</span></td>
-            <td>—</td>
-            <td>—</td>
-            <td>script, scenes, frames, free video provider, subtitles, export</td>
+            <td><span class="pill half">partial</span></td>
+            <td><code>src/shared/film-studio.ts</code></td>
+            <td><code>film-studio</code></td>
+            <td>
+              7 tests: 3 scenes to 15 s / 480 frames at 30 fps, 3 cues, 12 refusals; plan only,
+              nothing renders and no provider is called
+            </td>
           </tr>
           <tr>
             <td class="cap">Design language</td>
@@ -320,11 +346,12 @@
             <td class="cap">Operations and ops research</td>
             <td><span class="pill half">partial</span></td>
             <td><code>src/shared/ops.ts</code></td>
-            <td>—</td>
+            <td><code>ops</code></td>
             <td>
               rollup, alerts, backup, cost allocation, forecast, 6 tests; no probe and no send yet
             </td>
           </tr>
+          <!-- catalog:end -->
         </tbody>
       </table>
     </div>
