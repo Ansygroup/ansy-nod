@@ -4,10 +4,11 @@ One file per capability, one test file per capability, one measured number per c
 A capability is not finished until all three exist; `scripts/capability-check.mjs` fails the
 build when one is missing.
 
-| Capability     | Spec                                   | Test                           | Measurement                                                                      |
-| -------------- | -------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------- |
-| Proactivity    | [proactivity.md](proactivity.md)       | `tests/proactivity*.test.ts`   | 0 tests before, 28 after: 40 contract assertions, 14 gate tests, 1 database test |
-| Sandbox limits | [sandbox-limits.md](sandbox-limits.md) | `tests/sandbox-limits.test.ts` | 2 tests before, 6 after over real bwrap, plus the policy mapping                 |
+| Capability      | Spec                                   | Test                           | Measurement                                                                      |
+| --------------- | -------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------- |
+| Proactivity     | [proactivity.md](proactivity.md)       | `tests/proactivity*.test.ts`   | 0 tests before, 28 after: 40 contract assertions, 14 gate tests, 1 database test |
+| Design language | [designlang.md](designlang.md)         | `tests/designlang-app.test.ts` | 3 runs, 91/125/128 tokens, median 2,776 ms, 2 of 3 primary colours exact         |
+| Sandbox limits  | [sandbox-limits.md](sandbox-limits.md) | `tests/sandbox-limits.test.ts` | 2 tests before, 6 after over real bwrap, plus the policy mapping                 |
 
 ## Adding a capability
 
