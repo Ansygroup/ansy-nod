@@ -21,8 +21,8 @@
       "name": "Source monitoring and event waits",
       "status": "partial",
       "path": "src/server/observation-sources.ts, proactivity.ts",
-      "test": "proactivity-contract, proactivity-gate",
-      "measurement": "27 tests; the SQL write path still needs a database test",
+      "test": "proactivity-contract, proactivity-gate, proactivity-database",
+      "measurement": "28 tests without a database (13 contract, 15 gate) and 1 database test that runs in CI (check.yml sets TEST_DATABASE_URL) and is skipped locally; counted from a local run on base 50621572",
       "spec": "proactivity.md"
     },
     {
@@ -214,7 +214,7 @@
       "status": "partial",
       "path": "src/server/voice-call.ts, calls.ts, gates.ts",
       "test": "voice-agent, lanes",
-      "measurement": "2 references in voice-agent.test.ts; no end-to-end call test",
+      "measurement": "15 tests in voice-agent.test.ts and 4 in lanes.test.ts, 14 and 4 pass locally and 1 is database-gated; one test places a call end to end on the loopback line (approval, policy, single use, dial, hangup, log); no test reaches a real telephony provider",
       "spec": null
     },
     {
@@ -230,7 +230,7 @@
       "status": "partial",
       "path": "src/providers/google-flights.ts",
       "test": "outbound-inventory",
-      "measurement": "1 reference in outbound-inventory.test.ts; search only, no booking",
+      "measurement": "outbound-inventory.test.ts has 2 tests, and google-flights.ts appears in it only as a path label, so no test exercises the search; search only, no booking",
       "spec": null
     },
     {
@@ -254,7 +254,7 @@
       "status": "partial",
       "path": "src/server/self-improvement.ts, self-review.ts",
       "test": "unrestricted",
-      "measurement": "1 reference in unrestricted.test.ts; no test closes the review loop",
+      "measurement": "unrestricted.test.ts has 11 tests: 2 cover scheduling the self-review turn and its daily cap and run locally, 1 covers task admission against a database and runs in CI only; no test calls evaluate, propose or save in self-improvement.ts",
       "spec": null
     },
     {
