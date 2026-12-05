@@ -1529,8 +1529,9 @@ export function createAgentRuntime(dependencies: {
             attempt: 1,
             idempotencyKey: randomUUID(),
           };
-          // Recorded before the call goes out, so a turn that stops mid-call leaves a row
-          // a resumed turn can decide on. Only a returned result marks it done.
+          // Recorded before the call goes out, so a turn that stops mid-call leaves a row.
+          // A resumed turn then decides from that row.
+          // Only a returned result marks it done.
           await store.record(context.turnId, call).catch(() => {});
           const result = await inner(name, params, run, options);
           await store.setStatus(context.turnId, call.id, 'done').catch(() => {});
