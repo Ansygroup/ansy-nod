@@ -35,3 +35,27 @@ export function sandboxEnvironment(limits: TaskLimits): Record<string, string> {
   if (limits.seconds !== undefined) environment.NOD_SANDBOX_SECONDS = String(limits.seconds);
   return environment;
 }
+
+export interface TaskSandbox {
+  environment: Record<string, string>;
+  timeoutMs?: number;
+}
+
+export function taskSandbox(
+  tools: readonly string[] | undefined,
+  options: { paths?: string[]; seconds?: number } = {},
+): TaskSandbox {
+  const limits = taskLimits(tools, options);
+  const environment = sandboxEnvironment(limits);
+  return limits.seconds === undefined
+    ? { environment }
+    : { environment, timeoutMs: limits.seconds * 1000 };
+}
+
+export function cappedTimeout(
+  timeoutMs: number | undefined,
+  cap: number | undefined,
+): number | undefined {
+  if (cap === undefined) return timeoutMs;
+  return timeoutMs === undefined ? cap : Math.min(timeoutMs, cap);
+}
