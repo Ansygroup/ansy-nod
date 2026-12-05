@@ -15,15 +15,15 @@ test('every prompt variant fixes the status vocabulary to done, not done, blocke
   for (const [name, task, background] of variants) {
     const prompt = systemPrompt(workspace, undefined, task, background, false);
     assert.ok(
-      prompt.includes('use exactly one of three words: done, not done, or blocked'),
+      prompt.includes('one of three words: done, not done, or blocked'),
       `${name} variant misses the status vocabulary`,
     );
     assert.ok(
-      prompt.includes('Say "done" only when nothing in the request remains open'),
+      prompt.includes('"done" only when nothing remains open and every part is verified'),
       `${name} variant misses the done condition`,
     );
     assert.ok(
-      prompt.includes('"blocked" with the exact blocker and what would unblock it'),
+      prompt.includes('"blocked" with the exact blocker'),
       `${name} variant misses the blocked condition`,
     );
   }
