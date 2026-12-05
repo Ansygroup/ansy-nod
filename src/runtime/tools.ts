@@ -44,6 +44,7 @@ import { withoutSchemaPatterns } from '../shared/json-schema.ts';
 import type { Turn } from './turn.ts';
 import type { FlightOption, FlightSearch } from '../ports/flights.ts';
 import { createPageDiffer } from './browser-diff.ts';
+import { typedNotice } from './typed-check.ts';
 import { runBrowserScript } from './browser-run.ts';
 
 export const memoryActions = [
@@ -1286,9 +1287,12 @@ export function nodTools(
     recordObservation(step, page, choice);
     if (step.action === 'evaluate' || step.action === 'tab_list')
       return `URL: ${page.url}\n${page.text}`;
-    return differ.format(page.url, page.text, {
-      full: Boolean(step.full) || step.action === 'snapshot',
-    });
+    return (
+      typedNotice(step.action, step.text, page.text) +
+      differ.format(page.url, page.text, {
+        full: Boolean(step.full) || step.action === 'snapshot',
+      })
+    );
   };
   const check = async (
     step: BrowserStep['step'],
