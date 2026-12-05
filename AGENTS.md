@@ -5,6 +5,7 @@ How Nod works is in the docs site, whose pages live in `docs/src/content/docs` (
 ## Rules
 
 - Do not push, deploy or publish without explicit authorization.
+- Never edit this repository through the GitHub web editor; changes land through git and a reviewed commit.
 - Project notes live in the private vault repository `Ansygroup/mute-vault`; keep them there, never in this public repository.
 - Keep keys, credentials and private user content out of Git, logs, prompts, test fixtures and client configuration.
 - No code comments or JSDoc.
