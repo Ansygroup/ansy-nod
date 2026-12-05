@@ -11,6 +11,7 @@ build when one is missing.
 | Sandbox limits            | [sandbox-limits.md](sandbox-limits.md) | `tests/sandbox-limits.test.ts` | 2 tests before, 6 after over real bwrap, plus the policy mapping                 |
 | Resume after interruption | [resume.md](resume.md)                 | `tests/resume-call.test.ts`    | 6 decisions, 4 statuses, 5 kinds, 6 tests                                        |
 | Media buyer               | [media-buyer.md](media-buyer.md)       | `tests/media-buyer.test.ts`    | 5 tests: a $300 / 10-day plan, 6 refusal cases, 6 variants, 12 placements        |
+| GitHub                    | [github.md](github.md)                 | `tests/github-app.test.ts`     | 8 bundled apps, 1 GitHub endpoint, 1 read contract, 2 tests                      |
 
 ## Adding a capability
 

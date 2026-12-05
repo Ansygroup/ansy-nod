@@ -26,7 +26,7 @@ import {
   DiscoveredConnectionError,
   type createDiscoveredConnections,
 } from './discovered-connections.ts';
-import { bundledApps } from './app-catalog.ts';
+import type { BundledApp } from './app-catalog.ts';
 import { afterRollback, transaction } from './transaction.ts';
 import type { WorkAdmission } from './work-admission.ts';
 import type { SiteIcon } from '../ports/link-preview.ts';
@@ -293,7 +293,9 @@ function protectedCallback(row: Pick<ConnectionRow, 'callback_claim_id' | 'callb
 }
 
 export async function createIntegrations(pool: Pool, options: IntegrationOptions) {
-  const directApps = options.discovered?.apps ?? bundledApps;
+  // A bundled app runs through the discovered-connections service.
+  // Without that service it is not connectable, so it must not be routed as a direct app.
+  const directApps = options.discovered?.apps ?? new Map<string, BundledApp>();
   const mailCheck = options.mailCheck ?? noMailCheck;
   const configuredOwner = z.string().min(1).max(200).parse(options.ownerId);
   const provider = options.provider;
