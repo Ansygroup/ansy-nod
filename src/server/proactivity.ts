@@ -1001,10 +1001,9 @@ export function createProactivity(options: {
             previousDeadline: previous.notified_deadline?.getTime() ?? null,
           })
         : false;
-      const snoozed = Boolean(previous?.snoozed_until && previous.snoozed_until.getTime() > now);
-      const snoozeEnded = Boolean(
-        previous?.snoozed_until && previous.snoozed_until.getTime() <= now,
-      );
+      const snoozedUntil = previous?.snoozed_until ?? null;
+      const snoozed = snoozedUntil !== null && snoozedUntil.getTime() > now;
+      const snoozeEnded = snoozedUntil !== null && snoozedUntil.getTime() <= now;
       const deliveryAt = deliveryTime(
         {
           ...prefs,
