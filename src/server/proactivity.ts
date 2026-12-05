@@ -124,6 +124,59 @@ const matterKey = (value: string) =>
   /^[a-f0-9]{64}$/.test(value)
     ? value
     : createHash('sha256').update(value.trim().toLowerCase()).digest('hex');
+export type MaterialChange = 'none' | 'deadline_advanced' | 'condition_changed' | 'new_option';
+
+// Whether a saved matter has moved enough to be worth another nudge.
+// Pure so it can be tested without a database; save() passes the previous row's facts in.
+export function evidenceChanged(input: {
+  alreadyShown: boolean;
+  previousVersions: string | null;
+  versions: string;
+  materialChange: MaterialChange;
+  pendingDelivery: string | null;
+  deadline: number | null;
+  previousDeadline: number | null;
+}) {
+  return Boolean(
+    input.alreadyShown &&
+    input.previousVersions !== input.versions &&
+    (input.materialChange !== 'none' || input.pendingDelivery === input.versions) &&
+    (input.materialChange !== 'deadline_advanced' ||
+      (input.deadline !== null &&
+        input.previousDeadline !== null &&
+        input.deadline < input.previousDeadline)),
+  );
+}
+
+// The notification gate. 'notify' sends now, 'wait' keeps the issue with a pending delivery,
+// 'none' leaves it silent. An offer needs strong evidence, more than low impact, a matter that
+// Is new or has changed, and no live snooze; a high-impact deadline that falls before the next
+// Allowed delivery time breaks through quiet hours.
+export function notificationGate(input: {
+  delivery: 'private' | 'offer';
+  evidence: 'strong' | 'uncertain';
+  impact: 'low' | 'medium' | 'high';
+  alreadyShown: boolean;
+  changed: boolean;
+  snoozed: boolean;
+  snoozeEnded: boolean;
+  deadline: number | null;
+  deliveryAt: number;
+  now: number;
+}): 'notify' | 'wait' | 'none' {
+  const offered =
+    input.delivery === 'offer' &&
+    input.evidence === 'strong' &&
+    input.impact !== 'low' &&
+    (!input.alreadyShown || input.changed || input.snoozeEnded) &&
+    !input.snoozed;
+  if (!offered) return 'none';
+  if (input.deliveryAt <= input.now) return 'notify';
+  if (input.impact === 'high' && input.deadline !== null && input.deadline < input.deliveryAt)
+    return 'notify';
+  return 'wait';
+}
+
 const clean = (value: string) =>
   publicText(value).replace(/(?:https?:\/\/|www\.|mailto:)[^\s<>]+/gi, '[source link]');
 const messageText = (value: string) => value.replace(/[\\`*_[\]{}()#+.!-]/g, '\\$&');
@@ -937,40 +990,45 @@ export function createProactivity(options: {
       );
       const versions = fingerprint(sourceVersions(sources));
       const alreadyShown = previous?.notified_at !== null && previous?.notified_at !== undefined;
-      const changed =
-        previous &&
-        alreadyShown &&
-        previous.notified_versions !== versions &&
-        (input.materialChange !== 'none' || previous.pending_delivery === versions) &&
-        (input.materialChange !== 'deadline_advanced' ||
-          (deadline !== null &&
-            previous.notified_deadline !== null &&
-            deadline < previous.notified_deadline.getTime()));
+      const changed = previous
+        ? evidenceChanged({
+            alreadyShown,
+            previousVersions: previous.notified_versions,
+            versions,
+            materialChange: input.materialChange,
+            pendingDelivery: previous.pending_delivery,
+            deadline,
+            previousDeadline: previous.notified_deadline?.getTime() ?? null,
+          })
+        : false;
       const snoozed = Boolean(previous?.snoozed_until && previous.snoozed_until.getTime() > now);
       const snoozeEnded = Boolean(
         previous?.snoozed_until && previous.snoozed_until.getTime() <= now,
       );
-      const delivery =
-        input.delivery === 'offer' &&
-        input.evidence === 'strong' &&
-        input.impact !== 'low' &&
-        (!alreadyShown || changed || snoozeEnded) &&
-        !snoozed
-          ? deliveryTime(
-              {
-                ...prefs,
-                quietHoursEnabled: current.quiet_hours_enabled,
-                quietStart: current.quiet_start,
-                quietEnd: current.quiet_end,
-                timeZone: current.time_zone,
-              },
-              now,
-            )
-          : null;
-      const allowed =
-        delivery !== null &&
-        (delivery.getTime() <= now ||
-          (input.impact === 'high' && deadline !== null && deadline < delivery.getTime()));
+      const deliveryAt = deliveryTime(
+        {
+          ...prefs,
+          quietHoursEnabled: current.quiet_hours_enabled,
+          quietStart: current.quiet_start,
+          quietEnd: current.quiet_end,
+          timeZone: current.time_zone,
+        },
+        now,
+      ).getTime();
+      const gate = notificationGate({
+        delivery: input.delivery,
+        evidence: input.evidence,
+        impact: input.impact,
+        alreadyShown,
+        changed,
+        snoozed,
+        snoozeEnded,
+        deadline,
+        deliveryAt,
+        now,
+      });
+      const delivery = gate === 'none' ? null : new Date(deliveryAt);
+      const allowed = gate === 'notify';
       if (allowed) {
         const messageId = await insertAssistantMessage(
           client,
