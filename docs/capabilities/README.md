@@ -4,10 +4,13 @@ One file per capability, one test file per capability, one measured number per c
 A capability is not finished until all three exist; `scripts/capability-check.mjs` fails the
 build when one is missing.
 
-| Capability      | Spec                             | Test                           | Measurement                                                                                            |
-| --------------- | -------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| Design language | [designlang.md](designlang.md)   | `tests/designlang-app.test.ts` | 3 runs, 91/125/128 tokens, median 2,776 ms, 2 of 3 primary colours exact                               |
-| Media buyer     | [media-buyer.md](media-buyer.md) | `tests/media-buyer.test.ts`    | 5 tests: a $300 / 10-day plan, 6 refusal cases, 6 variants, a 2-round schedule, 12 verified placements |
+| Capability                | Spec                                   | Test                           | Measurement                                                                      |
+| ------------------------- | -------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------- |
+| Proactivity               | [proactivity.md](proactivity.md)       | `tests/proactivity*.test.ts`   | 0 tests before, 28 after: 40 contract assertions, 14 gate tests, 1 database test |
+| Design language           | [designlang.md](designlang.md)         | `tests/designlang-app.test.ts` | 3 runs, 91/125/128 tokens, median 2,776 ms, 2 of 3 primary colours exact         |
+| Sandbox limits            | [sandbox-limits.md](sandbox-limits.md) | `tests/sandbox-limits.test.ts` | 2 tests before, 6 after over real bwrap, plus the policy mapping                 |
+| Resume after interruption | [resume.md](resume.md)                 | `tests/resume-call.test.ts`    | 6 decisions, 4 statuses, 5 kinds, 6 tests                                        |
+| Media buyer               | [media-buyer.md](media-buyer.md)       | `tests/media-buyer.test.ts`    | 5 tests: a $300 / 10-day plan, 6 refusal cases, 6 variants, 12 placements        |
 
 ## Adding a capability
 
