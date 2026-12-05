@@ -4,8 +4,9 @@ One file per capability, one test file per capability, one measured number per c
 A capability is not finished until all three exist; `scripts/capability-check.mjs` fails the
 build when one is missing.
 
-| Capability | Spec | Test | Measurement |
-| ---------- | ---- | ---- | ----------- |
+| Capability      | Spec                           | Test                           | Measurement                                                              |
+| --------------- | ------------------------------ | ------------------------------ | ------------------------------------------------------------------------ |
+| Design language | [designlang.md](designlang.md) | `tests/designlang-app.test.ts` | 3 runs, 91/125/128 tokens, median 2,776 ms, 2 of 3 primary colours exact |
 
 ## Adding a capability
 
