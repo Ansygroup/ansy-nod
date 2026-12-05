@@ -1,6 +1,6 @@
-// Routing core for the free-tier gateway: an ordered provider chain with
-// per-provider quota counters and cooldowns. Keys are read from environment
-// variables by name only; values never enter this module.
+// Routing core for the free-tier gateway.
+// Ordered provider chain with per-provider quota counters and cooldowns.
+// Keys are read from environment variables by name only; values never enter this module.
 
 export interface FreeProvider {
   name: string;
@@ -101,10 +101,9 @@ export function recordOutcome(
     return;
   }
   if (outcome.status === 429) {
-    // A 429 means the real quota is tighter than the estimate: pin the minute
-    // counter to the ceiling so this provider is skipped until the cooldown
-    // ends. The day counter stays honest: a short retry-after must not cost
-    // the provider its whole day.
+    // A 429 means the real quota is tighter than the estimate.
+    // The minute counter pins to the ceiling, so the provider is skipped until the cooldown ends.
+    // The day counter stays honest: a short retry-after must not cost the provider its whole day.
     entry.minuteCount = provider.requestsPerMinute ?? Number.MAX_SAFE_INTEGER;
     entry.cooldownUntil = now + (outcome.retryAfterMs ?? 60_000);
   } else {
