@@ -44,6 +44,7 @@ import { withoutSchemaPatterns } from '../shared/json-schema.ts';
 import type { Turn } from './turn.ts';
 import type { FlightOption, FlightSearch } from '../ports/flights.ts';
 import { createPageDiffer } from './browser-diff.ts';
+import { landedNotice } from './landed-check.ts';
 import { typedNotice } from './typed-check.ts';
 import { runBrowserScript } from './browser-run.ts';
 
@@ -1280,7 +1281,7 @@ export function nodTools(
     return 'The browser is in chat. Wait for the user to return control.';
   };
   const observed = (
-    step: { action: string; text?: string; key?: string; full?: boolean },
+    step: { action: string; text?: string; key?: string; full?: boolean; url?: string },
     page: BrowserObservation,
     choice?: string,
   ) => {
@@ -1288,6 +1289,7 @@ export function nodTools(
     if (step.action === 'evaluate' || step.action === 'tab_list')
       return `URL: ${page.url}\n${page.text}`;
     return (
+      landedNotice(step.action, step.url, page.url) +
       typedNotice(step.action, step.text, page.text) +
       differ.format(page.url, page.text, {
         full: Boolean(step.full) || step.action === 'snapshot',
