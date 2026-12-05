@@ -6,12 +6,12 @@ Linux (2 GB sandbox host), bubblewrap 0.x, `src/server/sandbox/sandbox-run.sh`.
 These are this machine's numbers; re-measure on target hardware before
 publishing them as commitments.
 
-| Target (plan) | Measured | Verdict |
-|---|---|---|
-| Cold start < 1 s | ~3.5 ms per sandbox + command (50 runs: 173 ms) | pass, ~280x under |
-| Warm command latency < 50 ms over native | ~3.5 ms vs ~0.02 ms native (`true`) | pass, ~14x under |
-| Memory per sandbox < 30 MB | ~1.9 MB peak RSS (VmHWM of a shell in the sandbox) | pass, ~15x under |
-| Image size < 300 MB | 0 MB: bubblewrap bind-mounts the host rootfs read-only, no image | pass |
+| Target (plan)                            | Measured                                                         | Verdict           |
+| ---------------------------------------- | ---------------------------------------------------------------- | ----------------- |
+| Cold start < 1 s                         | ~3.5 ms per sandbox + command (50 runs: 173 ms)                  | pass, ~280x under |
+| Warm command latency < 50 ms over native | ~3.5 ms vs ~0.02 ms native (`true`)                              | pass, ~14x under  |
+| Memory per sandbox < 30 MB               | ~1.9 MB peak RSS (VmHWM of a shell in the sandbox)               | pass, ~15x under  |
+| Image size < 300 MB                      | 0 MB: bubblewrap bind-mounts the host rootfs read-only, no image | pass              |
 
 Isolation checks (all live, same run):
 
