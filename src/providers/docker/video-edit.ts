@@ -161,8 +161,8 @@ try {
   let captions: CaptionOutcome = { state: 'not_requested' };
   let finalName = cutName;
   if (options.captions) {
-    const bin = process.env.NOD_WHISPER_CPP_BIN;
-    const model = process.env.NOD_WHISPER_MODEL;
+    const bin = process.env.NOD_WHISPER_CPP_BIN ?? '/usr/local/bin/whisper-cli';
+    const model = process.env.NOD_WHISPER_MODEL ?? '/usr/local/share/whisper/ggml-small.bin';
     if (!hasAudio) captions = { state: 'failed', detail: 'the video has no audio to transcribe' };
     else if (!bin || !model || !existsSync(bin) || !existsSync(model))
       captions = {
