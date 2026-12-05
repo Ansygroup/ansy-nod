@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Every capability needs a spec, a test and a measured number, and the published page is built
-// from docs/capabilities/catalog.json so the two cannot drift. --write regenerates the page.
+// From docs/capabilities/catalog.json, so the two cannot drift. --write regenerates the page.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const HEADINGS = ['## Inputs', '## Outputs', '## Rules', '## Rejections', '## Measurement'];
