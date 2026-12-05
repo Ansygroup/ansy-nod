@@ -440,7 +440,10 @@ export function createCommandWorkspace(options: {
         path: `/workspace/${id}`,
         instructions: options.instructions,
         available,
-        async exec(script, { input: stdin, signal, timeoutMs = 600_000, onData, notices } = {}) {
+        async exec(
+          script,
+          { input: stdin, environment, signal, timeoutMs = 600_000, onData, notices } = {},
+        ) {
           const result = await command(
             id,
             [
@@ -453,6 +456,7 @@ export function createCommandWorkspace(options: {
             ],
             {
               input: stdin,
+              environment,
               signal: signal ? AbortSignal.any([signal, input.signal]) : input.signal,
               timeoutMs: Math.max(1000, timeoutMs),
               onData: onData ?? (() => {}),
