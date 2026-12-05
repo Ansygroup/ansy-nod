@@ -1,12 +1,15 @@
 #!/usr/bin/env node
-// Every capability needs a spec, a test and a measured number.
-// Fails when docs/capabilities/<name>.md has no tests/<name>.test.ts, when the spec is missing one
-// Of its five headings, or when the Measurement section carries no number.
-import { readdirSync, readFileSync } from 'node:fs';
+// Every capability needs a spec, a test and a measured number, and the published page is built
+// from docs/capabilities/catalog.json so the two cannot drift. --write regenerates the page.
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const HEADINGS = ['## Inputs', '## Outputs', '## Rules', '## Rejections', '## Measurement'];
+const STATUSES = ['working', 'partial', 'planned'];
+const PILL = { working: 'ok', partial: 'half', planned: 'plan' };
 const dir = new URL('../docs/capabilities/', import.meta.url);
 const tests = new URL('../tests/', import.meta.url);
+const page = new URL('../docs/public/capabilities/index.html', import.meta.url);
+const write = process.argv.includes('--write');
 
 const specs = readdirSync(dir)
   .filter((name) => name.endsWith('.md') && name !== 'README.md')
@@ -15,16 +18,108 @@ const testFiles = new Set(readdirSync(tests));
 const problems = [];
 
 for (const spec of specs) {
-  const name = spec.replace(/\.md$/, '');
   const body = readFileSync(new URL(spec, dir), 'utf8');
   for (const heading of HEADINGS)
     if (!body.includes(heading)) problems.push(`${spec}: missing "${heading}"`);
   const measurement = body.split('## Measurement')[1] ?? '';
   if (!/\d/.test(measurement)) problems.push(`${spec}: Measurement carries no number`);
+  const name = spec.replace(/\.md$/, '');
   const matches = [...testFiles].filter(
     (file) => file.startsWith(`${name}`) && file.endsWith('.test.ts'),
   );
   if (!matches.length) problems.push(`${spec}: no tests/${name}*.test.ts`);
+}
+
+const catalog = JSON.parse(readFileSync(new URL('catalog.json', dir), 'utf8'));
+const capabilities = Array.isArray(catalog.capabilities) ? catalog.capabilities : [];
+if (!capabilities.length) problems.push('catalog.json: no capabilities');
+if (!/^\d{4}-\d{2}-\d{2}$/.test(catalog.measured ?? ''))
+  problems.push('catalog.json: measured is not a date');
+
+const usedSpecs = new Set(capabilities.map((capability) => capability.spec).filter(Boolean));
+for (const spec of specs)
+  if (!usedSpecs.has(spec)) problems.push(`catalog.json: ${spec} is not the spec of a capability`);
+
+for (const capability of capabilities) {
+  const name = capability.name || '(unnamed)';
+  if (!capability.name) problems.push('catalog.json: a row has no name');
+  if (!STATUSES.includes(capability.status))
+    problems.push(`catalog.json: ${name} has no valid status`);
+  if (capability.status !== 'planned' && !capability.path)
+    problems.push(`catalog.json: ${name} is ${capability.status} without a path`);
+  if (capability.status === 'working') {
+    if (!capability.test) problems.push(`catalog.json: ${name} is working without a test`);
+    if (!/\d/.test(capability.measurement ?? ''))
+      problems.push(`catalog.json: ${name} is working without a measured number`);
+  }
+  if (capability.spec && !specs.includes(capability.spec))
+    problems.push(`catalog.json: ${name} points at a missing spec ${capability.spec}`);
+  const tokens = String(capability.test ?? '')
+    .split(',')
+    .map((token) => token.trim().replace(/\s*\(\d+\)$/, ''))
+    .filter((token) => token && token !== '—' && !token.endsWith('.sh'));
+  for (const token of tokens)
+    if (![...testFiles].some((file) => file.startsWith(token) && file.endsWith('.test.ts')))
+      problems.push(`catalog.json: ${name} names a test that does not exist: ${token}`);
+}
+
+const escape = (value) =>
+  String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const cell = (value) => (value && value !== '—' ? `<code>${escape(value)}</code>` : '—');
+const rows = capabilities
+  .map(
+    (capability) => `          <tr>
+            <td class="cap">${escape(capability.name)}</td>
+            <td><span class="pill ${PILL[capability.status]}">${capability.status}</span></td>
+            <td>${cell(capability.path)}</td>
+            <td>${cell(capability.test)}</td>
+            <td>${escape(capability.measurement ?? '—')}</td>
+          </tr>`,
+  )
+  .join('\n');
+
+const strip = (value) =>
+  value
+    .replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+const expected = capabilities.map((capability) => [
+  capability.name,
+  capability.status,
+  capability.path && capability.path !== '—' ? capability.path : '—',
+  capability.test && capability.test !== '—' ? capability.test : '—',
+  capability.measurement ?? '—',
+]);
+const before = readFileSync(page, 'utf8');
+const body = /<tbody>([\s\S]*?)<\/tbody>/.exec(before)?.[1] ?? '';
+const published = [...body.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((row) =>
+  [...row[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((cell) => strip(cell[1])),
+);
+const same = JSON.stringify(published) === JSON.stringify(expected);
+const measured = /<!-- measured:start -->([^<]*)<!-- measured:end -->/.exec(before)?.[1];
+if (measured !== catalog.measured)
+  problems.push(
+    `the page says it was measured ${measured || 'nowhere'}, catalog.json says ${catalog.measured}`,
+  );
+if (!same) {
+  if (write) {
+    const rendered = before
+      .replace(
+        /(<!-- catalog:start -->)[\s\S]*?(<!-- catalog:end -->)/,
+        (_, start, end) => `${start}\n${rows}\n          ${end}`,
+      )
+      .replace(
+        /(<!-- measured:start -->)[\s\S]*?(<!-- measured:end -->)/,
+        (_, start, end) => `${start}${catalog.measured}${end}`,
+      );
+    writeFileSync(page, rendered);
+  } else
+    problems.push(
+      'the page and catalog.json disagree: run node scripts/capability-check.mjs --write, then pnpm format',
+    );
 }
 
 if (problems.length) {
@@ -32,4 +127,6 @@ if (problems.length) {
   for (const problem of problems) console.error(`  ${problem}`);
   process.exit(1);
 }
-console.log(`capability-check: ${specs.length} capabilities have a spec, a test and a measurement`);
+console.log(
+  `capability-check: ${specs.length} specs, ${capabilities.length} capabilities, page in step`,
+);
