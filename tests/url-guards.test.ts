@@ -1,3 +1,4 @@
+import './native-browser-env.ts';
 import {
   flightJourneySummary,
   flightItems,
