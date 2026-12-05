@@ -12,14 +12,23 @@ build when one is missing.
 | Resume after interruption | [resume.md](resume.md)                 | `tests/resume-call.test.ts`    | 6 decisions, 4 statuses, 5 kinds, 6 tests                                        |
 | Media buyer               | [media-buyer.md](media-buyer.md)       | `tests/media-buyer.test.ts`    | 5 tests: a $300 / 10-day plan, 6 refusal cases, 6 variants, 12 placements        |
 | GitHub                    | [github.md](github.md)                 | `tests/github-app.test.ts`     | 8 bundled apps, 1 GitHub endpoint, 1 read contract, 2 tests                      |
+| Film studio               | [film-studio.md](film-studio.md)       | `tests/film-studio.test.ts`    | 7 tests: 3 scenes to 15 s / 480 frames at 30 fps, 3 cues, 12 refusals            |
 | Operations                | [ops.md](ops.md)                       | `tests/ops.test.ts`            | 6 tests: 3 checks to a degraded rollup, 28 copies, $100 split to the cent        |
+
+## The published page
+
+`docs/public/capabilities/index.html` is built from `catalog.json`, which is the one place a
+capability's status, path, test and measurement are written. `scripts/capability-check.mjs` fails
+when the page and the catalog disagree, when a spec has no row, when a row names a test that does
+not exist, or when a row marked working has no path, test or number. Regenerate the page with
+`node scripts/capability-check.mjs --write`, then run `pnpm format`.
 
 ## Adding a capability
 
 1. Copy the five headings below into `docs/capabilities/<name>.md`.
 2. Add `tests/<name>.test.ts` (or `<name>-<aspect>.test.ts`) starting with the same name.
 3. Fill the Measurement line with a number measured before and after.
-4. Add the row here.
+4. Add the row here and in `catalog.json`, then regenerate the page.
 
 ## Spec headings
 
