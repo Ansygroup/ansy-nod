@@ -77,7 +77,9 @@ not the path the main agent runs on, and `NOD_TASK_CONTAINERS=off` keeps the old
 11. Containers carry the labels `mute.task`, `mute.thread`, `mute.limits`, `mute.network` and
     `mute.created`. Startup runs one sweep that removes labelled task containers older than six
     hours and any task container with no readable creation time, so a crash does not leave them
-    behind. A sweep failure is logged and does not stop startup.
+    behind. A sweep failure is logged and does not stop startup. The sweep assumes one app
+    process owns the daemon: a second process would remove containers it cannot tell apart from
+    its own, so two processes on one daemon need a guard before they run.
 12. `NOD_TASK_CONTAINERS=off` builds no task containers at all and leaves the provider on the shared
     container, so the change can be turned off without a revert.
 
