@@ -52,6 +52,7 @@ import {
 } from './integration-files.ts';
 import { fileBytes } from '../shared/files.ts';
 import { IntegrationError, verifyIntegrationCompletion } from './integration-connection.ts';
+import { withEchoCheck } from './echo-check.ts';
 import { normalizedEmail } from './email-address.ts';
 import { logFailure } from './failure-log.ts';
 import { isLocalFilesAction, type LocalFiles } from './local-files.ts';
@@ -1692,7 +1693,7 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
             dispatched = true;
             return session.execute(action, providerArgs, row.account_id!, signal);
           });
-          return result;
+          return withEchoCheck(providerArgs, result);
         },
         signal,
       );
