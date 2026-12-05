@@ -64,6 +64,11 @@ describe('notificationGate', () => {
     assert.equal(notificationGate(gate({ deliveryAt: 3_000, impact: 'high' })), 'wait');
   });
 
+  test('no delivery slot inside the window means no nudge', () => {
+    assert.equal(notificationGate(gate({ deliveryAt: null })), 'none');
+    assert.equal(notificationGate(gate({ deliveryAt: null, impact: 'high', deadline: 1 })), 'none');
+  });
+
   test('the boundary at the allowed time notifies', () => {
     assert.equal(notificationGate(gate({ deliveryAt: 2_000 })), 'notify');
     assert.equal(notificationGate(gate({ deliveryAt: 2_001 })), 'wait');

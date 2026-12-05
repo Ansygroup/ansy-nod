@@ -161,7 +161,7 @@ export function notificationGate(input: {
   snoozed: boolean;
   snoozeEnded: boolean;
   deadline: number | null;
-  deliveryAt: number;
+  deliveryAt: number | null;
   now: number;
 }): 'notify' | 'wait' | 'none' {
   const offered =
@@ -171,6 +171,8 @@ export function notificationGate(input: {
     (!input.alreadyShown || input.changed || input.snoozeEnded) &&
     !input.snoozed;
   if (!offered) return 'none';
+  // No delivery slot inside the next two days: nothing to schedule.
+  if (input.deliveryAt === null) return 'none';
   if (input.deliveryAt <= input.now) return 'notify';
   if (input.impact === 'high' && input.deadline !== null && input.deadline < input.deliveryAt)
     return 'notify';
@@ -1013,7 +1015,7 @@ export function createProactivity(options: {
           timeZone: current.time_zone,
         },
         now,
-      ).getTime();
+      );
       const gate = notificationGate({
         delivery: input.delivery,
         evidence: input.evidence,
@@ -1023,10 +1025,10 @@ export function createProactivity(options: {
         snoozed,
         snoozeEnded,
         deadline,
-        deliveryAt,
+        deliveryAt: deliveryAt?.getTime() ?? null,
         now,
       });
-      const delivery = gate === 'none' ? null : new Date(deliveryAt);
+      const delivery = gate === 'none' ? null : deliveryAt;
       const allowed = gate === 'notify';
       if (allowed) {
         const messageId = await insertAssistantMessage(
