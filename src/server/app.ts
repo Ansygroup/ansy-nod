@@ -58,6 +58,7 @@ import { BrowserActionError, type BrowserViewFrame, type Computer } from '../por
 import { browserErrorMessage } from '../shared/browser-errors.ts';
 import { browserHandoffInputs } from '../shared/browser-handoff.ts';
 import { liveBrowserEnabled, registerBrowserLive } from './browser-live.ts';
+import { registerBrowserNeko } from './browser-neko.ts';
 import type {
   Activity,
   ApprovalState,
@@ -1014,6 +1015,16 @@ export async function createApp(dependencies: AppDependencies = {}) {
   registerBrowserLive(app, {
     computer: dependencies.computer,
     streams,
+    async current() {
+      const thread = await activeThread(pool);
+      return {
+        threadId: thread.id,
+        browserId: (await readCurrentBrowser())?.browserId ?? thread.id,
+      };
+    },
+    blocked: credentialEntryOpen,
+  });
+  registerBrowserNeko(app, {
     async current() {
       const thread = await activeThread(pool);
       return {
