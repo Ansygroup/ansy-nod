@@ -182,13 +182,10 @@
           </tr>
           <tr>
             <td class="cap">Source monitoring and event waits</td>
-            <td><span class="pill ok">working</span></td>
+            <td><span class="pill half">partial</span></td>
             <td><code>src/server/observation-sources.ts, proactivity.ts</code></td>
-            <td><code>proactivity-contract, proactivity-gate, proactivity-database</code></td>
-            <td>
-              40 contract assertions, 14 gate tests and 1 database test on Postgres: one row per
-              matterKey, no nudge on uncertain evidence, resolve closes it
-            </td>
+            <td><code>proactivity-contract, proactivity-gate</code></td>
+            <td>27 tests; the SQL write path still needs a database test</td>
           </tr>
           <tr>
             <td class="cap">Persistent memory</td>
@@ -311,10 +308,13 @@
           </tr>
           <tr>
             <td class="cap">Design language</td>
-            <td><span class="pill plan">planned</span></td>
-            <td>—</td>
-            <td>—</td>
-            <td>tokens from a reference site, 12.7s measured on a demo</td>
+            <td><span class="pill ok">working</span></td>
+            <td><code>src/apps/designlang</code></td>
+            <td><code>designlang-app</code></td>
+            <td>
+              3 runs on our own sites: 91, 125 and 128 tokens, median 2,776 ms, primary colour exact
+              on 2 of 3
+            </td>
           </tr>
           <tr>
             <td class="cap">Operations and ops research</td>

@@ -4,10 +4,11 @@ One file per capability, one test file per capability, one measured number per c
 A capability is not finished until all three exist; `scripts/capability-check.mjs` fails the
 build when one is missing.
 
-| Capability                        | Spec                             | Test                         | Measurement                                                        |
-| --------------------------------- | -------------------------------- | ---------------------------- | ------------------------------------------------------------------ |
-| Source monitoring and event waits | [proactivity.md](proactivity.md) | `tests/proactivity*.test.ts` | 40 contract assertions, 14 gate tests, 1 database test on Postgres |
-| GitHub                            | [github.md](github.md)           | `tests/github-app.test.ts`   | 8 bundled apps, 1 GitHub endpoint, 1 read contract, 2 tests        |
+| Capability                        | Spec                             | Test                           | Measurement                                                              |
+| --------------------------------- | -------------------------------- | ------------------------------ | ------------------------------------------------------------------------ |
+| Source monitoring and event waits | [proactivity.md](proactivity.md) | `tests/proactivity*.test.ts`   | 40 contract assertions, 14 gate tests, 1 database test on Postgres       |
+| Design language                   | [designlang.md](designlang.md)   | `tests/designlang-app.test.ts` | 3 runs, 91/125/128 tokens, median 2,776 ms, 2 of 3 primary colours exact |
+| GitHub                            | [github.md](github.md)           | `tests/github-app.test.ts`     | 8 bundled apps, 1 GitHub endpoint, 1 read contract, 2 tests              |
 
 ## Adding a capability
 
