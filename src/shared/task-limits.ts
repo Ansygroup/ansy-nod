@@ -1,0 +1,37 @@
+// What a task is allowed to reach inside its workspace sandbox, derived from the tools it declared.
+// Measured over the 25 tool names this build registers: 5 of them reach the network.
+// A task that declares none of them runs with the network off.
+const networkTools: ReadonlySet<string> = new Set<string>([
+  'browser',
+  'browser_run',
+  'sign_in',
+  'apps',
+  'computer',
+]);
+
+export interface TaskLimits {
+  network: boolean;
+  paths: string[] | null;
+  seconds?: number;
+}
+
+export function taskLimits(
+  tools: readonly string[] | undefined,
+  options: { paths?: string[]; seconds?: number } = {},
+): TaskLimits {
+  const limits: TaskLimits = {
+    // A task with no declared tool list keeps the default sandbox, network included.
+    network: tools === undefined ? true : tools.some((tool) => networkTools.has(tool)),
+    paths: options.paths ?? null,
+  };
+  if (options.seconds !== undefined) limits.seconds = options.seconds;
+  return limits;
+}
+
+export function sandboxEnvironment(limits: TaskLimits): Record<string, string> {
+  const environment: Record<string, string> = {};
+  if (limits.paths) environment.NOD_SANDBOX_PATHS = limits.paths.join(':');
+  environment.NOD_SANDBOX_NETWORK = limits.network ? '1' : '0';
+  if (limits.seconds !== undefined) environment.NOD_SANDBOX_SECONDS = String(limits.seconds);
+  return environment;
+}
