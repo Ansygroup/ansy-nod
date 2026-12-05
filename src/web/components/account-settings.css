@@ -985,3 +985,49 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.rules-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rules-row {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.rules-effect {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-muted, rgba(127, 127, 127, 0.16));
+}
+
+.rules-effect-allow {
+  color: var(--success, #1a7f37);
+}
+
+.rules-effect-ask {
+  color: var(--warning, #9a6700);
+}
+
+.rules-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rules-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 480px;
+}
