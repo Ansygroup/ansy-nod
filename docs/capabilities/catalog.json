@@ -36,9 +36,9 @@
     {
       "name": "Browser",
       "status": "working",
-      "path": "src/providers/agent-browser, container-browser, runtime/browser-run.ts",
-      "test": "browser, browser-live, browser-sign-in, browser-idle.sh",
-      "measurement": "4 test files green",
+      "path": "src/providers/agent-browser, container-browser, runtime/browser-run.ts, server/browser-neko.ts, deployment/neko",
+      "test": "browser, browser-live, browser-sign-in, browser-neko, browser-idle.sh",
+      "measurement": "5 test files green",
       "spec": null
     },
     {
@@ -248,6 +248,14 @@
       "test": "unrestricted",
       "measurement": "1 reference in unrestricted.test.ts; no test closes the review loop",
       "spec": null
+    },
+    {
+      "name": "Logo design skill",
+      "status": "working",
+      "path": "skills/logo-design",
+      "test": "logo-design",
+      "measurement": "1 skill, 13 references, 7 scripts and 2 templates checked, 0 images shipped, every script compiles",
+      "spec": "logo-design.md"
     }
   ]
 }
