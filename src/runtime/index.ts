@@ -49,6 +49,8 @@ import {
   systemPrompt,
 } from './prompt.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
+import { resumeCallNote, type CallDecision, type PendingCall } from '../shared/pending-call.ts';
+import { kindOfTool } from '../shared/call-kind.ts';
 import { shorten } from '../shared/text.ts';
 import { currentUserTime, localResultTimes } from './time-context.ts';
 import {
@@ -292,6 +294,15 @@ export function createAgentRuntime(dependencies: {
   redactError?(text: string): string;
   redactCommand?(text: string): string;
   observe?(turnId: string, event: RuntimeObservation): void;
+  pendingCalls?: {
+    record(
+      turnId: string,
+      call: PendingCall & { attempt: number; idempotencyKey: string },
+    ): Promise<void>;
+    setStatus(turnId: string, callId: string, status: PendingCall['status']): Promise<void>;
+    decide(turnId: string): Promise<Array<{ call: PendingCall; decision: CallDecision }>>;
+    clear(turnId: string): Promise<void>;
+  };
   keepWarm?(threadId: string): Promise<boolean>;
   prepareMemory?(
     context: RuntimeContext,
@@ -1506,7 +1517,25 @@ export function createAgentRuntime(dependencies: {
         workspace,
         ...(context.readAudio ? { readAudio: context.readAudio } : {}),
         timeZone: context.timeZone,
-        runTool: sandboxTool(execution, workspace.path),
+        runTool: async (name, params, run, options) => {
+          const inner = sandboxTool(execution, workspace.path);
+          const store = dependencies.pendingCalls;
+          if (!store || options?.nested) return inner(name, params, run, options);
+          const call = {
+            id: randomUUID(),
+            tool: name,
+            kind: kindOfTool(name),
+            status: 'started' as const,
+            attempt: 1,
+            idempotencyKey: randomUUID(),
+          };
+          // Recorded before the call goes out, so a turn that stops mid-call leaves a row
+          // a resumed turn can decide on. Only a returned result marks it done.
+          await store.record(context.turnId, call).catch(() => {});
+          const result = await inner(name, params, run, options);
+          await store.setStatus(context.turnId, call.id, 'done').catch(() => {});
+          return result;
+        },
         shouldStop: (results) => {
           if (deferredPause && !results?.some((result) => result.error !== undefined)) {
             const pending = deferredPause;
@@ -1673,6 +1702,13 @@ export function createAgentRuntime(dependencies: {
       signal.throwIfAborted();
       const resumed = session.resumed;
       const compact = session.compactContext === true;
+      let resumeNote: string | undefined;
+      if (resumed && dependencies.pendingCalls) {
+        const store = dependencies.pendingCalls;
+        const calls = await store.decide(context.turnId).catch(() => []);
+        resumeNote = resumeCallNote(calls);
+        if (calls.length) await store.clear(context.turnId).catch(() => {});
+      }
       const { images, omitted, analysis } = await inline(context.attachments, context.prompt);
       const requestContext = compact
         ? {
@@ -1701,10 +1737,11 @@ export function createAgentRuntime(dependencies: {
               analysis,
             )
           : undefined;
-      const fallback =
+      const promptText =
         observer?.text ??
         scheduled?.text ??
         instruct(firstInstruction(requestContext, resumed && !compact, omitted, analysis));
+      const fallback = resumeNote ? `${resumeNote}\n\n${promptText}` : promptText;
       const audio = nativeAudio(context.attachments, fallback);
       const nativeContext = audio
         ? {
@@ -1712,10 +1749,11 @@ export function createAgentRuntime(dependencies: {
             prompt: context.audioCaption ?? context.prompt,
           }
         : requestContext;
+      const nativePrompt = instruct(
+        firstInstruction(nativeContext, resumed && !compact, omitted, analysis),
+      );
       await session!.prompt(
-        audio
-          ? instruct(firstInstruction(nativeContext, resumed && !compact, omitted, analysis))
-          : fallback,
+        audio ? (resumeNote ? `${resumeNote}\n\n${nativePrompt}` : nativePrompt) : fallback,
         images,
         audio,
         audio ? undefined : (observer?.stable ?? scheduled?.stable),
