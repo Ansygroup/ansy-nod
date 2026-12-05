@@ -59,6 +59,7 @@ import {
 } from './checkpoint.ts';
 import { threadIdentity } from '../../ports/thread-identity.ts';
 import { createPiUsageTracker, piUsageMetrics, usageId } from './usage.ts';
+import { classificationFor } from '../../shared/tool-classification.ts';
 import { agentModels } from '../../shared/model-defaults.ts';
 import { lighterEffort, modelPricingSignature, type ModelSelection } from '../../shared/models.ts';
 import { createSandbox, workspaceOutputs } from './sandbox.ts';
@@ -103,6 +104,7 @@ function resources(
 
 const webExtension = fileURLToPath(import.meta.resolve('pi-web-access/dist/index.js'));
 const hiddenWebParameters = new Set(['workflow', 'proxy']);
+const warnedUnclassified = new Set<string>();
 const webRequests = new AsyncLocalStorage<Dispatcher1Wrapper>();
 let webConnections: Dispatcher1Wrapper | undefined;
 
@@ -1031,6 +1033,10 @@ export function createPiAgent(options: {
       for (const extension of extensions.extensions) {
         const web = extension.path === webExtension;
         for (const [name, registered] of extension.tools) {
+          if (!classificationFor(name) && !warnedUnclassified.has(name)) {
+            warnedUnclassified.add(name);
+            console.error(JSON.stringify({ event: 'unclassified_extension_tool', tool: name }));
+          }
           if (allowTool && !allowTool(name === 'nod_tool_search' ? 'tool_search' : name)) {
             extension.tools.delete(name);
             continue;
