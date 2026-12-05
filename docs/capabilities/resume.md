@@ -47,7 +47,31 @@ PostgreSQL 16.2 that stores two calls, reads back `run` for the one that never s
 for the interrupted send, then proves a re-record keeps one row, counts a second attempt and
 keeps the idempotency key.
 
-The store is `src/server/pending-calls.ts`: `record`, `load` and `decide` over one table,
-`pending_tool_calls`, keyed by owner, turn and call id. What remains is the runtime calling
-`record` around a tool call and `decide` when a turn resumes; the decision and the storage are
-in place, the wiring is the next change.
+The store is `src/server/pending-calls.ts`: `record`, `setStatus`, `clear`, `load` and `decide`
+over one table, `pending_tool_calls`, keyed by owner, turn and call id.
+
+## Wiring
+
+`src/runtime/index.ts` wraps the one funnel every tool call passes through, `runTool`. Before a
+call goes out it records the row as `started` with the tool's kind from
+`src/shared/call-kind.ts`, and only a returned result marks it `done`. A call that throws keeps
+its `started` status, because a failed request may still have landed.
+
+When a turn resumes, the runtime reads the turn's rows, turns them into one note through
+`resumeCallNote`, puts that note in front of the resumed instruction, and clears the rows so the
+same ask is not repeated on the next resume. The note names the call, its id and what the turn
+must do: ask the owner about an interrupted send, pay or publish, and check what landed before
+re-running an interrupted write.
+
+`src/shared/call-kind.ts` classifies the 25 tool names this build registers: 4 read, 14 write,
+6 send, 1 pay, 0 publish. A name it does not know is treated as external, so an unknown tool that
+had started asks the owner instead of running again.
+
+## Measurement, wiring
+
+Before: nothing recorded a call in flight, so a resumed turn had no way to know what had already
+gone out. After: 4 tests in `tests/resume-wiring.test.ts` for the classification and the note
+(including the interrupted send that must ask), and 1 database test in
+`tests/resume-wiring-store.test.ts` against PostgreSQL 16.2 that records a started send, reads
+back `ask`, marks it done, reads back `skip` without counting a second attempt, then clears the
+turn. The typecheck over 698 files is clean.
