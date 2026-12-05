@@ -4,8 +4,9 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-// The logo design skill is a package of text: a SKILL.md that names its references, scripts and
-// templates, and no images. This checks the package holds together and ships no trademarks.
+// The logo design skill is a package of text.
+// Its SKILL.md names the references, scripts and templates it carries, and no image ships with it.
+// This checks the package holds together and ships no trademarks.
 
 const root = new URL('../skills/logo-design/', import.meta.url).pathname;
 const skill = readFileSync(join(root, 'SKILL.md'), 'utf8');
