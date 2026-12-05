@@ -75,10 +75,11 @@ test(
         {
           id: 'gmail',
           label: 'Gmail',
+          description: 'Email',
           revision,
           readable: true,
           mode: 'classic',
-          tools: ['search'],
+          tools: true,
         },
       ],
       read: async () => ({ records: [], nextCursor: null }),
@@ -98,6 +99,14 @@ test(
     );
 
     const turn = { turnId, threadId } as Parameters<typeof proactivity.save>[0];
+    // Save() answers with a status object for a write and with a list for a read.
+    const outcome = (value: unknown) => {
+      assert.ok(
+        value !== null && typeof value === 'object' && !Array.isArray(value) && 'status' in value,
+        'a write answers with a status',
+      );
+      return value as { status: string; issue?: { id: string; state: string } };
+    };
     const signal = new AbortController().signal;
     const proposal = (over: Record<string, unknown> = {}) => ({
       action: 'save' as const,
@@ -127,7 +136,7 @@ test(
       undefined,
       signal,
     );
-    assert.equal(first.status, 'prepared');
+    assert.equal(outcome(first).status, 'prepared');
     const saved = await pool.query('SELECT id,state FROM proactive_issues WHERE owner_id=$1', [
       ownerId,
     ]);
@@ -146,7 +155,7 @@ test(
       undefined,
       signal,
     );
-    assert.equal(second.status, 'prepared');
+    assert.equal(outcome(second).status, 'prepared');
     const stillOne = await pool.query(
       'SELECT count(*)::int AS n FROM proactive_issues WHERE owner_id=$1',
       [ownerId],
@@ -158,13 +167,13 @@ test(
       turn,
       {
         action: 'resolve',
-        id: first.issue!.id,
+        id: outcome(first).issue!.id,
         sources: [{ sourceId: 'gmail', id: 'msg-1', version: revision }],
       },
       undefined,
       signal,
     );
-    assert.equal(resolved.status, 'resolved');
+    assert.equal(outcome(resolved).status, 'resolved');
     const closed = await pool.query('SELECT state FROM proactive_issues WHERE owner_id=$1', [
       ownerId,
     ]);
