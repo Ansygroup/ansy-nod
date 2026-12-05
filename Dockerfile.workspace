@@ -8,6 +8,9 @@ RUN apt-get update -o Acquire::Retries=3 && apt-get install -o Acquire::Retries=
 COPY src/providers/docker/workspace-video.txt /tmp/workspace-video.txt
 RUN python3 -m venv /opt/yt-dlp && /opt/yt-dlp/bin/pip install --no-cache-dir --require-hashes -r /tmp/workspace-video.txt && ln -s /opt/yt-dlp/bin/yt-dlp /usr/local/bin/yt-dlp
 COPY --chmod=555 src/providers/docker/save-video.py /usr/local/bin/save-video
+COPY --chmod=444 src/providers/docker/video-edit.ts /usr/local/lib/video-edit/src/providers/docker/video-edit.ts
+COPY --chmod=444 src/shared/video-captions.ts src/shared/video-cut.ts src/shared/video-qc.ts /usr/local/lib/video-edit/src/shared/
+COPY --chmod=555 src/providers/docker/video-edit.sh /usr/local/bin/video-edit
 COPY --chmod=555 src/providers/docker/workspace-ready.py /usr/local/bin/nod-ready
 COPY src/providers/docker/workspace-artifacts.txt /tmp/workspace-artifacts.txt
 RUN python3 -m venv --system-site-packages /opt/nod-artifacts && /opt/nod-artifacts/bin/pip install --no-cache-dir --require-hashes -r /tmp/workspace-artifacts.txt
