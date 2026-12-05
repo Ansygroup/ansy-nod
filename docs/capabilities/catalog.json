@@ -176,6 +176,78 @@
       "test": "ops",
       "measurement": "rollup, alerts, backup, cost allocation, forecast, 6 tests; no probe and no send yet",
       "spec": "ops.md"
+    },
+    {
+      "name": "Payments",
+      "status": "working",
+      "path": "src/server/payments.ts, vault-use.ts, transaction.ts",
+      "test": "vault-chat-code, vault",
+      "measurement": "50 payment assertions in vault.test.ts and 9 in vault-chat-code.test.ts; card entry goes through the vault",
+      "spec": null
+    },
+    {
+      "name": "Vault and secrets",
+      "status": "working",
+      "path": "src/server/vault.ts, vault-access.ts, vault-use.ts, vault-crypto.ts",
+      "test": "vault",
+      "measurement": "22 tests in vault.test.ts",
+      "spec": null
+    },
+    {
+      "name": "Authenticator codes",
+      "status": "working",
+      "path": "src/server/authenticator.ts",
+      "test": "vault",
+      "measurement": "23 references in vault.test.ts; no dedicated test file yet",
+      "spec": null
+    },
+    {
+      "name": "Voice calls",
+      "status": "partial",
+      "path": "src/server/voice-call.ts, calls.ts, gates.ts",
+      "test": "voice-agent, lanes",
+      "measurement": "2 references in voice-agent.test.ts; no end-to-end call test",
+      "spec": null
+    },
+    {
+      "name": "Speech and voice notes",
+      "status": "partial",
+      "path": "src/server/speech.ts, speech-settings.ts, providers/elevenlabs, local-voice",
+      "test": "local-voice, voice-agent",
+      "measurement": "2 tests in local-voice.test.ts and 1 reference in voice-agent.test.ts; no synthesis test",
+      "spec": null
+    },
+    {
+      "name": "Flight search",
+      "status": "partial",
+      "path": "src/providers/google-flights.ts",
+      "test": "outbound-inventory",
+      "measurement": "1 reference in outbound-inventory.test.ts; search only, no booking",
+      "spec": null
+    },
+    {
+      "name": "Trust and permissions",
+      "status": "working",
+      "path": "src/server/trust.ts, trust-facts.ts, permission-rules.ts, approvals.ts",
+      "test": "approvals, accounts",
+      "measurement": "87 trust references in approvals.test.ts (33 tests) and 65 tests in accounts.test.ts",
+      "spec": null
+    },
+    {
+      "name": "Learned skills",
+      "status": "partial",
+      "path": "src/server/learned-skills.ts, procedure-curator.ts",
+      "test": "memory-application",
+      "measurement": "1 reference in memory-application.test.ts; no test writes and replays a skill",
+      "spec": null
+    },
+    {
+      "name": "Self-improvement",
+      "status": "partial",
+      "path": "src/server/self-improvement.ts, self-review.ts",
+      "test": "unrestricted",
+      "measurement": "1 reference in unrestricted.test.ts; no test closes the review loop",
+      "spec": null
     }
   ]
 }
