@@ -8,13 +8,15 @@ const providers = [
     name: 'opencode-zen',
     baseUrl: 'https://opencode.ai/zen/v1',
     model: 'mimo-v2.6-flash-free',
-    keyEnv: null, // Keyless, shared-IP quota.
+    // Keyless, shared-IP quota.
+    keyEnv: null,
   },
   {
     name: 'pollinations',
     baseUrl: 'https://text.pollinations.ai/openai',
     model: 'openai-fast',
-    keyEnv: null, // Keyless, anonymous tier.
+    // Keyless, anonymous tier.
+    keyEnv: null,
   },
   {
     name: 'groq',
@@ -98,7 +100,8 @@ async function probeOnce(provider, key) {
   }
 }
 
-const percentile = (sorted, p) => sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
+const percentile = (sorted, p) =>
+  sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
 
 const results = [];
 for (const provider of providers) {
@@ -133,9 +136,14 @@ for (const provider of providers) {
       ),
     ),
     latencyMs: ok.length
-      ? { min: latencies[0], p50: percentile(latencies, 50), p95: percentile(latencies, 95), max: latencies.at(-1) }
+      ? {
+          min: latencies[0],
+          p50: percentile(latencies, 50),
+          p95: percentile(latencies, 95),
+          max: latencies.at(-1),
+        }
       : undefined,
-    rateLimitHeaders: samples.find((sample) => sample.rateLimitRemaining || sample.retryAfter)
+    rateLimitHeaders: samples.some((sample) => sample.rateLimitRemaining || sample.retryAfter)
       ? {
           remaining: samples.find((sample) => sample.rateLimitRemaining)?.rateLimitRemaining,
           reset: samples.find((sample) => sample.rateLimitReset)?.rateLimitReset,
