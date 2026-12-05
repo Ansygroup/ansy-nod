@@ -238,7 +238,7 @@ test('container per task wiring: NOD_TASK_CONTAINERS=off falls back to the share
   assert.deepEqual(taskContainerAdapters({ NOD_TASK_CONTAINERS: 'off' }, root, run), {});
   assert.deepEqual(calls, []);
 
-  const enabled = taskContainerAdapters({}, root, run);
+  const enabled = taskContainerAdapters({ NOD_TASK_CONTAINERS: 'on' }, root, run);
   assert.ok(enabled.containers);
   assert.deepEqual(enabled.taskDefaults, {
     image: 'nod-local-workspace',
@@ -368,7 +368,7 @@ test('container per task wiring: the adapters build task containers and start th
     return { stdout: '', stderr: '', exitCode: 0 };
   };
   const data = await mkdtemp(join(tmpdir(), 'container-per-task-adapters-'));
-  const adapters = taskContainerAdapters({}, data, run);
+  const adapters = taskContainerAdapters({ NOD_TASK_CONTAINERS: 'on' }, data, run);
   assert.ok(adapters.containers, 'no task containers were built');
   assert.deepEqual(adapters.taskDefaults, {
     image: 'nod-local-workspace',
@@ -384,6 +384,24 @@ test('container per task wiring: the adapters build task containers and start th
   });
   assert.equal(made.action, 'create');
   await rm(data, { recursive: true, force: true });
+});
+
+test('container per task wiring: the adapters refuse an empty env', () => {
+  const run: DockerRun = async () => ({ stdout: '', stderr: '', exitCode: 0 });
+  assert.throws(
+    () => taskContainerAdapters({}, '/data', run),
+    /need the environment the process started with/,
+  );
+  assert.throws(
+    () =>
+      containerWorkspace({
+        env: {},
+        dataRoot: '/data',
+        run,
+        spawn: fakeSpawn(exited).spawn as never,
+      }),
+    /need the environment the process started with/,
+  );
 });
 
 test('container per task wiring: NOD_TASK_CONTAINERS=off builds nothing and starts no sweep', () => {
@@ -473,6 +491,6 @@ test('container per task wiring: the composition factory refuses an empty env', 
         run: async () => ({ stdout: '', stderr: '', exitCode: 0 }),
         spawn: fakeSpawn(exited).spawn as never,
       }),
-    /needs the environment the process started with/,
+    /need the environment the process started with/,
   );
 });

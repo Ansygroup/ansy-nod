@@ -37,6 +37,10 @@ export function taskContainerAdapters(
   containers?: ReturnType<typeof createTaskContainers>;
   taskDefaults?: { image: string; toolsVolume: string; networkName: string };
 } {
+  if (Object.keys(env).length === 0)
+    throw new Error(
+      'Task containers need the environment the process started with; an empty env would use the default image, volume and network names instead of this deployment\u2019s.',
+    );
   if (env.NOD_TASK_CONTAINERS === 'off') return {};
   const image = env.WORKSPACE_IMAGE || 'nod-local-workspace';
   const toolsVolume = env.WORKSPACE_TOOLS_VOLUME || 'nod-local_workspace-tools';
@@ -71,10 +75,6 @@ export interface ContainerWiring {
 
 export function containerWorkspace(wiring: ContainerWiring): Workspace {
   const { env, dataRoot } = wiring;
-  if (Object.keys(env).length === 0)
-    throw new Error(
-      'The container wiring needs the environment the process started with; an empty env would use the default image, volume and network names instead of this deployment\u2019s.',
-    );
   return createDockerWorkspace({
     container: env.WORKSPACE_CONTAINER || sharedContainerName,
     workspaceRoot: join(dataRoot, 'workspaces'),
