@@ -6,6 +6,8 @@ build when one is missing.
 
 | Capability | Spec | Test | Measurement |
 | ---------- | ---- | ---- | ----------- |
+| Proactivity | [proactivity.md](proactivity.md) | `tests/proactivity*.test.ts` | 0 tests before, 28 after: 40 contract assertions, 14 gate tests, 1 database test |
+| Sandbox limits | [sandbox-limits.md](sandbox-limits.md) | `tests/sandbox-limits.test.ts` | 2 tests before, 6 after over real bwrap, plus the policy mapping |
 
 ## Adding a capability
 
