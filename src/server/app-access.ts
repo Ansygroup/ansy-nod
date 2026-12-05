@@ -80,7 +80,6 @@ export const appAccessSchema = z.discriminatedUnion('kind', [
     auth: z.literal('env').default('env'),
     env: z
       .array(envName)
-      .min(1)
       .max(16)
       .refine((names) => new Set(names).size === names.length),
     source: cliSourceSchema,

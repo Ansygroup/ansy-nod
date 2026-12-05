@@ -442,7 +442,6 @@ test('API and CLI app scaffolds pass real transport and process contracts and re
           { ...definition.connection, command: 'bash' },
           { ...definition.connection, command: 'BaSh' },
           { ...definition.connection, command: 'PyThOn3' },
-          { ...definition.connection, environment: {} },
           { ...definition.connection, environment: { LD_PRELOAD: 'Library' } },
           { ...definition.connection, authentication: ['bearer'] },
         ]
@@ -478,6 +477,40 @@ test('API and CLI app scaffolds pass real transport and process contracts and re
     assert.throws(() => loadAppCatalog(directory), /connection type/);
     await writeFile(contractPath, JSON.stringify(fixture.contract));
   }
+});
+
+test('an empty environment is accepted only when the contract declares no credential', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'nod-community-credentials-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const fixture = communityAccessCases.find((item) => item.options.type === 'cli')!;
+  await completedCommunityApp(directory, fixture);
+  const base = join(directory, fixture.slug, 'io.n8n.nod');
+  const definitionPath = join(base, 'app.json');
+  const contractPath = join(base, 'contract.json');
+  const definition = JSON.parse(await readFile(definitionPath, 'utf8'));
+  const contract = JSON.parse(await readFile(contractPath, 'utf8'));
+  const empty = { ...definition.connection, environment: {}, hints: undefined };
+
+  // An empty environment with a contract that declares no credential is accepted.
+  await writeFile(definitionPath, JSON.stringify({ ...definition, connection: empty }));
+  await writeFile(contractPath, JSON.stringify({ ...contract, credentials: 'none' }));
+  assert.equal(loadAppCatalog(directory).get(fixture.slug)?.kind, 'cli');
+
+  // The same empty environment is refused while the contract still needs a credential.
+  await writeFile(contractPath, JSON.stringify(contract));
+  assert.throws(() => loadAppCatalog(directory), {
+    message: `App ${fixture.slug}: an empty environment needs a contract that declares credentials: none.`,
+  });
+
+  // A declared credential with its variable present stays valid.
+  await writeFile(definitionPath, JSON.stringify(definition));
+  assert.equal(loadAppCatalog(directory).get(fixture.slug)?.kind, 'cli');
+
+  // And a contract that declares no credential cannot sit next to a declared one.
+  await writeFile(contractPath, JSON.stringify({ ...contract, credentials: 'none' }));
+  assert.throws(() => loadAppCatalog(directory), {
+    message: `App ${fixture.slug}: the contract declares no credential but the connection declares 2.`,
+  });
 });
 
 test('app access paths reject inconsistent API reads and more than 16 CLI fields', () => {
