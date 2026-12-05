@@ -218,6 +218,14 @@ export async function initializeDatabase() {
     ALTER TABLE preferences ALTER COLUMN proactive_paused SET DEFAULT true;
     ALTER TABLE preferences ADD COLUMN IF NOT EXISTS local_keep_out text[] NOT NULL DEFAULT '{}';
     ALTER TABLE preferences ADD COLUMN IF NOT EXISTS local_files_enabled boolean NOT NULL DEFAULT false;
+    CREATE TABLE IF NOT EXISTS permission_rules (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id text NOT NULL,
+      effect text NOT NULL CHECK (effect IN ('allow','ask')),
+      action text NOT NULL, qualifier text NOT NULL DEFAULT '', note text NOT NULL DEFAULT '',
+      created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz,
+      revoked_at timestamptz, use_count integer NOT NULL DEFAULT 0, last_used_at timestamptz
+    );
+    CREATE INDEX IF NOT EXISTS permission_rules_active ON permission_rules(owner_id) WHERE revoked_at IS NULL;
     ALTER TABLE preferences ADD COLUMN IF NOT EXISTS computer_use boolean NOT NULL DEFAULT false;
     ALTER TABLE preferences ADD COLUMN IF NOT EXISTS computer_keep_out text[] NOT NULL DEFAULT '{}';
     ALTER TABLE preferences ADD COLUMN IF NOT EXISTS phone_offer_dismissed boolean NOT NULL DEFAULT false;

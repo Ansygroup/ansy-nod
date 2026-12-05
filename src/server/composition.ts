@@ -246,6 +246,7 @@ import {
 import type { VaultActivityReason } from '../shared/contracts.ts';
 import { createTriage, getPreferences } from './triage.ts';
 import { registerFreeTierGateway } from './free-tier/gateway.ts';
+import { registerPermissionRuleRoutes } from './permission-rules.ts';
 import { createTasks } from './tasks.ts';
 import { createActivity, createActivityLine } from './activity.ts';
 import {
@@ -3321,6 +3322,7 @@ async function initializeApplication(
   tasks.registerRoutes(app);
   triage.registerRoutes(app);
   registerFreeTierGateway(app);
+  registerPermissionRuleRoutes(app);
   let channelSettings: Awaited<ReturnType<typeof createChannelSettings>> | undefined;
   let lastChannelObservation: { consentVersion: number; signature: string } | undefined;
   if (options.channels !== false && (adapters.messaging || adapters.messagingSetup)) {

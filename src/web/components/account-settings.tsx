@@ -6,6 +6,7 @@ import {
   Brain,
   Ellipsis,
   KeyRound,
+  ListChecks,
   Mic,
   Monitor,
   Settings,
@@ -28,6 +29,7 @@ import { ModelSettings } from './models';
 import { VoiceSettings } from './voice-settings';
 import { Memory, type MemoryNavigationState } from '../pages/memory';
 import { GeneralPreferences, QuietHours } from './settings-preferences';
+import { RulesSettings } from './rules-settings';
 import { SettingsDraftContext, useSettingsDrafts } from './settings-drafts';
 import { ActionMenu, ActionMenuItem } from './action-menu';
 import { BrowserNotificationSettings } from './browser-notifications';
@@ -47,6 +49,7 @@ export const settingsSections = [
   { id: 'models', label: 'Models', path: '/settings/models', icon: KeyRound },
   { id: 'voice', label: 'Voice & audio', path: '/settings/voice', icon: Mic },
   { id: 'memory', label: 'Memory', path: '/settings/memory', icon: Brain },
+  { id: 'rules', label: 'Rules', path: '/settings/rules', icon: ListChecks },
   {
     id: 'computer',
     label: 'Computer use',
@@ -480,6 +483,12 @@ export function AccountSettings({
                           : undefined
                       }
                     />
+                  </section>
+                  <section className="settings-category" aria-labelledby={`${id}-rules`}>
+                    <h2 id={`${id}-rules`} tabIndex={-1}>
+                      Rules
+                    </h2>
+                    <RulesSettings />
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-computer`}>
                     <h2 id={`${id}-computer`} tabIndex={-1}>
