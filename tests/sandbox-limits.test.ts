@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { cappedTimeout, taskSandbox } from '../src/shared/task-limits.ts';
 
 // Per-task limits in the workspace sandbox: folders, network and time.
 // Each case runs real bwrap and checks the effect it produces.
@@ -75,6 +76,28 @@ test('sandbox limits: a bad second limit is refused before anything runs', { ski
   const result = run(workspace, ['sh', '-c', 'echo hi'], { NOD_SANDBOX_SECONDS: 'soon' });
   assert.equal(result.status, 2);
   assert.match(result.stderr, /whole number of seconds/);
+});
+
+test('sandbox limits: a task session carries the limits its tools allow', () => {
+  const quiet = taskSandbox(['read_source', 'files']);
+  assert.equal(quiet.environment.NOD_SANDBOX_NETWORK, '0');
+  assert.equal(quiet.environment.NOD_SANDBOX_PATHS, undefined);
+  assert.equal(quiet.timeoutMs, undefined);
+
+  const browsing = taskSandbox(['browser', 'files'], {
+    paths: ['tasks/t1/drafts', 'tasks/t1/outputs'],
+    seconds: 30,
+  });
+  assert.equal(browsing.environment.NOD_SANDBOX_NETWORK, '1');
+  assert.equal(browsing.environment.NOD_SANDBOX_PATHS, 'tasks/t1/drafts:tasks/t1/outputs');
+  assert.equal(browsing.environment.NOD_SANDBOX_SECONDS, '30');
+  assert.equal(browsing.timeoutMs, 30_000);
+
+  assert.equal(taskSandbox(undefined).environment.NOD_SANDBOX_NETWORK, '1');
+  assert.equal(cappedTimeout(600_000, 30_000), 30_000);
+  assert.equal(cappedTimeout(1_000, 30_000), 1_000);
+  assert.equal(cappedTimeout(undefined, 30_000), 30_000);
+  assert.equal(cappedTimeout(1_000, undefined), 1_000);
 });
 
 test('sandbox limits: the default keeps the whole workspace writable', { skip }, () => {
