@@ -4,12 +4,44 @@ on:
   push:
     branches: [main]
   pull_request:
+    # A docs-only change cannot break the build; it should not take a runner slot.
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+
+# A new push to the same branch makes the previous run pointless: cancel it.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
+env:
+  # Every test file boots its own server, so running them all at once on a shared
+  # runner made a different 25-30 s wait time out on each run. Run one file at a
+  # time and widen every harness wait by 3x on CI.
+  CI_TIMEOUT_MULT: "3"
+
 jobs:
+  # Types and lint are the two fastest, most common failures. They get their own job so
+  # a broken type is reported in minutes instead of after the full database suite.
+  fast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm run lint
+
   check:
+    needs: fast
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -34,16 +66,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run typecheck
-      - run: pnpm run lint
       - name: Tests with database
         env:
           TEST_DATABASE_URL: postgresql://nod:nod_ci@localhost:5432/nod_test
           MAX_SKIPPED: "20"
-          # Every test file boots its own server, so running them all at once on a shared
-          # runner made a different 25-30 s wait time out on each run. Run one file at a
-          # time and widen every harness wait by 3x on CI.
-          CI_TIMEOUT_MULT: "3"
         run: |
           pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=test-results.tap tests/*.test.ts
           grep -E '^# (tests|pass|fail|cancelled|skipped) ' test-results.tap
