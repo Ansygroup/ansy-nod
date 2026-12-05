@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mute capability map</title>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --fg: #0a0a0a;
+        --muted: #6b7280;
+        --line: #e5e7eb;
+        --ok: #15803d;
+        --ok-bg: #f0fdf4;
+        --half: #b45309;
+        --half-bg: #fffbeb;
+        --plan: #4b5563;
+        --plan-bg: #f3f4f6;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0a0a0a;
+          --fg: #fafafa;
+          --muted: #9ca3af;
+          --line: #27272a;
+          --ok: #4ade80;
+          --ok-bg: #052e16;
+          --half: #fbbf24;
+          --half-bg: #2c1a04;
+          --plan: #a1a1aa;
+          --plan-bg: #18181b;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 48px 32px 64px;
+        background: var(--bg);
+        color: var(--fg);
+        font: 14px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      header { max-width: 1180px; margin: 0 auto 28px; }
+      h1 { font-size: 26px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.02em; }
+      p.lead { margin: 0; color: var(--muted); max-width: 74ch; }
+      .wrap { max-width: 1180px; margin: 0 auto; }
+      table { width: 100%; border-collapse: collapse; }
+      caption { text-align: left; color: var(--muted); padding: 0 0 10px; }
+      th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+      th { font-weight: 600; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+      td.cap { font-weight: 600; white-space: nowrap; }
+      code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+      .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+      .ok { color: var(--ok); background: var(--ok-bg); }
+      .half { color: var(--half); background: var(--half-bg); }
+      .plan { color: var(--plan); background: var(--plan-bg); }
+      footer { max-width: 1180px; margin: 22px auto 0; color: var(--muted); font-size: 12px; }
+      .legend { display: flex; gap: 16px; margin: 0 0 18px; font-size: 12px; color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Mute capability map</h1>
+      <p class="lead">
+        One row per capability. A capability counts as working only when it has a path, a test and a
+        measured number; <code>scripts/capability-check.mjs</code> fails the build when one is missing.
+      </p>
+    </header>
+    <div class="wrap">
+      <div class="legend">
+        <span><span class="pill ok">working</span> path + test in CI</span>
+        <span><span class="pill half">partial</span> path exists, no dedicated test</span>
+        <span><span class="pill plan">planned</span> spec only</span>
+      </div>
+      <table>
+        <caption>Measured 2026-12-05. Tests run in CI; sandbox numbers from the bwrap runner.</caption>
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>Status</th>
+            <th>Path</th>
+            <th>Test</th>
+            <th>Measurement</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td class="cap">Parallel tasks</td><td><span class="pill ok">working</span></td><td><code>src/server/tasks.ts, lanes.ts, task-handoff.ts</code></td><td><code>task-tools, task-classification, task-tier, crew-run.sh</code></td><td>4 test files green</td></tr>
+          <tr><td class="cap">Scheduling and reminders</td><td><span class="pill ok">working</span></td><td><code>src/server/schedules.ts</code></td><td><code>schedules, cron-explain.sh, daily-briefing.sh</code></td><td>3 test files green</td></tr>
+          <tr><td class="cap">Source monitoring and event waits</td><td><span class="pill half">partial</span></td><td><code>src/server/observation-sources.ts, proactivity.ts</code></td><td><code>proactivity-contract, proactivity-gate</code></td><td>27 tests; the SQL write path still needs a database test</td></tr>
+          <tr><td class="cap">Persistent memory</td><td><span class="pill ok">working</span></td><td><code>src/server/memory*.ts, project-memory.ts</code></td><td><code>memory-application, memory-note.sh, project-memory</code></td><td>3 test files green</td></tr>
+          <tr><td class="cap">Browser</td><td><span class="pill ok">working</span></td><td><code>src/providers/agent-browser, container-browser, runtime/browser-run.ts</code></td><td><code>browser, browser-live, browser-sign-in, browser-idle.sh</code></td><td>4 test files green</td></tr>
+          <tr><td class="cap">Web search</td><td><span class="pill ok">working</span></td><td><code>src/providers/public-web</code></td><td><code>web-budget.sh</code></td><td>daily cap enforced in test</td></tr>
+          <tr><td class="cap">File read and write</td><td><span class="pill ok">working</span></td><td><code>src/server/local-files.ts, integration-files.ts, artifacts.ts</code></td><td><code>downloads, download-delivery, doc-search.sh</code></td><td>3 test files green</td></tr>
+          <tr><td class="cap">Integrations</td><td><span class="pill half">partial</span></td><td><code>src/server/integrations.ts, providers/composio, src/apps/*</code></td><td><code>integrations</code></td><td>Gmail, Calendar, Drive, Slack, Sentry, Linear, Notion, n8n; GitHub missing</td></tr>
+          <tr><td class="cap">Messaging channels</td><td><span class="pill ok">working</span></td><td><code>src/server/channels.ts, channel-*.ts</code></td><td><code>channels, channel-application, channel-delivery, channel-stream-isolation</code></td><td>4 test files green</td></tr>
+          <tr><td class="cap">Approvals and permissions</td><td><span class="pill ok">working</span></td><td><code>src/server/approvals.ts, permission-rules.ts, gates.ts</code></td><td><code>approvals (4), permission-rules</code></td><td>5 test files green</td></tr>
+          <tr><td class="cap">Spend limits</td><td><span class="pill ok">working</span></td><td><code>src/server/payments.ts, usage-report.ts, runtime/task-budget.ts</code></td><td><code>budget-alerts, task-budget, cost-baseline</code></td><td>3 test files green</td></tr>
+          <tr><td class="cap">Reports</td><td><span class="pill ok">working</span></td><td><code>src/server/usage-report.ts, analytics*.ts</code></td><td><code>perf-report.sh, failure-report</code></td><td>2 test files green</td></tr>
+          <tr><td class="cap">Resume after interruption</td><td><span class="pill half">partial</span></td><td><code>src/server/project-resume*.ts, turn-cancellation.ts</code></td><td><code>resume-plan</code></td><td>project and turn level only; pending tool calls not yet persisted</td></tr>
+          <tr><td class="cap">Sandboxed execution</td><td><span class="pill ok">working</span></td><td><code>src/server/sandbox</code></td><td><code>sandbox, sandbox-run</code></td><td>cold start ~3.5ms, RSS ~1.9MB, image 0MB</td></tr>
+          <tr><td class="cap">Free-tier router</td><td><span class="pill ok">working</span></td><td><code>src/server/free-tier</code></td><td><code>free-tier-gateway</code></td><td>failover measured per probe</td></tr>
+          <tr><td class="cap">Per-task tool allowlist</td><td><span class="pill plan">planned</span></td><td><code>src/server/sandbox</code></td><td>—</td><td>needs spec + test</td></tr>
+          <tr><td class="cap">GitHub as an integration</td><td><span class="pill plan">planned</span></td><td><code>src/providers/github</code></td><td>—</td><td>github-mcp-server (MIT) as the base</td></tr>
+          <tr><td class="cap">Media buyer</td><td><span class="pill plan">planned</span></td><td>—</td><td>—</td><td>ad set, platform sizes, budget estimates marked as estimates, A/B plan</td></tr>
+          <tr><td class="cap">Film studio</td><td><span class="pill plan">planned</span></td><td>—</td><td>—</td><td>script, scenes, frames, free video provider, subtitles, export</td></tr>
+          <tr><td class="cap">Design language</td><td><span class="pill plan">planned</span></td><td>—</td><td>—</td><td>tokens from a reference site, 12.7s measured on a demo</td></tr>
+          <tr><td class="cap">Operations and ops research</td><td><span class="pill plan">planned</span></td><td>—</td><td>—</td><td>service status, alerts, backup, cost, allocation, forecasting</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <footer>
+      Reference page. It changes with every capability: spec in <code>docs/capabilities/&lt;name&gt;.md</code>, test in
+      <code>tests/&lt;name&gt;*.test.ts</code>, and a number in the Measurement column.
+    </footer>
+  </body>
+</html>
