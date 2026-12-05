@@ -4,8 +4,9 @@ One file per capability, one test file per capability, one measured number per c
 A capability is not finished until all three exist; `scripts/capability-check.mjs` fails the
 build when one is missing.
 
-| Capability | Spec | Test | Measurement |
-| ---------- | ---- | ---- | ----------- |
+| Capability  | Spec                             | Test                        | Measurement                                                                                            |
+| ----------- | -------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Media buyer | [media-buyer.md](media-buyer.md) | `tests/media-buyer.test.ts` | 5 tests: a $300 / 10-day plan, 6 refusal cases, 6 variants, a 2-round schedule, 12 verified placements |
 
 ## Adding a capability
 

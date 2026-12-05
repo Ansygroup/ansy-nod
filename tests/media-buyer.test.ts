@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {
+  adPlacements,
+  unverifiedPlatforms,
+  verifiedPlacements,
+} from '../src/shared/ad-placements.ts';
 import { abSchedule, creativeVariants, splitBudget } from '../src/shared/media-buyer.ts';
 
 // The media buyer's planning math.
@@ -87,4 +92,24 @@ test('an A/B schedule halves the field and spends every day', () => {
   assert.equal(odd[0]?.days, 7);
   assert.throws(() => abSchedule({ variants: variants.slice(0, 1), days: 7 }), /two variants/i);
   assert.throws(() => abSchedule({ variants, days: 1 }), /two days/i);
+});
+
+test('a placement carries a size only when its vendor page was read', () => {
+  const verified = adPlacements.filter((entry) => entry.verified);
+  const unverified = adPlacements.filter((entry) => !entry.verified);
+  assert.ok(verified.length >= 12);
+  for (const entry of verified) {
+    assert.ok(entry.source?.startsWith('https://'), `${entry.placement} needs a source`);
+    assert.ok((entry.width ?? 0) > 0 && (entry.height ?? 0) > 0, `${entry.placement} needs pixels`);
+    assert.ok((entry.maxFileMb ?? 0) > 0, `${entry.placement} needs a file size`);
+  }
+  for (const entry of unverified) {
+    assert.equal(entry.width, null);
+    assert.equal(entry.height, null);
+    assert.equal(entry.maxFileMb, null);
+    assert.equal(entry.source, null);
+  }
+  assert.deepEqual(unverifiedPlatforms(), ['Meta', 'TikTok', 'X']);
+  assert.ok(verifiedPlacements('LinkedIn').every((entry) => entry.platform === 'LinkedIn'));
+  assert.equal(verifiedPlacements('Meta').length, 0);
 });
