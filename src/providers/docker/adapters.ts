@@ -5,6 +5,10 @@ import {
   startTaskContainerSweep,
   type DockerRun,
 } from './task-containers.ts';
+import { createDockerWorkspace } from './index.ts';
+import type { WorkspaceCommandLauncher } from './command.ts';
+import { sharedContainerName } from '../../shared/container-per-task.ts';
+import type { Workspace } from '../../ports/computer.ts';
 
 export const dockerRun: DockerRun = (args) =>
   new Promise((resolve) => {
@@ -28,11 +32,15 @@ export const dockerRun: DockerRun = (args) =>
 export function taskContainerAdapters(
   env: Record<string, string | undefined>,
   root: string,
-  run: DockerRun = dockerRun,
+  run: DockerRun,
 ): {
   containers?: ReturnType<typeof createTaskContainers>;
   taskDefaults?: { image: string; toolsVolume: string; networkName: string };
 } {
+  if (Object.keys(env).length === 0)
+    throw new Error(
+      'Task containers need the environment the process started with; an empty env would use the default image, volume and network names instead of this deployment\u2019s.',
+    );
   if (env.NOD_TASK_CONTAINERS === 'off') return {};
   const image = env.WORKSPACE_IMAGE || 'nod-local-workspace';
   const toolsVolume = env.WORKSPACE_TOOLS_VOLUME || 'nod-local_workspace-tools';
@@ -46,4 +54,33 @@ export function taskContainerAdapters(
   });
   startTaskContainerSweep({ run, maxAgeMs: 6 * 60 * 60 * 1000 });
   return { containers, taskDefaults: { image, toolsVolume, networkName } };
+}
+
+export const dockerSpawn: WorkspaceCommandLauncher = spawn;
+
+/**
+ * The one wiring from environment to workspace. Composition and the tests call the same function
+ * with the same shape, so a change here fails a test instead of quietly turning per-task
+ * containers off in production.
+ */
+export interface ContainerWiring {
+  /** The environment the process started with. */
+  env: Record<string, string | undefined>;
+  dataRoot: string;
+  run: DockerRun;
+  spawn: WorkspaceCommandLauncher;
+  ready?(signal?: AbortSignal): Promise<void>;
+  available?(): boolean;
+}
+
+export function containerWorkspace(wiring: ContainerWiring): Workspace {
+  const { env, dataRoot } = wiring;
+  return createDockerWorkspace({
+    container: env.WORKSPACE_CONTAINER || sharedContainerName,
+    workspaceRoot: join(dataRoot, 'workspaces'),
+    ...taskContainerAdapters(env, dataRoot, wiring.run),
+    spawn: wiring.spawn,
+    ready: wiring.ready,
+    available: wiring.available,
+  });
 }

@@ -95,9 +95,7 @@ import { bundledApps } from './app-catalog.ts';
 import { createLocalFiles, isLocalFilesAction } from './local-files.ts';
 import { createComputerUse, isComputerAction } from './computer-use.ts';
 import { createAppGrantVault } from './vault-app-grants.ts';
-import { createDockerWorkspace } from '../providers/docker/index.ts';
-import { taskContainerAdapters } from '../providers/docker/adapters.ts';
-import { sharedContainerName } from '../shared/container-per-task.ts';
+import { containerWorkspace, dockerRun, dockerSpawn } from '../providers/docker/adapters.ts';
 import { createEnvironmentKeyStore } from '../providers/environment/key-store.ts';
 import { createKeychainKeyStore } from '../providers/keychain/key-store.ts';
 import { createFilesystemKeyStore } from '../providers/filesystem/key-store.ts';
@@ -579,10 +577,11 @@ export function createDefaultAdapters(
     trash: desktopMode ? desktopTrash() : undefined,
     desktop: desktopMode ? desktopControl() : undefined,
     keepAwake: desktopMode ? desktopKeepAwake() : undefined,
-    workspace: createDockerWorkspace({
-      container: env.WORKSPACE_CONTAINER || sharedContainerName,
-      workspaceRoot: join(dataRoot, 'workspaces'),
-      ...taskContainerAdapters(env, dataRoot),
+    workspace: containerWorkspace({
+      env,
+      dataRoot,
+      run: dockerRun,
+      spawn: dockerSpawn,
       ready: computer?.ready,
       available: computer?.available,
     }),

@@ -17,7 +17,7 @@ import {
   type DockerRun,
   type TaskContainers,
 } from '../src/providers/docker/task-containers.ts';
-import { taskContainerAdapters } from '../src/providers/docker/adapters.ts';
+import { containerWorkspace, taskContainerAdapters } from '../src/providers/docker/adapters.ts';
 import { taskContainerPlan } from '../src/shared/container-per-task.ts';
 import { taskLimits } from '../src/shared/task-limits.ts';
 
@@ -238,7 +238,7 @@ test('container per task wiring: NOD_TASK_CONTAINERS=off falls back to the share
   assert.deepEqual(taskContainerAdapters({ NOD_TASK_CONTAINERS: 'off' }, root, run), {});
   assert.deepEqual(calls, []);
 
-  const enabled = taskContainerAdapters({}, root, run);
+  const enabled = taskContainerAdapters({ NOD_TASK_CONTAINERS: 'on' }, root, run);
   assert.ok(enabled.containers);
   assert.deepEqual(enabled.taskDefaults, {
     image: 'nod-local-workspace',
@@ -368,7 +368,7 @@ test('container per task wiring: the adapters build task containers and start th
     return { stdout: '', stderr: '', exitCode: 0 };
   };
   const data = await mkdtemp(join(tmpdir(), 'container-per-task-adapters-'));
-  const adapters = taskContainerAdapters({}, data, run);
+  const adapters = taskContainerAdapters({ NOD_TASK_CONTAINERS: 'on' }, data, run);
   assert.ok(adapters.containers, 'no task containers were built');
   assert.deepEqual(adapters.taskDefaults, {
     image: 'nod-local-workspace',
@@ -386,6 +386,24 @@ test('container per task wiring: the adapters build task containers and start th
   await rm(data, { recursive: true, force: true });
 });
 
+test('container per task wiring: the adapters refuse an empty env', () => {
+  const run: DockerRun = async () => ({ stdout: '', stderr: '', exitCode: 0 });
+  assert.throws(
+    () => taskContainerAdapters({}, '/data', run),
+    /need the environment the process started with/,
+  );
+  assert.throws(
+    () =>
+      containerWorkspace({
+        env: {},
+        dataRoot: '/data',
+        run,
+        spawn: fakeSpawn(exited).spawn as never,
+      }),
+    /need the environment the process started with/,
+  );
+});
+
 test('container per task wiring: NOD_TASK_CONTAINERS=off builds nothing and starts no sweep', () => {
   const calls: string[][] = [];
   const run: DockerRun = async (args) => {
@@ -394,4 +412,85 @@ test('container per task wiring: NOD_TASK_CONTAINERS=off builds nothing and star
   };
   assert.deepEqual(taskContainerAdapters({ NOD_TASK_CONTAINERS: 'off' }, '/data', run), {});
   assert.equal(calls.length, 0);
+});
+
+test('container per task wiring: the composition factory starts a per-task container from the env', async () => {
+  const docker: string[][] = [];
+  const run: DockerRun = async (args) => {
+    docker.push(args);
+    return { stdout: '', stderr: '', exitCode: 0 };
+  };
+  const spawn = fakeSpawn(exited);
+  const dataRoot = await mkdtemp(join(tmpdir(), 'mute-wiring-'));
+  try {
+    const workspace = containerWorkspace({
+      env: { WORKSPACE_IMAGE: 'custom-image', WORKSPACE_CONTAINER: 'nod-workspace-other' },
+      dataRoot,
+      run,
+      spawn: spawn.spawn as never,
+    });
+    const session = workspace.open({
+      threadId: 'thread-1',
+      workspacePath: join(dataRoot, 'workspaces', 'thread-1'),
+      signal: new AbortController().signal,
+      task: { id: 'task-1', limits: taskLimits([]) },
+    });
+    assert.equal((await session.exec('true')).exitCode, 0);
+    const started = docker.find((args) => args.includes('custom-image')) ?? [];
+    assert.ok(started.length > 0, 'the env image reaches the container the workspace starts');
+    assert.ok(
+      started.some((item) => item.startsWith('nod-task-thread-1-task-1-')),
+      'the workspace starts a per-task container, not the shared one',
+    );
+    assert.ok(!started.includes('nod-workspace-other'));
+    const exec = spawn.calls.at(-1) ?? [];
+    assert.ok(exec.some((item) => item.startsWith('nod-task-thread-1-task-1-')));
+    assert.ok(!exec.includes('nod-workspace-other'));
+    assert.equal(exec[exec.indexOf('--workdir') + 1], '/workspace/thread-1/tasks/task-1');
+    assert.ok(
+      docker.some((args) => args[0] === 'ps' && args.includes('label=mute.task')),
+      'the boot sweep runs',
+    );
+  } finally {
+    await rm(dataRoot, { recursive: true, force: true });
+  }
+});
+
+test('container per task wiring: the composition factory keeps the shared container when the env turns it off', async () => {
+  const docker: string[][] = [];
+  const run: DockerRun = async (args) => {
+    docker.push(args);
+    return { stdout: '', stderr: '', exitCode: 0 };
+  };
+  const spawn = fakeSpawn(exited);
+  const workspace = containerWorkspace({
+    env: { NOD_TASK_CONTAINERS: 'off', WORKSPACE_CONTAINER: 'nod-workspace-other' },
+    dataRoot: '/data',
+    run,
+    spawn: spawn.spawn as never,
+  });
+  const session = workspace.open({
+    threadId: 'thread-1',
+    workspacePath,
+    signal: new AbortController().signal,
+    task: { id: 'task-1', limits: taskLimits([]) },
+  });
+  assert.equal(session.path, '/workspace/thread-1');
+  assert.equal(session.endTask, undefined);
+  await session.exec('true');
+  assert.deepEqual(docker, []);
+  assert.ok(spawn.calls.at(-1)?.includes('nod-workspace-other'));
+});
+
+test('container per task wiring: the composition factory refuses an empty env', () => {
+  assert.throws(
+    () =>
+      containerWorkspace({
+        env: {},
+        dataRoot: '/data',
+        run: async () => ({ stdout: '', stderr: '', exitCode: 0 }),
+        spawn: fakeSpawn(exited).spawn as never,
+      }),
+    /need the environment the process started with/,
+  );
 });
