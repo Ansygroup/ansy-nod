@@ -54,7 +54,7 @@ the owner measures it.
 
 ## Measurement
 
-Measured on this change, `bun test tests/film-studio.test.ts`: 0 tests before, 7 after, all passing.
+Measured on this change, `tsx --test tests/film-studio.test.ts`: 0 tests before, 7 after, all passing.
 The sample script of 3 scenes at 30 fps plans to 15 s and 480 frames, and produces 3 cues, the last
 ending at 15,000 ms. At 25 fps the same script is 375 frames. Refusals covered: 5 for scenes and the
 frame rate, 2 for subtitle density, 4 for the provider, 1 for the ratio.
