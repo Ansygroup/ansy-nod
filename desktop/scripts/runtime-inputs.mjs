@@ -31,6 +31,7 @@ const inputs = [
   'src/shared/video-captions.ts',
   'src/shared/video-cut.ts',
   'src/shared/video-qc.ts',
+  'src/shared/video-memory.ts',
   'src/providers/docker/workspace-artifacts.txt',
   'src/providers/docker/workspace-network.sh',
   'src/providers/docker/workspace-video.txt',

@@ -11,6 +11,7 @@ import {
   verticalFilter,
 } from '../src/shared/video-cut.ts';
 import { buildQcReport } from '../src/shared/video-qc.ts';
+import { availableMemory, chooseDecode, cpuLimit } from '../src/shared/video-memory.ts';
 
 const arabic = ['لا', 'إله', 'إلا', 'الله', 'الله', 'أكبر'];
 
@@ -173,4 +174,44 @@ test('cut: silences become keep spans with padding, and the filter concatenates 
 test('cut: a landscape source crops to 9:16 before scaling, a portrait one only fills', () => {
   assert.equal(verticalFilter(1920, 1080), 'crop=606:1080,scale=1080:1920,setsar=1');
   assert.match(verticalFilter(1080, 1920), /force_original_aspect_ratio=increase/);
+});
+
+const mebibyte = 1024 * 1024;
+
+test('memory: the decode setting follows the memory that is free, and a shortfall is explained', () => {
+  const medium = 1533763059;
+  const small = 487601967;
+  assert.deepEqual(chooseDecode(small, 3000 * mebibyte), { beam: 5 });
+  assert.deepEqual(chooseDecode(medium, 4000 * mebibyte), { beam: 1 });
+  assert.deepEqual(chooseDecode(medium, 2300 * mebibyte), { beam: 1 });
+  const short = chooseDecode(medium, 1700 * mebibyte);
+  assert.ok('error' in short);
+  assert.match(
+    short.error,
+    /1700 MB available.*WHISPER_MODEL_SIZE=small.*raise the container memory/,
+  );
+});
+
+test('memory: the smallest of the host and cgroup figures wins, and cpu.max sets the threads', () => {
+  const files: Record<string, string> = {
+    '/proc/meminfo': 'MemAvailable:    8000000 kB\n',
+    '/sys/fs/cgroup/memory.max': '4294967296\n',
+    '/sys/fs/cgroup/memory.current': '1073741824\n',
+    '/sys/fs/cgroup/cpu.max': '200000 100000\n',
+  };
+  const read = (path: string) => files[path];
+  assert.equal(availableMemory(read), 3221225472);
+  assert.equal(
+    availableMemory(() => undefined),
+    undefined,
+  );
+  assert.equal(cpuLimit(read, 8), 2);
+  assert.equal(
+    cpuLimit(() => 'max 100000', 8),
+    8,
+  );
+  assert.equal(
+    cpuLimit(() => undefined, 3),
+    3,
+  );
 });

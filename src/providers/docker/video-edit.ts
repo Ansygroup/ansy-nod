@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { isAbsolute, join, normalize, resolve } from 'node:path';
 import { buildAss, groupCaptionWords, parseWhisperWords } from '../../shared/video-captions.ts';
 import {
@@ -11,6 +12,7 @@ import {
   silenceSpans,
   verticalFilter,
 } from '../../shared/video-cut.ts';
+import { availableMemory, chooseDecode, cpuLimit } from '../../shared/video-memory.ts';
 import { buildQcReport, type CaptionOutcome } from '../../shared/video-qc.ts';
 
 class Stop extends Error {
@@ -163,12 +165,25 @@ try {
   if (options.captions) {
     const bin = process.env.NOD_WHISPER_CPP_BIN ?? '/usr/local/bin/whisper-cli';
     const model = process.env.NOD_WHISPER_MODEL ?? '/usr/local/share/whisper/ggml-model.bin';
+    const readText = (path: string) => {
+      try {
+        return readFileSync(path, 'utf8');
+      } catch {
+        return undefined;
+      }
+    };
+    const available = availableMemory(readText);
+    const decode =
+      existsSync(model) && available !== undefined
+        ? chooseDecode(statSync(model).size, available)
+        : { beam: 1 };
     if (!hasAudio) captions = { state: 'failed', detail: 'the video has no audio to transcribe' };
     else if (!bin || !model || !existsSync(bin) || !existsSync(model))
       captions = {
         state: 'not_configured',
         detail: 'local transcription (whisper.cpp binary and model) is not set up',
       };
+    else if ('error' in decode) captions = { state: 'failed', detail: decode.error };
     else {
       const wav = run('ffmpeg', [
         '-v',
@@ -194,6 +209,12 @@ try {
         '-ml',
         '1',
         '-sow',
+        '-bs',
+        String(decode.beam),
+        '-bo',
+        String(decode.beam),
+        '-t',
+        String(cpuLimit(readText, availableParallelism())),
         ...(language === 'auto' ? [] : ['-l', language]),
       ]);
       const parsed =
