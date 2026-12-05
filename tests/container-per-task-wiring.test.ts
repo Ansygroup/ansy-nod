@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -362,19 +361,37 @@ test('container per task wiring: the runtime ends the task workspace whether the
   }
 });
 
-test('container per task wiring: the composition root still gives the docker provider its task containers', () => {
-  const composition = readFileSync(
-    new URL('../src/server/composition.ts', import.meta.url),
-    'utf8',
-  );
-  assert.match(
-    composition,
-    /import \{ taskContainerAdapters \} from '\.\.\/providers\/docker\/adapters\.ts';/,
-    'composition.ts no longer imports the task-container adapters, so no task gets its own container',
-  );
-  assert.match(
-    composition,
-    /workspace: createDockerWorkspace\(\{[\s\S]*?\.\.\.taskContainerAdapters\([\s\S]*?\}\),/,
-    'the docker provider is built without the task-container adapters, so every task runs in the shared container',
-  );
+test('container per task wiring: the adapters build task containers and start the sweep', async () => {
+  const calls: string[][] = [];
+  const run: DockerRun = async (args) => {
+    calls.push(args);
+    return { stdout: '', stderr: '', exitCode: 0 };
+  };
+  const data = await mkdtemp(join(tmpdir(), 'container-per-task-adapters-'));
+  const adapters = taskContainerAdapters({}, data, run);
+  assert.ok(adapters.containers, 'no task containers were built');
+  assert.deepEqual(adapters.taskDefaults, {
+    image: 'nod-local-workspace',
+    toolsVolume: 'nod-local_workspace-tools',
+    networkName: 'nod-local_default',
+  });
+  assert.equal(calls.length, 1, 'the startup sweep did not run');
+  assert.deepEqual(calls[0].slice(0, 2), ['ps', '-a']);
+  const made = await adapters.containers.ensure({
+    threadId: 'thread-1',
+    taskId: 'task-1',
+    limits: taskLimits([]),
+  });
+  assert.equal(made.action, 'create');
+  await rm(data, { recursive: true, force: true });
+});
+
+test('container per task wiring: NOD_TASK_CONTAINERS=off builds nothing and starts no sweep', () => {
+  const calls: string[][] = [];
+  const run: DockerRun = async (args) => {
+    calls.push(args);
+    return { stdout: '', stderr: '', exitCode: 0 };
+  };
+  assert.deepEqual(taskContainerAdapters({ NOD_TASK_CONTAINERS: 'off' }, '/data', run), {});
+  assert.equal(calls.length, 0);
 });
