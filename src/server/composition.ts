@@ -41,6 +41,7 @@ import {
 } from './analytics.ts';
 import { clearConversationAnalytics } from './conversation-analytics.ts';
 import { createTaskClassification } from './task-classification.ts';
+import { createPendingCalls } from './pending-calls.ts';
 import { captureConnectionInventory } from './analytics-connections.ts';
 import {
   BrowserActionError,
@@ -949,7 +950,9 @@ async function initializeApplication(
     telemetry: adapters.telemetry,
     pricingThresholds: () => adapters.models?.pricingThresholds() ?? [],
   });
+  const pendingCalls = createPendingCalls({ pool, ownerId });
   await ledger.initialize();
+  await pendingCalls.initialize();
   adapters.models?.setRequestBudget?.(ledger.reserve);
   const lanes = options.workers === false ? undefined : createLanes(pool, ownerId);
   const { workspace } = adapters;
@@ -1008,6 +1011,7 @@ async function initializeApplication(
     adapters.imageCurator && createImageAnalysis(ledger.curator(adapters.imageCurator));
   const runtime = createAgentRuntime({
     agent: lanes ? laneAgent(ledger.agent(adapters.agent), lanes) : ledger.agent(adapters.agent),
+    pendingCalls,
     withExecution: ledger.withExecution,
     prepareMemory: (context, execution, canContinue) =>
       ledger.withExecution(execution, () => memoryRecall.prepare(context, canContinue)),
