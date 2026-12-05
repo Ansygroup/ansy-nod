@@ -66,6 +66,7 @@ import type { MemoryBrief } from '../ports/memory-recall.ts';
 import { createTaskBudget } from './task-budget.ts';
 import { cappedTimeout, taskLimits, taskSandbox, type TaskSandbox } from '../shared/task-limits.ts';
 import { delimit } from './untrusted.ts';
+import { browserTools, delimitedTools } from '../shared/tool-classification.ts';
 
 const imageBytes = (5 * 1024 * 1024 * 3) / 4;
 const invalidToolCall =
@@ -164,29 +165,11 @@ const admissions = new AsyncLocalStorage<{
   admit(asks: boolean, read?: boolean): Promise<void>;
 }>();
 const nestedCalls = new AsyncLocalStorage<boolean>();
-const browserTools = new Set(['browser', 'browser_run', 'sign_in', 'pay']);
 const confirmationNotice = 'The confirmation question is in chat. Wait for the reply.';
 const reportingTools = new Set(['ask_user', 'send_message', 'share_file']);
 const reportingTaskActions = new Set(['finish', 'list', 'stop', 'update']);
 const limitActions = new Set(['usage_get', 'limits_update']);
 const dollars = (value: number) => `$${Number.isInteger(value) ? value : value.toFixed(2)}`;
-const delimitedTools = new Set([
-  'read_source',
-  'proactive_issue',
-  'apps',
-  'files',
-  'computer',
-  'delegate',
-  'browser',
-  'browser_run',
-  'sign_in',
-  'web_search',
-  'fetch_content',
-  'get_search_content',
-  'source_check',
-  'codemode',
-  'flights',
-]);
 export function webTarget(name: string, params: unknown, redact: (text: string) => string) {
   const input = (params ?? {}) as Record<string, unknown>;
   const first = (one: unknown, many: unknown) =>

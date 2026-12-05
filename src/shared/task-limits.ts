@@ -1,13 +1,7 @@
 // What a task is allowed to reach inside its workspace sandbox, derived from the tools it declared.
-// Measured over the 25 tool names this build registers: 5 of them reach the network.
-// A task that declares none of them runs with the network off.
-const networkTools: ReadonlySet<string> = new Set<string>([
-  'browser',
-  'browser_run',
-  'sign_in',
-  'apps',
-  'computer',
-]);
+// The network classification of each tool lives in src/shared/tool-classification.ts.
+// A task that declares no network tool runs with the network off.
+import { networkTools } from './tool-classification.ts';
 
 export interface TaskLimits {
   network: boolean;

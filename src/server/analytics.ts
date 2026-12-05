@@ -20,6 +20,7 @@ import {
   type AnalyticsEvent,
 } from './analytics-events.ts';
 import type { RuntimeObservation } from '../ports/agent.ts';
+import { webTools } from '../shared/tool-classification.ts';
 
 export type { AnalyticsEvent } from './analytics-events.ts';
 type TraceIds = { thread_id: string; turn_id: string };
@@ -105,7 +106,6 @@ export function analyticsModel(provider: string, model?: string) {
 }
 
 const workspaceTools = new Set(['read', 'bash', 'edit', 'write', 'find', 'ls', 'grep']);
-const webTools = new Set(['web_search', 'fetch_content', 'get_search_content', 'code_search']);
 
 export function toolUsed(event: Extract<RuntimeObservation, { type: 'tool_end' }>): AnalyticsEvent {
   return {

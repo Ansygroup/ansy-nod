@@ -10,6 +10,7 @@ import { feedbackTechnicalContext } from './feedback-context.ts';
 import { createFeedbackRedactor } from './feedback-redaction.ts';
 import type { PersonalProfile } from './personal-data.ts';
 import type { FeedbackLogSnapshot } from './feedback-log.ts';
+import { webTools } from '../shared/tool-classification.ts';
 
 type Row = Record<string, unknown>;
 
@@ -186,8 +187,7 @@ function tool(value: unknown) {
   const name = typeof value === 'string' ? value.replaceAll(' ', '_') : '';
   if (name.startsWith('mcp__')) return 'mcp';
   if (['read', 'bash', 'edit', 'write', 'find', 'ls', 'grep'].includes(name)) return 'workspace';
-  if (['web_search', 'fetch_content', 'get_search_content', 'code_search'].includes(name))
-    return 'web';
+  if (webTools.has(name)) return 'web';
   return choice(name, tools, 'other');
 }
 

@@ -25,8 +25,10 @@ and 60 minutes (`src/runtime/task-budget.ts`).
 
 - A task that declares no tool list keeps today's sandbox, network included. The limit only
   applies when the task says what it needs.
-- A task whose declared tools reach none of the five network tools (`browser`, `browser_run`,
-  `sign_in`, `apps`, `computer`) runs with the network off.
+- A task whose declared tools reach none of the network tools runs with the network off. The
+  classification lives in `src/shared/tool-classification.ts`: `browser`, `browser_run`, `sign_in`,
+  `apps`, `computer`, `flights`, `web_search`, `fetch_content`, `get_search_content`,
+  `source_check` and `codemode` reach the network.
 - With `NOD_SANDBOX_PATHS` set, the workspace is mounted read-only and only the listed folders are
   bound back writable. Unset means the whole workspace stays writable.
 - A path outside the workspace, or one containing `..`, is refused before the command starts.
