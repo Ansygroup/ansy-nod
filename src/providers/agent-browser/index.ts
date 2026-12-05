@@ -629,6 +629,8 @@ export function createAgentBrowserComputer(options: {
         cwd: runtimeRoot,
         env: {
           ...serviceEnvironment(),
+          // Same reason as the attach call below: the daemon's 25 s load wait is too short.
+          AGENT_BROWSER_DEFAULT_TIMEOUT: '90000',
           ...(timeZone && { TZ: timeZone }),
         },
         signal,
@@ -774,6 +776,8 @@ export function createAgentBrowserComputer(options: {
       cwd: runtimeRoot,
       env: {
         ...serviceEnvironment(),
+        // The daemon waits 25 s for load by default; CI runners and heavy pages need longer.
+        AGENT_BROWSER_DEFAULT_TIMEOUT: '90000',
         ...(timeZone && { TZ: timeZone }),
       },
       signal: options.signal,
@@ -2534,4 +2538,4 @@ export function createAgentBrowserComputer(options: {
         throw new Error('The browser service could not finish closing its sessions.');
     },
   };
-}
+              }
