@@ -1,3 +1,4 @@
+import './native-browser-env.ts';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -28,7 +29,7 @@ const telegram = {
 
 test(
   'browser downloads pass through runtime publication, owned HTTP delivery and Telegram multipart',
-  { skip: !process.env.TEST_DATABASE_URL && !native, timeout: 150_000 },
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 150_000 },
   async (t) => {
     assert.ok(process.env.TEST_DATABASE_URL, 'A disposable test database is required.');
     if (native) assert.ok(process.env.NOD_TEST_BROWSER_EXECUTABLE, 'A native browser is required.');

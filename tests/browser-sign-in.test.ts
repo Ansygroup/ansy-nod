@@ -1,3 +1,4 @@
+import './native-browser-env.ts';
 import { createBrowserWorkerFixture as harness } from './browser-fixture.ts';
 import { existingDaemonCommand } from '../src/providers/agent-browser/screens.ts';
 import { openDevtools } from '../src/providers/agent-browser/devtools.ts';
