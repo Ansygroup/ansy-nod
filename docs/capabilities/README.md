@@ -13,6 +13,7 @@ build when one is missing.
 | Media buyer               | [media-buyer.md](media-buyer.md)       | `tests/media-buyer.test.ts`    | 5 tests: a $300 / 10-day plan, 6 refusal cases, 6 variants, 12 placements        |
 | GitHub                    | [github.md](github.md)                 | `tests/github-app.test.ts`     | 8 bundled apps, 1 GitHub endpoint, 1 read contract, 2 tests                      |
 | Film studio               | [film-studio.md](film-studio.md)       | `tests/film-studio.test.ts`    | 7 tests: 3 scenes to 15 s / 480 frames at 30 fps, 3 cues, 12 refusals            |
+| Logo design               | [logo-design.md](logo-design.md)       | `tests/logo-design.test.ts`    | 1 skill, 13 references, 7 scripts and 2 templates checked, 0 images shipped      |
 | Operations                | [ops.md](ops.md)                       | `tests/ops.test.ts`            | 6 tests: 3 checks to a degraded rollup, 28 copies, $100 split to the cent        |
 
 ## The published page
