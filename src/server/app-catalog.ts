@@ -176,6 +176,18 @@ export function loadAppCatalog(directory = fileURLToPath(new URL('../apps/', imp
       throw new Error(`App ${entry.name}: hint ${unknownHint} names no environment field.`);
     if (fixture.type !== connection.type)
       throw new Error(`App ${entry.name}: the read fixture must use the app connection type.`);
+    if (connection.type === 'cli' && fixture.type === 'cli') {
+      const declared = Object.keys(connection.environment).length > 0;
+      const none = fixture.credentials === 'none';
+      if (!declared && !none)
+        throw new Error(
+          `App ${entry.name}: an empty environment needs a contract that declares credentials: none.`,
+        );
+      if (declared && none)
+        throw new Error(
+          `App ${entry.name}: the contract declares no credential but the connection declares ${Object.keys(connection.environment).length}.`,
+        );
+    }
     const setup = (() => {
       if (connection.type === 'cli' && fixture.type === 'cli') {
         if (existsSync(resolve(base, 'mcp.json')))

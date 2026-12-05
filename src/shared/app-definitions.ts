@@ -183,8 +183,8 @@ export const appConnectionSchema = z.union([
     authentication: z.tuple([z.literal('env')]),
     environment: z
       .record(appEnvironmentNameSchema, text(100))
-      .refine((value) => Object.keys(value).length >= 1 && Object.keys(value).length <= 16)
-      .meta({ minProperties: 1, maxProperties: 16 }),
+      .refine((value) => Object.keys(value).length <= 16)
+      .meta({ maxProperties: 16 }),
     hints: z.record(appEnvironmentNameSchema, text(200)).optional(),
   }),
 ]);
@@ -237,6 +237,7 @@ export const appContractSchema = z.union([
     argv: appCliArgvSchema,
     timeoutSeconds: z.number().int().min(1).max(120).default(30),
     format: z.literal('json').default('json'),
+    credentials: z.literal('none').optional(),
     annotations: readOnly,
   }),
   z.strictObject({
@@ -246,6 +247,7 @@ export const appContractSchema = z.union([
     timeoutSeconds: z.number().int().min(1).max(120).default(30),
     format: z.literal('text'),
     output: z.string().min(1),
+    credentials: z.literal('none').optional(),
     annotations: readOnly,
   }),
 ]);
