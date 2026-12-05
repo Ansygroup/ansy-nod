@@ -64,6 +64,7 @@ import type { ReplyDelivery, Turn } from './turn.ts';
 import type { ExecutionScope, WorkspaceCommandRecord } from '../shared/execution.ts';
 import type { MemoryBrief } from '../ports/memory-recall.ts';
 import { createTaskBudget } from './task-budget.ts';
+import { cappedTimeout, taskSandbox, type TaskSandbox } from '../shared/task-limits.ts';
 import { delimit } from './untrusted.ts';
 
 const imageBytes = (5 * 1024 * 1024 * 3) / 4;
@@ -241,11 +242,19 @@ function isToolResult(value: unknown): value is AgentToolResult {
   );
 }
 
-function withFolders(session: WorkspaceSession, path: string, folders: string[]): WorkspaceSession {
+function withFolders(
+  session: WorkspaceSession,
+  path: string,
+  folders: string[],
+  sandbox?: TaskSandbox,
+): WorkspaceSession {
   let created: Promise<void> | undefined;
   const ensure = (signal?: AbortSignal) =>
     (created ??= session
-      .exec(`mkdir -p -- ${folders.map((folder) => `'${folder}'`).join(' ')}`, { signal })
+      .exec(`mkdir -p -- ${folders.map((folder) => `'${folder}'`).join(' ')}`, {
+        signal,
+        ...(sandbox && { environment: sandbox.environment }),
+      })
       .then((result) => {
         if (result.exitCode)
           throw new Error(
@@ -261,7 +270,13 @@ function withFolders(session: WorkspaceSession, path: string, folders: string[])
     path,
     exec: async (command, options) => {
       await ensure(options?.signal);
-      return session.exec(command, options);
+      return session.exec(command, {
+        ...options,
+        ...(sandbox && {
+          environment: { ...sandbox.environment, ...options?.environment },
+          timeoutMs: cappedTimeout(options?.timeoutMs, sandbox.timeoutMs),
+        }),
+      });
     },
     ...(session.runConnectedCli
       ? {
@@ -950,11 +965,17 @@ export function createAgentRuntime(dependencies: {
       let workspace = rootWorkspace;
       if (context.taskContext) {
         const path = `${rootWorkspace.path}/tasks/${context.taskContext.id}`;
-        workspace = withFolders(rootWorkspace, path, [
+        const folders = [
           `${path}/drafts`,
           `${path}/outputs`,
           `${rootWorkspace.path}/shared`,
-        ]);
+        ];
+        workspace = withFolders(
+          rootWorkspace,
+          path,
+          folders,
+          taskSandbox(context.taskContext.tools),
+        );
       }
       const browser: Computer = {
         ...computer,
