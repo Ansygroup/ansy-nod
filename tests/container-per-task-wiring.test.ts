@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
+import { createAgentRuntime } from '../src/runtime/index.ts';
+import type { Agent, RuntimeContext } from '../src/ports/agent.ts';
+import type { Workspace } from '../src/ports/computer.ts';
+import { fakeComputer } from './runtime-fixtures.ts';
 import { runWorkspaceCommand } from '../src/providers/docker/command.ts';
 import { createDockerWorkspace } from '../src/providers/docker/index.ts';
 import {
@@ -246,4 +255,126 @@ test('container per task wiring: NOD_TASK_CONTAINERS=off falls back to the share
   );
   assert.equal(custom.taskDefaults?.image, 'custom-image');
   assert.equal(custom.taskDefaults?.toolsVolume, 'custom-tools');
+});
+function recordingWorkspace() {
+  const opened: Array<Parameters<Workspace['open']>[0]> = [];
+  let ended = 0;
+  const workspace: Workspace = {
+    open: (input) => {
+      opened.push(input);
+      return {
+        path: '/fixture/workspace',
+        instructions: 'Fixture workspace only.',
+        exec: async () => ({ exitCode: 0 }),
+        endTask: async () => {
+          ended += 1;
+          return 'closed' as const;
+        },
+      };
+    },
+    writeArtifact: async () => {},
+    readArtifact: async () => new Uint8Array(),
+    dispose: () => {},
+  };
+  return { workspace, opened, ended: () => ended };
+}
+
+async function taskTurn(options: { workspace: Workspace; ending?: 'succeeded' | 'failed' }) {
+  const directory = await mkdtemp(join(tmpdir(), 'container-per-task-turn-'));
+  const task = {
+    id: `task-${randomUUID().slice(0, 8)}`,
+    title: 'Synthetic task',
+    brief: 'Do the synthetic task.',
+    doneWhen: 'The synthetic task is done.',
+    revision: 1,
+    tools: ['files'],
+  };
+  const agent: Agent = {
+    open: async (session) => ({
+      resumed: false,
+      prompt: async () => {
+        session.onEvent({ type: 'message_start' });
+        if (options.ending === 'failed') {
+          session.onEvent({ type: 'error', message: 'Synthetic failure.' });
+          session.onEvent({ type: 'message_end', status: 'failed' });
+          return;
+        }
+        session.onEvent({ type: 'final', text: 'Synthetic answer.' });
+        session.onEvent({ type: 'message_end', status: 'succeeded' });
+      },
+      abort: () => {},
+      dispose: () => {},
+    }),
+    dispose: () => {},
+  };
+  const context: RuntimeContext = {
+    threadId: `thread-${randomUUID().slice(0, 8)}`,
+    sessionId: `session-${randomUUID().slice(0, 8)}`,
+    turnId: randomUUID(),
+    prompt: 'Do the synthetic task.',
+    history: [],
+    workspacePath: directory,
+    signal: new AbortController().signal,
+    attachments: [],
+    emit: async () => {},
+    reply: async () => {},
+    delta: () => {},
+    publish: async () => {
+      throw new Error('Not used');
+    },
+    requestCredential: async () => ({ handoff: true }),
+    integration: async () => ({}),
+    manage: async () => ({}),
+    taskContext: task,
+  };
+  const runtime = createAgentRuntime({
+    agent,
+    computer: fakeComputer(),
+    workspace: options.workspace,
+  });
+  try {
+    await runtime.runTurn(context);
+    return { task, error: undefined };
+  } catch (error) {
+    return { task, error };
+  } finally {
+    await runtime.dispose();
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+test('container per task wiring: the runtime asks for a task workspace with the task id and its limits', async () => {
+  const recorded = recordingWorkspace();
+  const { task } = await taskTurn({ workspace: recorded.workspace });
+  assert.equal(recorded.opened.length, 1);
+  assert.deepEqual(recorded.opened[0].task, {
+    id: task.id,
+    limits: taskLimits(task.tools),
+  });
+});
+
+test('container per task wiring: the runtime ends the task workspace whether the turn succeeds or fails', async () => {
+  for (const ending of ['succeeded', 'failed'] as const) {
+    const recorded = recordingWorkspace();
+    const { error } = await taskTurn({ workspace: recorded.workspace, ending });
+    assert.equal(Boolean(error), ending === 'failed', `${ending} turn reported the wrong outcome`);
+    assert.equal(recorded.ended(), 1, `the ${ending} turn left its task container behind`);
+  }
+});
+
+test('container per task wiring: the composition root still gives the docker provider its task containers', () => {
+  const composition = readFileSync(
+    new URL('../src/server/composition.ts', import.meta.url),
+    'utf8',
+  );
+  assert.match(
+    composition,
+    /import \{ taskContainerAdapters \} from '\.\.\/providers\/docker\/adapters\.ts';/,
+    'composition.ts no longer imports the task-container adapters, so no task gets its own container',
+  );
+  assert.match(
+    composition,
+    /workspace: createDockerWorkspace\(\{[\s\S]*?\.\.\.taskContainerAdapters\([\s\S]*?\}\),/,
+    'the docker provider is built without the task-container adapters, so every task runs in the shared container',
+  );
 });

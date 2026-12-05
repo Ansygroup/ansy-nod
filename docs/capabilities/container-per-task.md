@@ -106,9 +106,12 @@ Before: 0 tests. The isolation this capability promises was tested nowhere, beca
 nothing to test: the runtime never started a container, it exec'd into the one `compose.yaml`
 started, and the two modules from the first cut of this work had no importer.
 
-After: 23 tests in `tests/container-per-task.test.ts` and `tests/container-per-task-wiring.test.ts`
+After: 26 tests in `tests/container-per-task.test.ts` and `tests/container-per-task-wiring.test.ts`
 that need no docker, and 7 in `tests/container-per-task-docker.test.ts` that need it and skip unless
-`MUTE_DOCKER_TESTS=1` is set. The 23 cover the plan (name, network mode, mount table, read-only
+`MUTE_DOCKER_TESTS=1` is set. Three of the 26 hold the wiring by name: the runtime asks for a task
+workspace with the task's id and limits, the runtime ends that workspace whether the turn succeeds or
+fails, and `src/server/composition.ts` still passes the task-container adapters to the docker
+provider. The 26 cover the plan (name, network mode, mount table, read-only
 root, workdir, the `-e` flags, the read-only tools volume, the writable task home), the refusals,
 container reuse and replacement, the launch failure message, teardown order, forced teardown, the
 sweep and its failure log, the `NOD_TASK_CONTAINERS=off` fallback, and the wiring itself: a task
