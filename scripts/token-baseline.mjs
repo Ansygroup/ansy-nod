@@ -1,11 +1,10 @@
 #!/usr/bin/env node
-// Token baseline: measures the prompt-token cost of the current stack over a
-// fixed conversation corpus. Measurement only; changes no behavior.
+// Token baseline: measures the prompt-token cost of the current stack over a fixed conversation corpus.
+// Measurement only; changes no behavior.
 //
-// Ruler: chars/4, a documented estimate. The SAME ruler is used before and
-// after any token-saving change, so deltas are honest; absolute values are
-// estimates. When run against a live model, use the provider's usage field
-// instead and label it measured.
+// Ruler: chars/4, a documented estimate.
+// The same ruler is used before and after any token-saving change, so deltas are honest.
+// Absolute values stay estimates; against a live model use the provider's usage field and label it measured.
 //
 // Usage: npx tsx scripts/token-baseline.mjs [--json out.json]
 
@@ -35,9 +34,8 @@ const promptTokens = Object.fromEntries(
   Object.entries(prompts).map(([name, text]) => [name, tokens(text)]),
 );
 
-// A turn packet: system prompt + the rolling recentConversation JSON, in the
-// shape requestDataGuide describes. No memory packet is simulated; the report
-// names that omission.
+// A turn packet: system prompt + the rolling recentConversation JSON, in the shape requestDataGuide describes.
+// No memory packet is simulated; the report names that omission.
 const turns = [];
 for (const conversation of corpus.conversations) {
   const variant = conversation.mode === 'task' ? 'task/full' : 'chat/full';
@@ -60,7 +58,8 @@ for (const conversation of corpus.conversations) {
 }
 
 const sorted = turns.map((turn) => turn.packetTokens).sort((a, b) => a - b);
-const percentile = (p) => sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
+const percentile = (p) =>
+  sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
 const total = turns.reduce((sum, turn) => sum + turn.packetTokens, 0);
 
 const report = {
