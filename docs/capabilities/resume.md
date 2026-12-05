@@ -41,9 +41,13 @@ that decision, kept pure so it can be tested without a database.
 ## Measurement
 
 Before: the resume path could only say "this step is not done" — 6 tests, none about a call
-that had started. After: 6 decisions covered by 6 tests in `tests/resume-call.test.ts`, 4 statuses
-and 5 kinds, with the interrupted-external case asking instead of replaying.
+that had started, and nothing stored. After: 6 decisions covered by 6 tests in
+`tests/resume-call.test.ts`, plus 1 database test in `tests/resume-persistence.test.ts` against
+PostgreSQL 16.2 that stores two calls, reads back `run` for the one that never started and `ask`
+for the interrupted send, then proves a re-record keeps one row, counts a second attempt and
+keeps the idempotency key.
 
-Next step, in the following change rather than deferred: persist the call (`id`, `tool`, `kind`,
-`status`, attempt, idempotency key) beside the turn, so `resumeCall` reads real rows instead of
-a value the runtime reconstructed from memory.
+The store is `src/server/pending-calls.ts`: `record`, `load` and `decide` over one table,
+`pending_tool_calls`, keyed by owner, turn and call id. What remains is the runtime calling
+`record` around a tool call and `decide` when a turn resumes; the decision and the storage are
+in place, the wiring is the next change.
