@@ -61,18 +61,34 @@ export function registerBrowserNeko(
   const room = (browserId: string) => `mute-${browserId}`.replace(/[^A-Za-z0-9_-]/g, '-');
   const url = () => nekoViewerUrl(options.env ?? process.env);
 
-  const sweep = setInterval(
-    () =>
-      void options
-        .current()
-        .then(({ threadId, browserId }) => options.blocked(threadId, browserId))
-        .then((blocked) => {
-          if (blocked) control.revoke();
-        })
-        .catch(() => control.revoke()),
-    options.sweepMs ?? 1000,
-  );
-  app.addHook('onClose', async () => clearInterval(sweep));
+  // The sweep only runs while a viewer holds the lease.
+  // A fill has to take control away from a viewer who is driving.
+  // A server with nobody in control must not query the database at all.
+  let sweep: NodeJS.Timeout | undefined;
+  const stopSweep = () => {
+    if (sweep) clearInterval(sweep);
+    sweep = undefined;
+  };
+  const startSweep = () => {
+    if (sweep) return;
+    sweep = setInterval(
+      () =>
+        void options
+          .current()
+          .then(({ threadId, browserId }) => options.blocked(threadId, browserId))
+          .then((blocked) => {
+            if (!blocked) return;
+            control.revoke();
+            stopSweep();
+          })
+          .catch(() => {
+            control.revoke();
+            stopSweep();
+          }),
+      options.sweepMs ?? 1000,
+    );
+  };
+  app.addHook('onClose', async () => stopSweep());
 
   const state = async () => {
     const { threadId, browserId } = await options.current();
@@ -106,6 +122,7 @@ export function registerBrowserNeko(
       return reply.code(423).send({ error: paused });
     }
     if (!control.take(who)) return reply.code(409).send({ error: taken });
+    startSweep();
     return reply.send({
       url: base,
       room: room(browserId),
@@ -119,6 +136,7 @@ export function registerBrowserNeko(
     if (!base) return reply.code(404).send({ error: off });
     const { viewer: who } = viewer.parse(request.body);
     control.release(who);
+    stopSweep();
     return reply.code(204).send();
   });
 }
