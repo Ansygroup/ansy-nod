@@ -51,7 +51,9 @@
                   "const": "object"
                 }
               },
-              "required": ["type"],
+              "required": [
+                "type"
+              ],
               "additionalProperties": {
                 "$ref": "#/$defs/__schema1"
               }
@@ -64,11 +66,18 @@
                   "const": true
                 }
               },
-              "required": ["readOnlyHint"],
+              "required": [
+                "readOnlyHint"
+              ],
               "additionalProperties": false
             }
           },
-          "required": ["name", "description", "inputSchema", "annotations"],
+          "required": [
+            "name",
+            "description",
+            "inputSchema",
+            "annotations"
+          ],
           "additionalProperties": false
         },
         "input": {
@@ -81,7 +90,13 @@
           }
         }
       },
-      "required": ["$schema", "source", "output", "tool", "input"],
+      "required": [
+        "$schema",
+        "source",
+        "output",
+        "tool",
+        "input"
+      ],
       "additionalProperties": false
     },
     {
@@ -127,7 +142,10 @@
                   "pattern": "^(?!\\/\\/|[a-zA-Z][a-zA-Z0-9+.-]*:)[^\\\\#]+$"
                 }
               },
-              "required": ["method", "path"],
+              "required": [
+                "method",
+                "path"
+              ],
               "additionalProperties": false
             },
             {
@@ -147,7 +165,11 @@
                   "$ref": "#/$defs/__schema3"
                 }
               },
-              "required": ["method", "path", "body"],
+              "required": [
+                "method",
+                "path",
+                "body"
+              ],
               "additionalProperties": false
             }
           ]
@@ -160,11 +182,20 @@
               "const": true
             }
           },
-          "required": ["readOnlyHint"],
+          "required": [
+            "readOnlyHint"
+          ],
           "additionalProperties": false
         }
       },
-      "required": ["$schema", "source", "output", "type", "request", "annotations"],
+      "required": [
+        "$schema",
+        "source",
+        "output",
+        "type",
+        "request",
+        "annotations"
+      ],
       "additionalProperties": false
     },
     {
@@ -216,6 +247,10 @@
           "type": "string",
           "const": "json"
         },
+        "credentials": {
+          "type": "string",
+          "const": "none"
+        },
         "annotations": {
           "type": "object",
           "properties": {
@@ -224,11 +259,20 @@
               "const": true
             }
           },
-          "required": ["readOnlyHint"],
+          "required": [
+            "readOnlyHint"
+          ],
           "additionalProperties": false
         }
       },
-      "required": ["$schema", "source", "output", "type", "argv", "annotations"],
+      "required": [
+        "$schema",
+        "source",
+        "output",
+        "type",
+        "argv",
+        "annotations"
+      ],
       "additionalProperties": false
     },
     {
@@ -280,6 +324,10 @@
           "type": "string",
           "const": "text"
         },
+        "credentials": {
+          "type": "string",
+          "const": "none"
+        },
         "annotations": {
           "type": "object",
           "properties": {
@@ -288,11 +336,21 @@
               "const": true
             }
           },
-          "required": ["readOnlyHint"],
+          "required": [
+            "readOnlyHint"
+          ],
           "additionalProperties": false
         }
       },
-      "required": ["$schema", "source", "output", "type", "argv", "format", "annotations"],
+      "required": [
+        "$schema",
+        "source",
+        "output",
+        "type",
+        "argv",
+        "format",
+        "annotations"
+      ],
       "additionalProperties": false
     }
   ],
