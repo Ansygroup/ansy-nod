@@ -82,7 +82,7 @@ export function RulesSettings() {
         never cover payments, spending limits, notification settings or changes to the rules
         themselves.
       </p>
-      {loadError && <Notice>{loadError.message}</Notice>}
+      {loadError && <Notice>{loadError}</Notice>}
       {error && <Notice>{error}</Notice>}
       {loading ? (
         <Loading label="Loading rules…" />
