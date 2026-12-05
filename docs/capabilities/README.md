@@ -4,8 +4,9 @@ One file per capability, one test file per capability, one measured number per c
 A capability is not finished until all three exist; `scripts/capability-check.mjs` fails the
 build when one is missing.
 
-| Capability | Spec | Test | Measurement |
-| ---------- | ---- | ---- | ----------- |
+| Capability                | Spec                   | Test                        | Measurement                               |
+| ------------------------- | ---------------------- | --------------------------- | ----------------------------------------- |
+| Resume after interruption | [resume.md](resume.md) | `tests/resume-call.test.ts` | 6 decisions, 4 statuses, 5 kinds, 6 tests |
 
 ## Adding a capability
 
