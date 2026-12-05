@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   buildReachReadSet,
@@ -170,4 +171,16 @@ test('the read set refuses an operation the package does not mark read-only', ()
 test('other CLI apps keep their arguments', () => {
   const argv = ['account', 'view', '--json'];
   assert.deepEqual(run(argv, 'providercli'), { allowed: true, argv });
+});
+
+test('the read set was generated from the package version the app pins', () => {
+  const app = JSON.parse(
+    readFileSync(new URL('../src/apps/reach/io.n8n.nod/app.json', import.meta.url), 'utf8'),
+  ) as { connection?: { source?: { npm?: string } } };
+  const pinned = app.connection?.source?.npm ?? '';
+  assert.equal(
+    pinned,
+    `${reachReadSet.package}@${reachReadSet.version}`,
+    'The app pins a different api-anything version than the committed read set was built from, so a read can start refusing after a bump. Regenerate with scripts/reach-read-set.ts and check it with --check.',
+  );
 });

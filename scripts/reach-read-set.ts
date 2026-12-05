@@ -5,7 +5,9 @@ import { buildReachReadSet } from '../src/shared/reach-read-set.ts';
 // Regenerates src/shared/reach-read-set.json from an installed api-anything package.
 // Run it whenever the pinned version in src/apps/reach/io.n8n.nod/app.json changes, with the
 // Installed package directory, such as node_modules/api-anything, as its one argument.
-const directory = process.argv[2];
+const args = process.argv.slice(2);
+const check = args.includes('--check');
+const directory = args.find((value) => !value.startsWith('--'));
 if (!directory) throw new Error('Name the installed api-anything package directory.');
 const root = resolve(directory);
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
@@ -22,7 +24,17 @@ const readSet = buildReachReadSet({
   sites,
 });
 const target = join('src', 'shared', 'reach-read-set.json');
-writeFileSync(target, `${JSON.stringify(readSet, null, 2)}\n`);
+const next = `${JSON.stringify(readSet, null, 2)}\n`;
+if (check) {
+  const committed = readFileSync(target, 'utf8');
+  if (committed !== next)
+    throw new Error(
+      `${target} is stale against ${readSet.package} ${readSet.version}: regenerate it with this script.`,
+    );
+  console.log(`${target}: current with ${readSet.package} ${readSet.version}.`);
+} else {
+  writeFileSync(target, next);
+}
 const operations = Object.values(readSet.sites).flatMap((hosts) =>
   Object.values(hosts).flatMap((entry) => [...entry.get, ...entry.post]),
 );
