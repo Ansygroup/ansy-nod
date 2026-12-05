@@ -52,6 +52,25 @@ export function createPendingCalls(options: { pool: Pool; ownerId: string }) {
     }, pool);
   }
 
+  async function setStatus(turnId: string, callId: string, status: PendingCall['status']) {
+    await transaction(async (client) => {
+      await client.query(
+        `UPDATE pending_tool_calls SET status=$1, updated_at=now()
+         WHERE owner_id=$2 AND turn_id=$3 AND call_id=$4`,
+        [status, ownerId, turnId, callId],
+      );
+    }, pool);
+  }
+
+  async function clear(turnId: string) {
+    await transaction(async (client) => {
+      await client.query(`DELETE FROM pending_tool_calls WHERE owner_id=$1 AND turn_id=$2`, [
+        ownerId,
+        turnId,
+      ]);
+    }, pool);
+  }
+
   async function load(turnId: string): Promise<StoredCall[]> {
     const { rows } = await pool.query<{
       call_id: string;
@@ -81,5 +100,5 @@ export function createPendingCalls(options: { pool: Pool; ownerId: string }) {
     return (await load(turnId)).map((call) => ({ call, decision: resumeCall(call) }));
   }
 
-  return { initialize, record, load, decide };
+  return { initialize, record, setStatus, clear, load, decide };
 }

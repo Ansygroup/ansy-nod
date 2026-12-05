@@ -35,3 +35,20 @@ export function resumeCall(call: PendingCall): CallDecision {
       'This write started before the turn stopped. Check what landed before running it again.',
   };
 }
+
+// The note a resumed turn gets about the calls its previous attempt had in flight.
+// It names each call and says what the turn must do, so the model asks instead of guessing.
+export function resumeCallNote(
+  entries: ReadonlyArray<{ call: PendingCall; decision: CallDecision }>,
+): string | undefined {
+  const lines = entries.flatMap(({ call, decision }) => {
+    if (decision.kind === 'ask')
+      return [
+        `- ${call.tool} (${call.id}): ${decision.reason} Ask the owner whether it went through before running it again.`,
+      ];
+    if (decision.kind === 'refuse') return [`- ${call.tool} (${call.id}): ${decision.reason}`];
+    return [];
+  });
+  if (!lines.length) return undefined;
+  return `The last attempt at this turn stopped with calls in flight. Before you continue:\n${lines.join('\n')}`;
+}
