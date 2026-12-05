@@ -36,9 +36,9 @@
     {
       "name": "Browser",
       "status": "working",
-      "path": "src/providers/agent-browser, container-browser, runtime/browser-run.ts",
-      "test": "browser, browser-live, browser-sign-in, browser-idle.sh",
-      "measurement": "4 test files green",
+      "path": "src/providers/agent-browser, container-browser, runtime/browser-run.ts, server/browser-neko.ts, deployment/neko",
+      "test": "browser, browser-live, browser-sign-in, browser-neko, browser-idle.sh",
+      "measurement": "5 test files green",
       "spec": null
     },
     {
