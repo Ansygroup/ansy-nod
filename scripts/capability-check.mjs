@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Every capability needs a spec, a test and a measured number, and the published page is built
 // From docs/capabilities/catalog.json, so the two cannot drift. --write regenerates the page.
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const HEADINGS = ['## Inputs', '## Outputs', '## Rules', '## Rejections', '## Measurement'];
 const STATUSES = ['working', 'partial', 'planned'];
@@ -62,6 +62,58 @@ for (const capability of capabilities) {
     if (![...testFiles].some((file) => file.startsWith(token) && file.endsWith('.test.ts')))
       problems.push(`catalog.json: ${name} names a test that does not exist: ${token}`);
 }
+
+// The test count of each row is counted from the test files, never typed. --write refreshes it.
+const countTests = (tokens) =>
+  [...testFiles]
+    .filter((file) => file.endsWith('.test.ts') && tokens.some((token) => file.startsWith(token)))
+    .reduce(
+      (sum, file) =>
+        sum +
+        (readFileSync(new URL(file, tests), 'utf8').match(/^\s*(?:test|it)(?:\.[a-z]+)?\(/gm) ?? [])
+          .length,
+      0,
+    );
+let root = new URL('../', import.meta.url);
+const globToRegExp = (glob) =>
+  new RegExp(`^${glob.replace(/[.+^${}()|[\]\\]/g, '\\$&').replaceAll('*', '[^/]*')}$`);
+const pathExistsAt = (token) => {
+  const at = token.lastIndexOf('/');
+  const folder = at < 0 ? '' : token.slice(0, at + 1);
+  if (!existsSync(new URL(folder || '.', root))) return false;
+  const matcher = globToRegExp(token.slice(at + 1));
+  return readdirSync(new URL(folder || '.', root)).some((name) => matcher.test(name));
+};
+// A path may be short for src/<path>, as the catalog writes it.
+const pathExists = (token) => {
+  const base = root;
+  if (pathExistsAt(token)) return true;
+  root = new URL('../src/', import.meta.url);
+  const found = pathExistsAt(token);
+  root = base;
+  return found;
+};
+let counted = false;
+for (const capability of capabilities) {
+  const tokens = String(capability.test ?? '')
+    .split(',')
+    .map((token) => token.trim().replace(/\s*\(\d+\)$/, ''))
+    .filter((token) => token && token !== '—' && !token.endsWith('.sh'));
+  const count = countTests(tokens);
+  if (write && capability.testCount !== count) {
+    capability.testCount = count;
+    counted = true;
+  } else if (capability.testCount !== count)
+    problems.push(
+      `catalog.json: ${capability.name} says ${capability.testCount ?? 'no'} tests, the files hold ${count}: run node scripts/capability-check.mjs --write`,
+    );
+  for (const token of String(capability.path ?? '')
+    .split(',')
+    .map((t) => t.trim()))
+    if (token.includes('/') && !pathExists(token))
+      problems.push(`catalog.json: ${capability.name} names a path that does not exist: ${token}`);
+}
+if (counted) writeFileSync(new URL('catalog.json', dir), `${JSON.stringify(catalog, null, 2)}\n`);
 
 const escape = (value) =>
   String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
