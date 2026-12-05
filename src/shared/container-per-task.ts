@@ -59,7 +59,19 @@ export function taskContainerName(threadId: string, taskId: string): string {
     .update(`${threadId}\u0000${taskId}`)
     .digest('hex')
     .slice(0, 8);
-  return `nod-task-${slug}-${digest}`;
+  return `${taskContainerPrefix}${slug}-${digest}`;
+}
+
+export const sharedContainerName = 'nod-workspace';
+export const taskContainerPrefix = 'nod-task-';
+
+export function isWorkspaceContainerName(name: string): boolean {
+  return (
+    name === sharedContainerName ||
+    (name.startsWith(`${sharedContainerName}-`) &&
+      /^[a-zA-Z0-9_-]+$/.test(name.slice(sharedContainerName.length + 1))) ||
+    /^nod-task-[a-z0-9][a-z0-9_-]*$/.test(name)
+  );
 }
 
 export function taskPaths(input: { workspaceRoot: string; threadId: string; taskId: string }): {

@@ -1,4 +1,5 @@
 import { logFailure } from '../../ports/failure-log.ts';
+import { isWorkspaceContainerName } from '../../shared/container-per-task.ts';
 import {
   spawn,
   type ChildProcessWithoutNullStreams,
@@ -320,9 +321,7 @@ export async function runWorkspaceCommand(options: {
   drainTimeoutMs?: number;
   workdir?: string;
 }): Promise<{ stdout: Buffer; stderr: Buffer; exitCode: number }> {
-  if (
-    !/^(?:nod-workspace(?:-[a-zA-Z0-9_-]+)?|nod-task-[a-z0-9][a-z0-9_-]*)$/.test(options.container)
-  )
+  if (!isWorkspaceContainerName(options.container))
     throw new Error('WORKSPACE_CONTAINER must identify a Mute workspace.');
   const id = threadIdentity(options.threadId);
   const launch = (workdir: string) => () =>

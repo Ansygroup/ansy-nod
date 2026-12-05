@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { logFailure } from '../../ports/failure-log.ts';
 import {
   containerAction,
+  taskContainerPrefix,
   taskContainerPlan,
   type TaskContainerLimits,
   type TaskContainerPlan,
@@ -128,7 +129,7 @@ export async function sweepTaskContainers(options: {
   for (const line of listed.stdout.split('\n')) {
     if (!line.trim()) continue;
     const [name, created] = line.split('\t');
-    if (!name || !name.startsWith('nod-task-')) continue;
+    if (!name || !name.startsWith(taskContainerPrefix)) continue;
     const started = Number(created);
     if (!Number.isFinite(started) || now - started > options.maxAgeMs) stale.push(name);
   }
