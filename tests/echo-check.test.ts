@@ -71,7 +71,7 @@ test('the notice is added to a plain answer and nothing else changes', () => {
   assert.deepEqual(checked.data, answer.data);
   assert.match(String(checked.not_verified), /^NOT VERIFIED/);
   assert.equal(withEchoCheck({ status: 'published' }, answer), answer);
-  const download = new (class Download {})();
+  const download = new Date(0);
   assert.equal(withEchoCheck({ status: 'draft' }, download), download);
   assert.deepEqual(withEchoCheck({ status: 'draft' }, ['x']), ['x']);
 });
