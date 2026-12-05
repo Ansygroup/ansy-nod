@@ -10,6 +10,7 @@ build when one is missing.
 | Design language           | [designlang.md](designlang.md)         | `tests/designlang-app.test.ts` | 3 runs, 91/125/128 tokens, median 2,776 ms, 2 of 3 primary colours exact         |
 | Sandbox limits            | [sandbox-limits.md](sandbox-limits.md) | `tests/sandbox-limits.test.ts` | 2 tests before, 6 after over real bwrap, plus the policy mapping                 |
 | Resume after interruption | [resume.md](resume.md)                 | `tests/resume-call.test.ts`    | 6 decisions, 4 statuses, 5 kinds, 6 tests                                        |
+| Film studio               | [film-studio.md](film-studio.md)       | `tests/film-studio.test.ts`    | 7 tests: 3 scenes to 15 s / 480 frames at 30 fps, 3 cues, 12 refusals            |
 
 ## Adding a capability
 
