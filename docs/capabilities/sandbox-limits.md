@@ -54,7 +54,16 @@ workspace root. The policy test adds the environment mapping: a task declaring o
 `read_source` and `files` gets `NOD_SANDBOX_NETWORK=0`, and a browsing task gets paths, network
 and seconds together. The typecheck over 701 files is clean.
 
-Not proven here: the docker workspace provider (`src/providers/docker/index.ts`) execs into the
-container with `docker exec` and does not go through this script, so the mapping from
-`taskContext.tools` to the container is not wired and could not be verified in this environment
-(no docker available). The limits are enforced where the script runs.
+Wired: every exec a task session runs now carries the environment its declared tools allow.
+`src/runtime/index.ts` builds it once from `taskSandbox(context.taskContext.tools)`, and
+`src/providers/docker/index.ts` passes `WorkspaceExecOptions.environment` into the container
+command, so the variables reach the process that runs the command instead of stopping at the
+provider. A declared seconds limit also caps the command timeout, so it holds even where the
+script is not the runner. Before this, `taskLimits` and `sandboxEnvironment` had no caller.
+
+Not proven: the docker provider runs one container per thread and execs into it. A task cannot
+narrow that container's network or mounts from inside, so `NOD_SANDBOX_NETWORK` and
+`NOD_SANDBOX_PATHS` are carried as environment only, and the container keeps its own network and
+writable root. Folder limits are therefore passed by a caller that opts in, not by the runtime
+default, and closing the network gap needs a container per task (or a per-task `--network none`
+launch).

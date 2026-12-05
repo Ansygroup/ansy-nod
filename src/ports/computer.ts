@@ -198,6 +198,7 @@ export interface Computer {
 }
 export interface WorkspaceExecOptions {
   input?: string;
+  environment?: Record<string, string>;
   signal?: AbortSignal;
   timeoutMs?: number;
   onData?(chunk: Buffer): void;
