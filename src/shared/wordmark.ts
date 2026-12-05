@@ -39,7 +39,8 @@ export async function loadWordmarkFont(path = wordmarkFont) {
   if (cache?.path === path) return cache.font;
   const bytes = readFileSync(path);
   const ttf = await woff2.decompress(bytes);
-  const font = opentype.parse(ttf.buffer.slice(ttf.byteOffset, ttf.byteOffset + ttf.byteLength));
+  const buffer = ttf.buffer.slice(ttf.byteOffset, ttf.byteOffset + ttf.byteLength) as ArrayBuffer;
+  const font = opentype.parse(buffer);
   cache = { path, font };
   return font;
 }
