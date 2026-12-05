@@ -51,3 +51,9 @@ Before: 7 bundled apps, none of them GitHub; 0 GitHub tools reachable from the c
 After: 8 bundled apps, 1 GitHub endpoint, 1 read contract. `pnpm check:apps` sends 1 synthetic
 `tools/call` to the contract and `tests/github-app.test.ts` adds 2 tests covering the endpoint,
 the authentication, the contract and the absence of a credential.
+
+## Wiring note
+
+A bundled app runs through the discovered-connections service: without that service it is not
+connectable, so `src/server/integrations.ts` routes it only when the service is present. That is
+what keeps the native GitHub sign-in path working in a fixture with no discovered service.
