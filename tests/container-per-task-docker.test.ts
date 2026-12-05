@@ -149,7 +149,7 @@ test(
   },
 );
 
-test('container per task (docker): a cold start stays inside its budget', { skip }, async () => {
+test('container per task (docker): a cold start stays inside its budget', { skip }, async (t) => {
   const workspaceRoot = root();
   const tasks = containers(workspaceRoot);
   const plan = taskContainerPlan({
@@ -162,12 +162,17 @@ test('container per task (docker): a cold start stays inside its budget', { skip
     networkName,
     now: Date.now(),
   });
+  const budgetMs = 5000;
   const started = Date.now();
   await tasks.ensure({ threadId: 'thread-1', taskId: 'task-1', limits: taskLimits([]) });
   inside(plan.name, plan.workdir, 'true');
   const coldStartMs = Date.now() - started;
   await tasks.remove(plan.name);
-  assert.ok(coldStartMs < 5000, `cold start took ${coldStartMs}ms`);
+  t.diagnostic(`cold start ${coldStartMs} ms, budget ${budgetMs} ms`);
+  assert.ok(
+    coldStartMs < budgetMs,
+    `cold start took ${coldStartMs} ms, past the ${budgetMs} ms budget`,
+  );
 });
 
 test(

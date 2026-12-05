@@ -77,10 +77,14 @@ not the path the main agent runs on, and `NOD_TASK_CONTAINERS=off` keeps the old
 11. Containers carry the labels `mute.task`, `mute.thread`, `mute.limits`, `mute.network` and
     `mute.created`. Startup runs one sweep that removes labelled task containers older than six
     hours and any task container with no readable creation time, so a crash does not leave them
-    behind. A sweep failure is logged and does not stop startup. The sweep assumes one app
-    process owns the daemon: a second process would remove containers it cannot tell apart from
-    its own, so two processes on one daemon need a guard before they run.
-12. `NOD_TASK_CONTAINERS=off` builds no task containers at all and leaves the provider on the shared
+    behind. A sweep failure is logged and does not stop startup.
+12. The sweep assumes one Mute process owns the docker daemon, and it says so here because the
+    assumption is what makes removing an unreadable container safe. A container whose `mute.created`
+    label cannot be read is removed on sight, which is only correct while no other process is
+    starting task containers on that daemon. Two Mute processes sharing one daemon can have one
+    process's sweep remove a container the other just started, in the moment before its label reads
+    back. Running two installations against one daemon is outside what this capability supports.
+13. `NOD_TASK_CONTAINERS=off` builds no task containers at all and leaves the provider on the shared
     container, so the change can be turned off without a revert.
 
 ## Rejections
@@ -117,8 +121,10 @@ container is gone afterwards, and the sweep clears a container left behind by a 
 
 Cold start: unmeasured in this change, because the machine that wrote it has no docker daemon. The
 budget is 2,000 ms from the first exec request to a completed `true` inside the new container on the
-reference machine, and the docker suite prints the number it measured. The expectation, not the
-measurement, is 600 to 1,200 ms with the image already on disk. A cold image pull is out of scope:
+reference machine. Every run of the docker suite prints what it measured, as
+`cold start <n> ms, budget 5000 ms`, so a green run carries its own number, and the assertion fails
+with the measured value when it goes past 5,000 ms. The expectation, not the measurement, is 600 to
+1,200 ms with the image already on disk. A cold image pull is out of scope:
 `compose.yaml` builds the image before Mute starts.
 
 Not run here, and therefore not claimed: the repository's own typecheck (`bun check --no-script`),
