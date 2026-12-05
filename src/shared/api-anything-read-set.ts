@@ -1,13 +1,13 @@
 import { isPublicIpv4Address } from './public-address.ts';
-import readSet from './reach-read-set.json' with { type: 'json' };
+import readSet from './api-anything-read-set.json' with { type: 'json' };
 
 // Keyed by the host each read reaches, as recorded from the pinned package.
-export type ReachSiteReadSet = Record<string, { get: string[]; post: string[] }>;
+export type ApiAnythingSiteReadSet = Record<string, { get: string[]; post: string[] }>;
 
-export interface ReachReadSet {
+export interface ApiAnythingReadSet {
   package: string;
   version: string;
-  sites: Record<string, ReachSiteReadSet>;
+  sites: Record<string, ApiAnythingSiteReadSet>;
 }
 
 const hostName = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
@@ -40,20 +40,20 @@ function operations(value: unknown, site: string, host: string): string[] {
  * Builds the read set from api-anything site specs. Only operations the package marks
  * read-only are kept, and every one of them must reach a public host over HTTPS.
  */
-export function buildReachReadSet(input: {
+export function buildApiAnythingReadSet(input: {
   package: string;
   version: string;
   sites: { name?: unknown; operations?: unknown }[];
-}): ReachReadSet {
+}): ApiAnythingReadSet {
   if (typeof input.package !== 'string' || typeof input.version !== 'string')
     throw new Error('The read set needs the package name and version it was built from.');
   if (!Array.isArray(input.sites)) throw new Error('The read set needs the package sites.');
-  const sites: Record<string, ReachSiteReadSet> = {};
+  const sites: Record<string, ApiAnythingSiteReadSet> = {};
   for (const site of input.sites) {
     const siteName = typeof site.name === 'string' ? site.name : '';
     if (!/^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/.test(siteName))
       throw new Error(`The read set has a site without a valid name: ${JSON.stringify(siteName)}.`);
-    const byHost: ReachSiteReadSet = {};
+    const byHost: ApiAnythingSiteReadSet = {};
     const seen = new Set<string>();
     for (const operation of (site.operations ?? []) as Record<string, unknown>[]) {
       const request = (operation.request ?? {}) as Record<string, unknown>;
@@ -89,8 +89,8 @@ export function buildReachReadSet(input: {
 }
 
 /** The host a pinned read reaches, or undefined when the package does not declare that read. */
-export function reachReadHost(
-  readSet: ReachReadSet,
+export function apiAnythingReadHost(
+  readSet: ApiAnythingReadSet,
   site: string,
   operation: string,
 ): string | undefined {
@@ -102,18 +102,18 @@ export function reachReadHost(
 }
 
 /** Checks the shipped read set: every host is public and every operation is a name. */
-export function validateReachReadSet(value: unknown): ReachReadSet {
-  const candidate = value as Partial<ReachReadSet> | undefined;
+export function validateApiAnythingReadSet(value: unknown): ApiAnythingReadSet {
+  const candidate = value as Partial<ApiAnythingReadSet> | undefined;
   if (typeof candidate?.package !== 'string' || typeof candidate.version !== 'string')
     throw new Error('The reach read set needs the package name and version it was built from.');
   if (!candidate.sites || typeof candidate.sites !== 'object')
     throw new Error('The reach read set needs its sites.');
-  const sites: Record<string, ReachSiteReadSet> = {};
+  const sites: Record<string, ApiAnythingSiteReadSet> = {};
   for (const [site, hosts] of Object.entries(candidate.sites)) {
     if (!/^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/.test(site))
       throw new Error(`The reach read set has a site without a valid name: ${site}.`);
-    const byHost: ReachSiteReadSet = {};
-    for (const [host, entry] of Object.entries(hosts as ReachSiteReadSet)) {
+    const byHost: ApiAnythingSiteReadSet = {};
+    for (const [host, entry] of Object.entries(hosts as ApiAnythingSiteReadSet)) {
       const checked = publicHost(host, site);
       byHost[checked] = {
         get: operations((entry as { get?: unknown })?.get, site, checked),
@@ -125,4 +125,4 @@ export function validateReachReadSet(value: unknown): ReachReadSet {
   return { package: candidate.package, version: candidate.version, sites };
 }
 
-export const reachReadSet = validateReachReadSet(readSet);
+export const apiAnythingReadSet = validateApiAnythingReadSet(readSet);

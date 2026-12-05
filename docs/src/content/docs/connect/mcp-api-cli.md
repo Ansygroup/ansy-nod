@@ -86,12 +86,12 @@ Mute installs each tool as its own Linux user, in a folder only that user can op
 
 Nothing comes from the workspace user's files or settings. A program that the model writes or replaces in the workspace never receives the token. You can still pass workspace files as arguments, and the CLI returns text.
 
-## Reach
+## API Anything
 
-The bundled Reach app runs [api-anything](https://github.com/goodnight000/api-anything) 0.5.0, an MIT-licensed CLI that reads public website data as structured results. Mute limits it before any command runs:
+The bundled API Anything app runs [api-anything](https://github.com/goodnight000/api-anything) 0.5.0, an MIT-licensed CLI that reads public website data as structured results. Mute limits it before any command runs:
 
 - Only `sites`, `ops` and `call` are allowed. Writes, sign-in, learning, setup, search, sharing, publishing and other commands are refused, and so are call options such as `--allow-writes` and `--force`.
-- Only the reads bundled in 0.5.0 are available. Mute keeps that read set in `src/shared/reach-read-set.json`, generated from the pinned package, and refuses an operation that is not in it or that the package does not mark read-only, so a write cannot arrive by upgrading the package.
+- Only the reads bundled in 0.5.0 are available. Mute keeps that read set in `src/shared/api-anything-read-set.json`, generated from the pinned package, and refuses an operation that is not in it or that the package does not mark read-only, so a write cannot arrive by upgrading the package.
 - Every call runs with `--max-tier 1`, so it uses plain HTTP requests and never a browser.
 - Calls to sites whose terms restrict automated access are refused, including Amazon, LinkedIn, Instagram, X, Google and YouTube services.
 - It stays local-only. The commands that contact the shared api-anything catalog are refused, and each run starts from an empty home folder, so no setting, session or result is kept between calls.

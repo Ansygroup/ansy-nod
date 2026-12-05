@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
-  buildReachReadSet,
-  reachReadHost,
-  reachReadSet,
-  validateReachReadSet,
-} from '../src/shared/reach-read-set.ts';
+  buildApiAnythingReadSet,
+  apiAnythingReadHost,
+  apiAnythingReadSet,
+  validateApiAnythingReadSet,
+} from '../src/shared/api-anything-read-set.ts';
 import { connectedCliArgv } from '../src/server/cli-argv-policy.ts';
 
 const run = (argv: string[], command = 'api-anything') => connectedCliArgv(command, argv);
@@ -97,8 +97,14 @@ test('api-anything reads outside the pinned package are refused', () => {
     assert.equal(decision.allowed, false, argv.join(' '));
     if (!decision.allowed) assert.match(decision.reason, /has no read called/);
   }
-  assert.equal(reachReadHost(reachReadSet, 'hacker-news', 'search'), 'uj5wyc0l7x-dsn.algolia.net');
-  assert.equal(reachReadHost(reachReadSet, 'hacker-news', 'frontPage'), 'news.ycombinator.com');
+  assert.equal(
+    apiAnythingReadHost(apiAnythingReadSet, 'hacker-news', 'search'),
+    'uj5wyc0l7x-dsn.algolia.net',
+  );
+  assert.equal(
+    apiAnythingReadHost(apiAnythingReadSet, 'hacker-news', 'frontPage'),
+    'news.ycombinator.com',
+  );
 });
 
 test('api-anything local reads stay available', () => {
@@ -111,13 +117,13 @@ test('api-anything local reads stay available', () => {
 });
 
 test('the read set keeps a POST read the package declares read-only', () => {
-  const set = buildReachReadSet({
+  const set = buildApiAnythingReadSet({
     package: 'api-anything',
     version: '0.5.0',
     sites: [site('example', [read('search', 'POST'), read('getPage')])],
   });
   assert.deepEqual(set.sites.example['example.test'], { get: ['getPage'], post: ['search'] });
-  assert.equal(reachReadHost(set, 'example', 'search'), 'example.test');
+  assert.equal(apiAnythingReadHost(set, 'example', 'search'), 'example.test');
 });
 
 test('the read set refuses a host that is not public', () => {
@@ -128,7 +134,7 @@ test('the read set refuses a host that is not public', () => {
   ]) {
     assert.throws(
       () =>
-        buildReachReadSet({
+        buildApiAnythingReadSet({
           package: 'api-anything',
           version: '0.5.0',
           sites: [site('example', [read('getPage', 'GET', url)])],
@@ -139,7 +145,7 @@ test('the read set refuses a host that is not public', () => {
   }
   assert.throws(
     () =>
-      validateReachReadSet({
+      validateApiAnythingReadSet({
         package: 'api-anything',
         version: '0.5.0',
         sites: { example: { '127.0.0.1': { get: ['getPage'], post: [] } } },
@@ -151,7 +157,7 @@ test('the read set refuses a host that is not public', () => {
 test('the read set refuses an operation the package does not mark read-only', () => {
   assert.throws(
     () =>
-      buildReachReadSet({
+      buildApiAnythingReadSet({
         package: 'api-anything',
         version: '0.5.0',
         sites: [
@@ -175,12 +181,12 @@ test('other CLI apps keep their arguments', () => {
 
 test('the read set was generated from the package version the app pins', () => {
   const app = JSON.parse(
-    readFileSync(new URL('../src/apps/reach/io.n8n.nod/app.json', import.meta.url), 'utf8'),
+    readFileSync(new URL('../src/apps/api-anything/io.n8n.nod/app.json', import.meta.url), 'utf8'),
   ) as { connection?: { source?: { npm?: string } } };
   const pinned = app.connection?.source?.npm ?? '';
   assert.equal(
     pinned,
-    `${reachReadSet.package}@${reachReadSet.version}`,
-    'The app pins a different api-anything version than the committed read set was built from, so a read can start refusing after a bump. Regenerate with scripts/reach-read-set.ts and check it with --check.',
+    `${apiAnythingReadSet.package}@${apiAnythingReadSet.version}`,
+    'The app pins a different api-anything version than the committed read set was built from, so a read can start refusing after a bump. Regenerate with scripts/api-anything-read-set.ts and check it with --check.',
   );
 });
