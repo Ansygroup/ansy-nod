@@ -201,10 +201,15 @@
             <td class="cap">Browser</td>
             <td><span class="pill ok">working</span></td>
             <td>
-              <code>src/providers/agent-browser, container-browser, runtime/browser-run.ts</code>
+              <code
+                >src/providers/agent-browser, container-browser, runtime/browser-run.ts,
+                server/browser-neko.ts, deployment/neko</code
+              >
             </td>
-            <td><code>browser, browser-live, browser-sign-in, browser-idle.sh</code></td>
-            <td>4 test files green</td>
+            <td>
+              <code>browser, browser-live, browser-sign-in, browser-neko, browser-idle.sh</code>
+            </td>
+            <td>5 test files green</td>
           </tr>
           <tr>
             <td class="cap">Web search</td>
@@ -429,6 +434,16 @@
             <td><code>src/server/self-improvement.ts, self-review.ts</code></td>
             <td><code>unrestricted</code></td>
             <td>1 reference in unrestricted.test.ts; no test closes the review loop</td>
+          </tr>
+          <tr>
+            <td class="cap">Logo design skill</td>
+            <td><span class="pill ok">working</span></td>
+            <td><code>skills/logo-design</code></td>
+            <td><code>logo-design</code></td>
+            <td>
+              1 skill, 13 references, 7 scripts and 2 templates checked, 0 images shipped, every
+              script compiles
+            </td>
           </tr>
           <!-- catalog:end -->
         </tbody>
