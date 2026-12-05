@@ -244,9 +244,9 @@
     {
       "name": "Learned skills",
       "status": "partial",
-      "path": "src/server/learned-skills.ts, procedure-curator.ts",
-      "test": "memory-application",
-      "measurement": "1 reference in memory-application.test.ts; no test writes and replays a skill",
+      "path": "src/server/learned-skills.ts, procedure-curator.ts, skill-outcomes.ts",
+      "test": "learned-skills-outcomes",
+      "measurement": "Turn outcome scoring had 0 tests (inline in composition.ts), now 4 without a database: 7 failure classes, stale after 2 failed turns, overlay scored with its turn. Save, overlay, history and staleness are also covered by 3 tests in memory-application.test.ts. Still open: no test runs a real model turn that reads a saved skill",
       "spec": null
     },
     {
