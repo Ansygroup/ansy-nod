@@ -256,6 +256,14 @@
       "test": "logo-design",
       "measurement": "1 skill, 13 references, 7 scripts and 2 templates checked, 0 images shipped, every script compiles",
       "spec": "logo-design.md"
+    },
+    {
+      "name": "Wordmark outlines",
+      "status": "working",
+      "path": "src/shared/wordmark.ts",
+      "test": "wordmark",
+      "measurement": "6 tests green; one 92 KB WOFF2 read once, no font inside the SVG",
+      "spec": "wordmark.md"
     }
   ]
 }
