@@ -1,6 +1,6 @@
 ---
 name: expenses
-description: expenses skill.
+description: Track spending with categories and totals. Use when the owner mentions money they spent, asks "how much did I spend", or wants a daily/monthly expense summary.
 ---
 # Expenses
 - `node scripts/expenses.mjs add 250 food lunch` logs an expense (default currency EGP, `--currency` to change), `list [N]` shows recent, `total [--month YYYY-MM]` sums by category; `--json` for machine use.

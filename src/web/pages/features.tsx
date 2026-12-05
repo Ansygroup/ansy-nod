@@ -112,7 +112,7 @@ export const features: {
   },
   {
     name: 'Arabic pack',
-    command: '.agents/skills/arabic-pack',
+    command: 'src/runtime/skills/arabic-pack',
     description: 'Arabic-first answers: RTL formatting, Hijri dates, Arabic weekday names.',
   },
   {
