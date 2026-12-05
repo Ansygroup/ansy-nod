@@ -1,3 +1,5 @@
+import { reachReadHost, reachReadSet } from '../shared/reach-read-set.ts';
+
 export type CliArgvDecision =
   { allowed: true; argv: string[] } | { allowed: false; reason: string };
 
@@ -31,7 +33,7 @@ const apiAnythingCallOptions = new Map([
   ['--max-tier', true],
   ['--dry', false],
 ]);
-const readOnlyNote = 'API Anything in Mute is read-only, plain HTTP and local-only';
+const readOnlyNote = 'Reach in Mute is read-only, plain HTTP and local-only';
 
 const refuse = (reason: string): CliArgvDecision => ({
   allowed: false,
@@ -45,13 +47,18 @@ export function apiAnythingBlockedSite(site: string) {
 function apiAnythingCall(argv: string[]): CliArgvDecision {
   const [, site, operation, ...rest] = argv;
   if (!site || !apiAnythingSite.test(site))
-    return refuse('Name a bundled api-anything site in lowercase, such as wikipedia.');
+    return refuse('Name a bundled Reach site in lowercase, such as wikipedia.');
   if (apiAnythingBlockedSite(site))
     return refuse(
       `The ${site} site is blocked in Mute because its terms restrict automated access.`,
     );
   if (!operation || !apiAnythingOperation.test(operation))
     return refuse(`Name one ${site} operation. List them with: ops ${site}.`);
+  // Only reads the pinned package declares are in the set; a write or a later operation is not.
+  if (!reachReadHost(reachReadSet, site, operation))
+    return refuse(
+      `${site} has no read called ${operation} in ${reachReadSet.package} ${reachReadSet.version}. List its reads with: ops ${site}.`,
+    );
   const kept: string[] = [];
   for (let index = 0; index < rest.length; index++) {
     const token = rest[index];

@@ -1,0 +1,31 @@
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { buildReachReadSet } from '../src/shared/reach-read-set.ts';
+
+// Regenerates src/shared/reach-read-set.json from an installed api-anything package.
+// Run it whenever the pinned version in src/apps/reach/io.n8n.nod/app.json changes, with the
+// Installed package directory, such as node_modules/api-anything, as its one argument.
+const directory = process.argv[2];
+if (!directory) throw new Error('Name the installed api-anything package directory.');
+const root = resolve(directory);
+const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
+  name?: string;
+  version?: string;
+};
+const sitesDirectory = join(root, 'sites');
+const sites = readdirSync(sitesDirectory)
+  .filter((file) => file.endsWith('.json'))
+  .map((file) => JSON.parse(readFileSync(join(sitesDirectory, file), 'utf8')));
+const readSet = buildReachReadSet({
+  package: manifest.name ?? 'api-anything',
+  version: manifest.version ?? '0.0.0',
+  sites,
+});
+const target = join('src', 'shared', 'reach-read-set.json');
+writeFileSync(target, `${JSON.stringify(readSet, null, 2)}\n`);
+const operations = Object.values(readSet.sites).flatMap((hosts) =>
+  Object.values(hosts).flatMap((entry) => [...entry.get, ...entry.post]),
+);
+console.log(
+  `${target}: ${Object.keys(readSet.sites).length} sites, ${operations.length} reads, ${readSet.package} ${readSet.version}.`,
+);
