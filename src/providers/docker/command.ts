@@ -318,8 +318,11 @@ export async function runWorkspaceCommand(options: {
   onData?(chunk: Buffer): void;
   spawn?: WorkspaceCommandLauncher;
   drainTimeoutMs?: number;
+  workdir?: string;
 }): Promise<{ stdout: Buffer; stderr: Buffer; exitCode: number }> {
-  if (!/^nod-workspace(?:-[a-zA-Z0-9_-]+)?$/.test(options.container))
+  if (
+    !/^(?:nod-workspace(?:-[a-zA-Z0-9_-]+)?|nod-task-[a-z0-9][a-z0-9_-]*)$/.test(options.container)
+  )
     throw new Error('WORKSPACE_CONTAINER must identify a Mute workspace.');
   const id = threadIdentity(options.threadId);
   const launch = (workdir: string) => () =>
@@ -344,9 +347,11 @@ export async function runWorkspaceCommand(options: {
   try {
     return await runSupervisedCommand({
       ...options,
-      launch: launch(options.cli ? '/var/tmp' : `/workspace/${id}`),
+      launch: launch(options.cli ? '/var/tmp' : (options.workdir ?? `/workspace/${id}`)),
     });
   } catch (error) {
+    if (error instanceof WorkspaceCommandError && /no such container/i.test(error.message))
+      throw new WorkspaceCommandError(false, error.message);
     if (error instanceof WorkspaceCommandError && error.uncertain)
       error.stop = async () => {
         const result = await runSupervisedCommand({

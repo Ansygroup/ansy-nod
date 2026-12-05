@@ -64,7 +64,7 @@ import type { ReplyDelivery, Turn } from './turn.ts';
 import type { ExecutionScope, WorkspaceCommandRecord } from '../shared/execution.ts';
 import type { MemoryBrief } from '../ports/memory-recall.ts';
 import { createTaskBudget } from './task-budget.ts';
-import { cappedTimeout, taskSandbox, type TaskSandbox } from '../shared/task-limits.ts';
+import { cappedTimeout, taskLimits, taskSandbox, type TaskSandbox } from '../shared/task-limits.ts';
 import { delimit } from './untrusted.ts';
 
 const imageBytes = (5 * 1024 * 1024 * 3) / 4;
@@ -914,6 +914,7 @@ export function createAgentRuntime(dependencies: {
       void pending.finally(() => activeToolCalls.delete(pending)).catch(() => {});
       return pending;
     };
+    let taskWorkspace: WorkspaceSession | undefined;
     try {
       signal.throwIfAborted();
       const screenSources = () =>
@@ -961,15 +962,25 @@ export function createAgentRuntime(dependencies: {
           );
       }
       await mkdir(context.workspacePath, { recursive: true, mode: 0o700 });
-      const rootWorkspace = dependencies.workspace.open(context);
+      const rootWorkspace = dependencies.workspace.open({
+        threadId,
+        workspacePath: context.workspacePath,
+        signal,
+        ...(context.taskContext && {
+          task: {
+            id: context.taskContext.id,
+            limits: taskLimits(context.taskContext.tools),
+          },
+        }),
+      });
+      taskWorkspace = rootWorkspace;
       let workspace = rootWorkspace;
       if (context.taskContext) {
-        const path = `${rootWorkspace.path}/tasks/${context.taskContext.id}`;
-        const folders = [
-          `${path}/drafts`,
-          `${path}/outputs`,
-          `${rootWorkspace.path}/shared`,
-        ];
+        const owned = rootWorkspace.path;
+        const path = owned.endsWith(`/tasks/${context.taskContext.id}`)
+          ? owned
+          : `${owned}/tasks/${context.taskContext.id}`;
+        const folders = [`${path}/drafts`, `${path}/outputs`, `${rootWorkspace.path}/shared`];
         workspace = withFolders(
           rootWorkspace,
           path,
@@ -1846,6 +1857,7 @@ export function createAgentRuntime(dependencies: {
         ...(handoffBrowserId ? { handoffBrowserId } : {}),
       };
     } finally {
+      if (context.taskContext) await Promise.resolve(taskWorkspace?.endTask?.()).catch(() => {});
       stopped = true;
       completeStream();
       signal.removeEventListener('abort', abort);

@@ -130,6 +130,14 @@
       "spec": "sandbox-limits.md"
     },
     {
+      "name": "Container per task",
+      "status": "partial",
+      "path": "src/shared/container-per-task.ts, src/providers/docker/task-containers.ts",
+      "test": "container-per-task",
+      "measurement": "23 tests without docker, 7 with; cold start unmeasured, budget 2 s",
+      "spec": "container-per-task.md"
+    },
+    {
       "name": "Per-task tool allowlist",
       "status": "partial",
       "path": "src/runtime/tools.ts",

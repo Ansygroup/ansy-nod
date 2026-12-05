@@ -304,6 +304,15 @@
             <td>7 tests over real bwrap; the container keeps its own network and mounts</td>
           </tr>
           <tr>
+            <td class="cap">Container per task</td>
+            <td><span class="pill half">partial</span></td>
+            <td>
+              <code>src/shared/container-per-task.ts, src/providers/docker/task-containers.ts</code>
+            </td>
+            <td><code>container-per-task</code></td>
+            <td>23 tests without docker, 7 with; cold start unmeasured, budget 2 s</td>
+          </tr>
+          <tr>
             <td class="cap">Per-task tool allowlist</td>
             <td><span class="pill half">partial</span></td>
             <td><code>src/runtime/tools.ts</code></td>

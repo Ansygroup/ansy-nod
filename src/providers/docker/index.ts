@@ -12,6 +12,8 @@ import {
   WorkspaceCommandError,
   type WorkspaceCommandLauncher,
 } from './command.ts';
+import { endTask, type TaskContainers } from './task-containers.ts';
+import { taskContainerPlan } from '../../shared/container-per-task.ts';
 
 export function workspaceFile(id: string, path: string): string {
   const base = `/workspace/${threadIdentity(id)}`;
@@ -216,13 +218,15 @@ export function parseWorkspaceList(
 export function createDockerWorkspace(options: {
   container: string;
   workspaceRoot: string;
+  containers?: TaskContainers;
+  taskDefaults?: { image: string; toolsVolume: string; networkName: string };
   spawn?: WorkspaceCommandLauncher;
   ready?(signal?: AbortSignal): Promise<void>;
   available?(): boolean;
 }): Workspace {
   const command = (threadId: string, args: string[], input: CommandInput) =>
     runWorkspaceCommand({
-      container: options.container,
+      container: input.container ?? options.container,
       threadId,
       args,
       ...input,
@@ -235,7 +239,7 @@ export function createDockerWorkspace(options: {
         return command(threadId, args, input);
       }
     : command;
-  return createCommandWorkspace({
+  const base = createCommandWorkspace({
     workspaceRoot: options.workspaceRoot,
     instructions:
       'Installed: Node, Python (pypdf, pdfplumber, pillow_heif, openpyxl, python-docx, python-pptx), LibreOffice (soffice), ffmpeg, yt-dlp, poppler-utils, qpdf, Ghostscript, Tesseract OCR, git, curl, ripgrep, jq and pipx. Install trusted Python libraries with pip install <package>, trusted CLIs with npm install -g <package> or pipx install <package>; /home/node persists across tasks and restarts. Run nod-ready to check tools, disk space and internet before a long job. You have no sudo or display, so use a CLI or a web app in the browser, and IPv4 for internet access. Keep outputs in this workspace and never install on the owner\u2019s device.',
@@ -243,6 +247,71 @@ export function createDockerWorkspace(options: {
     runConnectedCommand: run,
     available: options.available,
   });
+  const containers = options.containers;
+  const defaults = options.taskDefaults;
+  return {
+    ...base,
+    open(input) {
+      const task = input.task;
+      if (!task || !containers || !defaults) return base.open(input);
+      const planned = taskContainerPlan({
+        threadId: input.threadId,
+        taskId: task.id,
+        limits: task.limits,
+        workspaceRoot: options.workspaceRoot,
+        image: defaults.image,
+        toolsVolume: defaults.toolsVolume,
+        networkName: defaults.networkName,
+        now: Date.now(),
+      });
+      const lifetime = new AbortController();
+      const pending = new Set<Promise<unknown>>();
+      let closed = false;
+      const session = base.open(input, { container: planned.name, workdir: planned.workdir });
+      const ensure = (recreate = false) =>
+        containers.ensure(
+          { threadId: input.threadId, taskId: task.id, limits: task.limits },
+          recreate ? { recreate: true } : undefined,
+        );
+      const track = <T>(work: Promise<T>) => {
+        pending.add(work);
+        return work.finally(() => pending.delete(work));
+      };
+      return {
+        ...session,
+        path: planned.workdir,
+        available: () => !closed && (session.available?.() ?? true),
+        exec(script, settings = {}) {
+          if (closed) return Promise.reject(new Error('This task has ended.'));
+          const signal = settings.signal
+            ? AbortSignal.any([settings.signal, lifetime.signal])
+            : lifetime.signal;
+          return track(
+            (async () => {
+              await ensure();
+              try {
+                return await session.exec(script, { ...settings, signal });
+              } catch (error) {
+                const message = error instanceof Error ? error.message : String(error);
+                if (!/no such container/i.test(message)) throw error;
+                await ensure(true);
+                return session.exec(script, { ...settings, signal });
+              }
+            })(),
+          );
+        },
+        async endTask() {
+          if (closed) return 'closed';
+          closed = true;
+          return endTask({
+            abort: () => lifetime.abort(),
+            settled: Promise.allSettled([...pending]).then(() => undefined),
+            remove: () => containers.remove(planned.name),
+          });
+        },
+      };
+    },
+  };
 }
 
 type CommandInput = {
@@ -253,8 +322,17 @@ type CommandInput = {
   maxBytes?: number;
   onData?(chunk: Buffer): void;
   session?: boolean;
+  container?: string;
+  workdir?: string;
 };
 type CommandResult = { stdout: Buffer; stderr: Buffer; exitCode: number };
+
+export type CommandWorkspace = Workspace & {
+  open(
+    input: Parameters<Workspace['open']>[0],
+    target?: { container?: string; workdir?: string },
+  ): ReturnType<Workspace['open']>;
+};
 
 export function createCommandWorkspace(options: {
   workspaceRoot: string;
@@ -266,7 +344,7 @@ export function createCommandWorkspace(options: {
     input: CommandInput & { environment: Record<string, string>; cli: ConnectedCli },
   ): Promise<CommandResult>;
   available?(): boolean;
-}): Workspace {
+}): CommandWorkspace {
   let unavailable: string | undefined;
   let disposed = false;
   let lifecycle = new AbortController();
@@ -431,7 +509,7 @@ export function createCommandWorkspace(options: {
       );
       return parseWorkspaceList(stdout.toString('utf8'), maxFiles, maxBytes);
     },
-    open(input) {
+    open(input, target?: { container?: string; workdir?: string }) {
       const id = threadIdentity(input.threadId);
       if (resolve(input.workspacePath) !== resolve(options.workspaceRoot, id))
         throw new Error('The task workspace does not match its configured root.');
@@ -461,6 +539,7 @@ export function createCommandWorkspace(options: {
               timeoutMs: Math.max(1000, timeoutMs),
               onData: onData ?? (() => {}),
               session: notices,
+              ...target,
             },
           );
           return { exitCode: result.exitCode };

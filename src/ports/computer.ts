@@ -216,11 +216,16 @@ export interface ConnectedCliResult {
   stdout?: string;
   stderr?: string;
 }
+export interface WorkspaceTask {
+  id: string;
+  limits: { network: boolean; paths: string[] | null; seconds?: number };
+}
 export interface WorkspaceSession {
   path: string;
   instructions: string;
   available?(): boolean;
   exec(command: string, options?: WorkspaceExecOptions): Promise<{ exitCode: number }>;
+  endTask?(): Promise<'drained' | 'forced' | 'closed'>;
   runConnectedCli?(
     cli: ConnectedCli,
     args: string[],
@@ -258,6 +263,11 @@ export interface Workspace {
     path: string,
     options: { maxFiles: number; maxBytes: number; signal?: AbortSignal },
   ): Promise<WorkspaceFileList>;
-  open(input: { threadId: string; workspacePath: string; signal: AbortSignal }): WorkspaceSession;
+  open(input: {
+    threadId: string;
+    workspacePath: string;
+    signal: AbortSignal;
+    task?: WorkspaceTask;
+  }): WorkspaceSession;
   dispose(): void | Promise<void>;
 }
