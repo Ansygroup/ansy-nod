@@ -14,14 +14,11 @@ const variants: Array<[string, Args[2], boolean]> = [
 test('every prompt variant carries the verified-vs-unverified reporting rule', () => {
   for (const [name, task, background] of variants) {
     const prompt = systemPrompt(workspace, undefined, task, background, false);
-    assert.ok(
-      prompt.includes('separate the verified from the unverified'),
-      `${name} variant misses the separation rule`,
-    );
+    assert.ok(prompt.includes('carries its source'), `${name} variant misses the source rule`);
     assert.ok(prompt.includes('"not verified"'), `${name} variant misses the label`);
     assert.ok(
-      prompt.includes('Never present a plan, estimate or expectation as a measured result'),
-      `${name} variant misses the no-estimates-as-results rule`,
+      prompt.includes('a failed or partial check says what was checked'),
+      `${name} variant misses the failed-check rule`,
     );
   }
 });
