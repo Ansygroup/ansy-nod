@@ -16,7 +16,7 @@ import { browserOf, supersededSql } from './turn-chain.ts';
 import { credentialOrigin } from './vault.ts';
 import { lockKey, locksTable } from './locks.ts';
 
-class PaymentError extends Error {}
+export class PaymentError extends Error {}
 
 type Row = {
   id: string;
@@ -50,7 +50,7 @@ const expiryField = z.union([
   selector,
   z.object({ selector, format: z.string().min(1).max(100), locale: locale.optional() }).strict(),
 ]);
-const input = z
+export const paymentInput = z
   .object({
     amount: z.string().regex(/^\d{1,9}(?:\.\d{1,3})?$/),
     currency: z.string().regex(/^[A-Za-z]{3}$/),
@@ -75,17 +75,26 @@ const input = z
 const currencies = new Set(Intl.supportedValuesOf('currency'));
 const currentTurnSql = `u.status IN ('running','waiting') AND NOT ${supersededSql('u', "newer.source='user' AND newer.created_at>=u.created_at")}`;
 
-function digits(currency: string) {
+export function digits(currency: string) {
   if (!currencies.has(currency))
     throw new PaymentError('Use a three-letter currency code, such as EUR.');
   return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
     .maximumFractionDigits!;
 }
 
-function formatAmount(minor: number, currency: string) {
+export function formatAmount(minor: number, currency: string) {
   return new Intl.NumberFormat('en', { style: 'currency', currency }).format(
     minor / 10 ** digits(currency),
   );
+}
+
+export function toMinor(amount: string, currency: string) {
+  const [whole, fraction = ''] = amount.split('.');
+  const places = digits(currency);
+  if (fraction.length > places) throw new PaymentError('Check the amount for this currency.');
+  const minor = Number(whole) * 10 ** places + Number(fraction.padEnd(places, '0') || '0');
+  if (!minor) throw new PaymentError('Check the amount.');
+  return minor;
 }
 
 export async function createPayments(
@@ -287,14 +296,11 @@ export async function createPayments(
   }
 
   async function request(turn: TurnRef, raw: unknown) {
-    const parsed = input.parse(raw);
+    const parsed = paymentInput.parse(raw);
     const origin = credentialOrigin((await options.page(browserOf(turn))).origin);
     const currency = parsed.currency.toUpperCase();
-    const [whole, fraction = ''] = parsed.amount.split('.');
     const places = digits(currency);
-    if (fraction.length > places) throw new PaymentError('Check the amount for this currency.');
-    const minor = Number(whole) * 10 ** places + Number(fraction.padEnd(places, '0') || '0');
-    if (!minor) throw new PaymentError('Check the amount.');
+    const minor = toMinor(parsed.amount, currency);
     const card = await choose(parsed.card);
     const { document, destinations } = await options.destinations(browserOf(turn), parsed.fields);
     for (const destination of Object.values(destinations)) credentialOrigin(destination);
