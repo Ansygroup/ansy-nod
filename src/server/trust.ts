@@ -24,6 +24,12 @@ import {
 
 import { createTrustReview } from './trust-review.ts';
 import { GateRefusal, honestyGate } from './gates.ts';
+import {
+  activePermissionRules,
+  matchPermissionRule,
+  recordPermissionRuleUse,
+  ruleBasisQuote,
+} from './permission-rules.ts';
 import { relaxedAnswer } from './unrestricted.ts';
 
 export type TrustReason = 'background' | 'schedule' | 'unrequested' | 'rule';
@@ -226,6 +232,28 @@ export function createTrust(options: {
       },
       { replacesInstruction },
     );
+    // Standing permission rules from the owner's Rules page apply before the model.
+    // An "ask" rule always asks. An "allow" rule covers only its exact action and qualifier scope; matchPermissionRule refuses excluded actions and money-gated calls.
+    const standingRule =
+      change === undefined
+        ? matchPermissionRule(await activePermissionRules(), action, args)
+        : undefined;
+    if (standingRule?.effect === 'ask') return { confirm: true, reason: 'rule', ...revision };
+    if (standingRule) {
+      unchanged();
+      await withTurnLock(turn.turnId, async (client) => {
+        await client.query(
+          'UPDATE turns SET outside_action_at=COALESCE(outside_action_at,now()) WHERE id=$1 AND owner_id=$2',
+          [turn.turnId, ownerId],
+        );
+      });
+      await recordPermissionRuleUse(standingRule.id);
+      return {
+        confirm: false,
+        basis: { kind: 'rule', quote: ruleBasisQuote(standingRule) },
+        ...revision,
+      };
+    }
     const instructions = [
       checkInstructions,
       ...(words.scheduledInstructions || change ? [ownerInstructionPolicy] : []),
